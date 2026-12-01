@@ -3,7 +3,7 @@
 extends RefCounted
 
 const TILE := 40
-const START_GOLD := 220
+const START_GOLD := 235
 const START_LIVES := 20
 ## Part du prix total rendue à la revente d'une tour.
 const SELL_RATIO := 0.7

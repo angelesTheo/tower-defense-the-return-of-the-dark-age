@@ -17,6 +17,7 @@ const TowerScript := preload("res://scripts/tower.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const AmbientScript := preload("res://scripts/ambient.gd")
 
 const TILE := GameData.TILE
 const COLS := 16
@@ -38,6 +39,8 @@ var victory := false
 var path_points := PackedVector2Array()
 var path_tiles := {}
 var blocked := {}
+## Petits détails de décor par case, retirés quand on y construit une tour.
+var tile_decor := {}
 var towers := {}
 var enemies: Array = []
 
@@ -262,6 +265,9 @@ func try_build(t: Vector2i, kind: String) -> bool:
 		hud.flash("Pas assez d'or.")
 		return false
 	gold -= cost
+	for n in tile_decor.get(t, []):
+		n.queue_free()
+	tile_decor.erase(t)
 	var tw = TowerScript.new()
 	tw.setup(kind, self, t)
 	_units.add_child(tw)
@@ -427,6 +433,14 @@ func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce
 	var p = ProjectileScript.new()
 	_fx.add_child(p)
 	p.setup(kind, self, from, target, damage, pierce, splash)
+
+
+## Animation de décor (feu de camp…) posée au sol à "pos".
+func add_ambient(kind: String, pos: Vector3) -> void:
+	var a = AmbientScript.new()
+	a.position = pos
+	add_child(a)
+	a.setup(kind)
 
 
 func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:

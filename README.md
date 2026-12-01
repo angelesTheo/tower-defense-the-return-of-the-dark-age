@@ -24,6 +24,7 @@ le long du chemin et tenez 10 vagues.
 | Annuler | clic droit | `Échap` |
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
 | Vitesse x1 / x2 / x3, pause | boutons en bas du panneau | |
+| Couper / remettre la musique | bouton « Musique » | `M` |
 
 Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
 Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
@@ -49,17 +50,35 @@ béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Té
 - `scripts/hud.gd` : interface, écran titre, écrans de victoire et de défaite.
 - `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
 - `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
+- `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
 - `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
 
 ## Graphismes
 
 Jeu en **3D low-poly** vu de trois quarts, avec les packs gratuits
-[Kenney Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit) et
-[Kenney Castle Kit](https://kenney.nl/assets/castle-kit) (licence CC0, domaine public,
+[Kenney Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit),
+[Kenney Castle Kit](https://kenney.nl/assets/castle-kit) et
+[Kenney Mini Forest](https://kenney.nl/assets/mini-forest) (licence CC0, domaine public,
 voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, sans texture :
 l'image reste nette quelle que soit la résolution. La caméra plonge assez pour que les tours,
 volontairement basses, ne cachent jamais le chemin.
+
+Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau (avec des
+clairières), le premier plan reste bas, de petites scènes racontent quelque chose (camp des
+Ténèbres, bûcherons, champ de tir, mare, cabane de guet, éperon rocheux) et de larges clairières
+restent libres le long du chemin pour construire. Les petits détails posés sur l'herbe
+disparaissent quand on construit une tour à leur place.
+
+## Musique
+
+La musique d'ambiance (`assets/audio/ambiance.ogg`) est une composition originale entièrement
+synthétisée par `tools/compose_music.py` (luth, flûte, cordes, bourdon, tambour), sans échantillon
+externe. Pour la régénérer après avoir modifié la partition :
+
+```
+python3 tools/compose_music.py assets/audio/ambiance.ogg
+```
 
 ## Tests
 

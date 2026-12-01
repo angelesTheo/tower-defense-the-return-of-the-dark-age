@@ -1,4 +1,4 @@
-## Chargement des modèles 3D Kenney (Tower Defense Kit et Castle Kit, CC0).
+## Chargement des modèles 3D Kenney (Tower Defense Kit, Castle Kit et Mini Forest, CC0).
 extends RefCounted
 
 static var _cache := {}

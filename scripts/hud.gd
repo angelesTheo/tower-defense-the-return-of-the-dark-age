@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const GameData := preload("res://scripts/game_data.gd")
 const PANEL_X := 1040
+const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
+const MUSIC_DB := -10.0
 
 var main
 
@@ -19,6 +21,9 @@ var _msg_label: Label
 var _wave_button: Button
 var _speed_button: Button
 var _pause_button: Button
+var _music_button: Button
+var _music: AudioStreamPlayer
+var _music_on := true
 var _end_overlay: Control
 var _end_title: Label
 var _end_text: Label
@@ -31,6 +36,7 @@ func _ready() -> void:
 	_build_panel()
 	_end_overlay = _build_overlay()
 	_intro_overlay = _build_intro()
+	_start_music()
 	main.state_changed.connect(refresh)
 	if main.show_intro:
 		_intro_overlay.visible = true
@@ -143,6 +149,8 @@ func _build_panel() -> void:
 	hb2.add_child(_speed_button)
 	hb2.add_child(_pause_button)
 	vb.add_child(hb2)
+	_music_button = _button("Musique : oui (M)", toggle_music)
+	vb.add_child(_music_button)
 	vb.add_child(_label("Clic droit / Échap : annuler\nMaj+clic : poser plusieurs tours", 12, Color(0.7, 0.65, 0.55)))
 
 
@@ -196,6 +204,37 @@ func _build_intro() -> Control:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(b)
 	return parts[0]
+
+
+# --- Musique -------------------------------------------------------------
+
+## Boucle d'ambiance (composée par tools/compose_music.py). Elle continue
+## pendant la pause et l'écran titre, et démarre en fondu.
+func _start_music() -> void:
+	_music = AudioStreamPlayer.new()
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_music)
+	if not ResourceLoader.exists(MUSIC_PATH):
+		return
+	var stream = load(MUSIC_PATH)
+	if stream is AudioStreamOggVorbis:
+		stream.loop = true
+	_music.stream = stream
+	_music.volume_db = -40.0
+	_music.play()
+	create_tween().tween_property(_music, "volume_db", MUSIC_DB, 2.5)
+
+
+func toggle_music() -> void:
+	_music_on = not _music_on
+	_music.stream_paused = not _music_on
+	_music_button.text = "Musique : %s (M)" % ("oui" if _music_on else "non")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		toggle_music()
+		get_viewport().set_input_as_handled()
 
 
 # --- Actions -------------------------------------------------------------
