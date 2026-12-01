@@ -40,12 +40,8 @@ func _process(delta: float) -> void:
 	if _t >= 1.0:
 		_impact()
 		return
-	var ground: Vector2 = main.to_screen(_start.lerp(_dest, _t))
-	var h := lerpf(_h0, 14.0, _t)
-	if kind == "boulder":
-		h += sin(_t * PI) * 70.0
 	_prev = position
-	position = ground - Vector2(0, h)
+	position = main.to_screen(_start.lerp(_dest, _t))
 	queue_redraw()
 
 
@@ -61,12 +57,12 @@ func _impact() -> void:
 
 func _draw() -> void:
 	if kind == "boulder":
-		var shadow: Vector2 = main.to_screen(_start.lerp(_dest, _t)) - position
-		draw_set_transform(shadow, 0.0, Vector2(1.0, 0.5))
-		draw_circle(Vector2.ZERO, 5, Color(0, 0, 0, 0.25))
-		draw_set_transform(Vector2.ZERO)
-		draw_circle(Vector2.ZERO, 5.5, Color(0.42, 0.40, 0.38))
-		draw_circle(Vector2(-1.5, -1.5), 2.5, Color(0.62, 0.6, 0.57))
+		# Vu de dessus, le rocher grossit en montant puis rapetisse en retombant.
+		var h := sin(_t * PI)
+		draw_circle(Vector2(4, 6) * h, 5, Color(0, 0, 0, 0.25))
+		var r := 5.0 + 4.0 * h
+		draw_circle(Vector2.ZERO, r, Color(0.42, 0.40, 0.38))
+		draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.45, Color(0.62, 0.6, 0.57))
 	else:
 		var d := (position - _prev).normalized()
 		if d == Vector2.ZERO:

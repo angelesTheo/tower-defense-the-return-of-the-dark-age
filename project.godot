@@ -19,6 +19,8 @@ window/stretch/aspect="keep"
 
 [rendering]
 
+2d/snap/snap_2d_transforms_to_pixel=true
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.16, 0.22, 0.27, 1)
+environment/defaults/default_clear_color=Color(0.13, 0.2, 0.12, 1)

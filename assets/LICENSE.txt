@@ -1,8 +1,0 @@
-Les images de assets/sprites/ proviennent des packs suivants de Kenney (www.kenney.nl) :
-- Tower Defense (isometric)
-- Isometric Miniature Farm
-- Isometric Miniature Dungeon
-- Isometric Miniature Bases
-
-Licence : Creative Commons Zero (CC0) http://creativecommons.org/publicdomain/zero/1.0/
-Utilisables dans des projets personnels et commerciaux. Merci à Kenney Vleugels.

@@ -3,12 +3,12 @@
 extends RefCounted
 
 const TILE := 40
-const START_GOLD := 250
+const START_GOLD := 220
 const START_LIVES := 20
 ## Part du prix total rendue à la revente d'une tour.
 const SELL_RATIO := 0.7
-## Points de vie supplémentaires par vague (0.08 = +8 % par vague).
-const HP_GROWTH_PER_WAVE := 0.08
+## Points de vie supplémentaires par vague (0.22 = +22 % par vague).
+const HP_GROWTH_PER_WAVE := 0.22
 
 const TOWER_ORDER := ["archer", "catapult", "pikemen"]
 
@@ -87,37 +87,18 @@ const WAVES := [
 
 ## Chemin des ennemis en coordonnées de cases (colonne, ligne). Commence hors de la carte.
 const PATH_TILES := [
-	Vector2i(-1, 1), Vector2i(2, 1), Vector2i(2, 5), Vector2i(6, 5), Vector2i(6, 1), Vector2i(10, 1),
-	Vector2i(10, 7), Vector2i(5, 7), Vector2i(5, 11), Vector2i(12, 11), Vector2i(12, 8), Vector2i(14, 8),
+	Vector2i(-1, 2), Vector2i(2, 2), Vector2i(2, 8), Vector2i(5, 8), Vector2i(5, 1), Vector2i(8, 1),
+	Vector2i(8, 9), Vector2i(11, 9), Vector2i(11, 3), Vector2i(13, 3), Vector2i(13, 5), Vector2i(14, 5),
 ]
 ## Cases occupées par le château (fin du chemin).
-const CASTLE_RECT := Rect2i(13, 7, 3, 3)
+const CASTLE_RECT := Rect2i(14, 4, 2, 2)
 
-## Apparence des ennemis : "man" = personnage animé teinté, "ram" = bélier dessiné.
+## Apparence des ennemis (sprites du pack Kenney Medieval RTS) et taille d'affichage.
 const ENEMY_LOOKS := {
-	"peasant": {"sprite": "man", "tint": Color(1, 1, 1), "scale": 1.0},
-	"soldier": {"sprite": "man", "tint": Color(0.7, 0.78, 1.0), "scale": 1.05},
-	"rider": {"sprite": "man", "tint": Color(0.75, 1.0, 0.6), "scale": 0.95},
-	"knight": {"sprite": "man", "tint": Color(0.42, 0.42, 0.52), "scale": 1.2},
-	"ram": {"sprite": "ram", "tint": Color(1, 1, 1), "scale": 1.0},
-	"warlord": {"sprite": "man", "tint": Color(0.55, 0.18, 0.22), "scale": 1.6},
-}
-
-## Morceaux empilés pour dessiner chaque tour, par niveau (sprites Kenney).
-const TOWER_STACKS := {
-	"archer": [
-		["tower_grey_01", "tower_grey_28"],
-		["tower_grey_01", "tower_grey_22", "tower_grey_28"],
-		["tower_grey_01", "tower_grey_22", "tower_grey_30", "tower_grey_36"],
-	],
-	"catapult": [
-		["base_square_wood_flat"],
-		["tower_brown_01", "base_square_wood_flat"],
-		["tower_brown_01", "tower_brown_22", "base_square_wood_flat"],
-	],
-	"pikemen": [
-		["base_base_stone_flat"],
-		["base_base_stone_flat"],
-		["base_base_stone_flat"],
-	],
+	"peasant": {"sprite": "unit_07", "scale": 0.5},
+	"soldier": {"sprite": "unit_20", "scale": 0.5},
+	"rider": {"sprite": "unit_09", "scale": 0.5},
+	"knight": {"sprite": "unit_21", "scale": 0.55},
+	"ram": {"sprite": "str_08", "scale": 0.45},
+	"warlord": {"sprite": "unit_22", "scale": 0.85},
 }

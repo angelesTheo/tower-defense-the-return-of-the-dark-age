@@ -50,18 +50,20 @@ béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Té
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
 
 - `scripts/sprites.gd` et `scripts/sprite_data.gd` : dessin des sprites et leurs points d'ancrage.
-- `tools/prepare_assets.py` : redimensionne les sprites Kenney et régénère `sprite_data.gd`.
+- `scripts/decor.gd` : maisons, arbres, moulin, château.
+- `tools/prepare_assets.py` : recadre les sprites Kenney et régénère `sprite_data.gd`.
 
 ## Graphismes
 
-La carte est en vue isométrique. Les sprites viennent des packs gratuits de [Kenney](https://kenney.nl)
-(licence CC0, domaine public) : *Tower Defense (isometric)*, *Isometric Miniature Farm*,
-*Isometric Miniature Dungeon* et *Isometric Miniature Bases*. Voir `assets/LICENSE.txt`.
+Carte vue de dessus avec le pack gratuit [Kenney Medieval RTS](https://kenney.nl/assets/medieval-rts)
+(licence CC0, domaine public, voir `assets/LICENSE-Kenney-Medieval-RTS.txt`).
+Les images « Retina » (2x) sont dessinées à demi-taille : le rendu reste net,
+même en plein écran sur un grand moniteur.
 
-Pour ajouter d'autres sprites, décompresser les packs puis lancer :
+Pour régénérer les sprites après avoir décompressé le pack :
 
 ```
-python3 tools/prepare_assets.py <tower-defense> <farm> <dungeon> <bases>
+python3 tools/prepare_assets.py <dossier kenney_medieval-rts>
 ```
 
 ## Tests

@@ -28,7 +28,7 @@ var _slow_factor := 1.0
 var _slow_timer := 0.0
 var _hit_flash := 0.0
 var _anim := 0.0
-var _dir := 3
+var _heading := 0.0
 
 
 func setup(enemy_kind: String, hp_mult: float, path: PackedVector2Array, main_node) -> void:
@@ -46,12 +46,14 @@ func setup(enemy_kind: String, hp_mult: float, path: PackedVector2Array, main_no
 	wpos = path[0]
 	position = _main.to_screen(wpos)
 	_anim = randf() * 10.0
+	if path.size() > 1:
+		_heading = (path[1] - path[0]).angle()
 
 
 func _process(delta: float) -> void:
 	if not alive:
 		return
-	_anim += delta * speed / 6.0
+	_anim += delta * speed / 8.0
 	_hit_flash = max(0.0, _hit_flash - delta)
 	if _slow_timer > 0.0:
 		_slow_timer -= delta
@@ -78,8 +80,7 @@ func _process(delta: float) -> void:
 	var new_pos: Vector2 = _main.to_screen(wpos)
 	var v := new_pos - position
 	if v.length_squared() > 0.0001:
-		# 8 directions de sprite : 1 = droite, 3 = face, 5 = gauche, 7 = dos.
-		_dir = (int(round(v.angle() / (PI / 4.0))) + 1 + 8) % 8
+		_heading = lerp_angle(_heading, v.angle(), 0.25)
 	position = new_pos
 	queue_redraw()
 
@@ -105,60 +106,31 @@ func apply_slow(factor: float, duration: float) -> void:
 
 
 func head_height() -> float:
-	return 26.0 if _look["sprite"] == "ram" else 40.0 * _look["scale"]
+	return 22.0 * _look["scale"] / 0.5
 
 
 func _draw() -> void:
 	var sc: float = _look["scale"]
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
-	draw_circle(Vector2.ZERO, 9.0 * sc, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2.ZERO)
-	var tint: Color = _look["tint"]
+	var tint := Color.WHITE
 	if _hit_flash > 0.0:
-		tint = tint.lerp(Color(1, 0.6, 0.6), 0.6)
-	if _slow_timer > 0.0:
-		tint = tint.lerp(Color(0.6, 0.8, 1.0), 0.35)
-	if _look["sprite"] == "ram":
-		_draw_ram(tint)
+		tint = Color(1, 0.55, 0.55)
+	elif _slow_timer > 0.0:
+		tint = Color(0.7, 0.85, 1.0)
+	draw_circle(Vector2(2, 3), 9.0 * sc / 0.5, Color(0, 0, 0, 0.22))
+	if kind == "warlord":
+		draw_circle(Vector2.ZERO, 22.0, Color(0.8, 0.05, 0.05, 0.22 + 0.08 * sin(_anim)))
+	var sprite: String = _look["sprite"]
+	if sprite.begins_with("str_"):
+		# Bélier : tourné dans le sens de la marche, il avance par à-coups.
+		var push := Vector2.from_angle(_heading) * sin(_anim * 0.6) * 2.0
+		Sprites.draw_rotated(self, sprite, push, _heading + PI / 2.0, sc, tint)
 	else:
-		if kind == "warlord":
-			draw_set_transform(Vector2(0, -2), 0.0, Vector2(1.0, 0.5))
-			draw_circle(Vector2.ZERO, 22.0, Color(0.8, 0.05, 0.05, 0.25 + 0.1 * sin(_anim)))
-			draw_set_transform(Vector2.ZERO)
-		var frame := int(_anim) % 10
-		Sprites.draw(self, "man_%d_run%d" % [_dir, frame], Vector2.ZERO, tint, sc)
+		# Les soldats regardent vers le bas de l'image : on les tourne vers leur direction.
+		var bob := Vector2(0, sin(_anim) * 1.2)
+		Sprites.draw_rotated(self, sprite, bob, _heading - PI / 2.0, sc, tint)
 	# Barre de vie.
-	var w: float = 26.0 * maxf(sc, 1.0)
-	var top := -head_height() - 8.0
+	var w: float = 24.0 * maxf(sc / 0.5, 1.0)
+	var top := -head_height() - 4.0
 	draw_rect(Rect2(-w / 2, top, w, 4), Color(0.1, 0, 0, 0.8))
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)
 	draw_rect(Rect2(-w / 2, top, w * ratio, 4), Color(1.0 - ratio, 0.2 + 0.7 * ratio, 0.15))
-
-
-## Bélier : chariot de bois avec un tronc ferré, orienté selon le déplacement.
-func _draw_ram(tint: Color) -> void:
-	var fwd := Vector2.from_angle((_dir - 1) * PI / 4.0)
-	fwd.y *= 0.5
-	fwd = fwd.normalized()
-	var side := Vector2(-fwd.y, fwd.x)
-	var wood := Color(0.45, 0.3, 0.16) * tint
-	var dark := Color(0.28, 0.18, 0.09) * tint
-	for s in [-1.0, 1.0]:
-		for f in [-1.0, 1.0]:
-			draw_circle(fwd * 10 * f + side * 9 * s, 4.5, dark)
-	var body := PackedVector2Array([
-		fwd * 16 + side * 9 + Vector2(0, -6), fwd * 16 - side * 9 + Vector2(0, -6),
-		-fwd * 16 - side * 9 + Vector2(0, -6), -fwd * 16 + side * 9 + Vector2(0, -6)])
-	draw_colored_polygon(body, wood)
-	# Toit en bâtière : deux pans.
-	var ridge_f := fwd * 15 + Vector2(0, -22)
-	var ridge_b := -fwd * 15 + Vector2(0, -22)
-	for sgn in [1.0, -1.0]:
-		var pan := PackedVector2Array([fwd * 15 + side * 10 * sgn + Vector2(0, -8), ridge_f, ridge_b,
-			-fwd * 15 + side * 10 * sgn + Vector2(0, -8)])
-		draw_colored_polygon(pan, Color(0.55, 0.38, 0.2) * tint * (1.0 if sgn > 0 else 0.8))
-	draw_polyline(PackedVector2Array([fwd * 15 + Vector2(0, -22), -fwd * 15 + Vector2(0, -22)]), dark, 2)
-	# Tronc et tête de fer.
-	var swing := sin(_anim * 0.5) * 3.0
-	draw_line(-fwd * 10 + Vector2(0, -12), fwd * (24 + swing) + Vector2(0, -12), Color(0.38, 0.25, 0.12) * tint, 5)
-	draw_circle(fwd * (24 + swing) + Vector2(0, -12), 4.0, Color(0.5, 0.5, 0.55))

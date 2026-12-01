@@ -1,8 +1,8 @@
-## Scène principale : carte isométrique, état de la partie (or, vies, vagues),
+## Scène principale : carte vue de dessus, état de la partie (or, vies, vagues),
 ## construction des tours et gestion des ennemis.
 ##
-## La logique du jeu travaille en « coordonnées monde » (une case = TILE unités,
-## vue de dessus). to_screen() convertit vers l'écran en vue isométrique.
+## La logique du jeu travaille en « coordonnées monde » (une case = TILE unités).
+## to_screen() convertit vers l'écran, où une case mesure CELL pixels.
 extends Node2D
 
 signal state_changed
@@ -13,18 +13,24 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const TowerScript := preload("res://scripts/tower.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
-const PropScript := preload("res://scripts/prop.gd")
+const DecorScript := preload("res://scripts/decor.gd")
 const HudScript := preload("res://scripts/hud.gd")
 
 const TILE := GameData.TILE
 const COLS := 16
-const ROWS := 13
-## Largeur à l'écran d'une case (losange), en pixels.
-const ISO_W := 70.0
-## Pixels d'écran par unité monde, sur chaque axe de la grille.
-const ISO_K := ISO_W / 2.0 / TILE
-## Position à l'écran du coin supérieur de la case (0, 0).
-const ORIGIN := Vector2(472, 118)
+const ROWS := 11
+## Taille d'une case à l'écran, en pixels.
+const CELL := 64.0
+const ZOOM := CELL / TILE
+## Position à l'écran du coin supérieur gauche de la carte.
+const ORIGIN := Vector2(8, 8)
+
+## Tuile de route selon ses connexions (N, E, S, O).
+const ROAD_TILES := {
+	"NS": "tile_03", "EW": "tile_04", "NESW": "tile_05", "ESW": "tile_06", "NEW": "tile_07",
+	"ES": "tile_17", "SW": "tile_18", "W": "tile_19", "NSW": "tile_20", "NES": "tile_21",
+	"NE": "tile_31", "NW": "tile_32", "E": "tile_33", "N": "tile_34", "S": "tile_35",
+}
 
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
@@ -39,9 +45,8 @@ var victory := false
 var path_points := PackedVector2Array()
 var path_tiles := {}
 var blocked := {}
-var farm_tiles := {}
-## Cases de décor (arbres, rochers) : leur socle est dessiné avec le sol.
-var ground_decor := {}
+## Tuile de sol choisie pour chaque case (herbe, route, forêt, eau…).
+var ground := {}
 var towers := {}
 var enemies: Array = []
 
@@ -63,30 +68,27 @@ func _ready() -> void:
 	add_child(_objects)
 	add_child(_fx_layer)
 	_build_path()
-	_build_castle()
 	_place_decor()
+	_build_castle()
 	hud = HudScript.new()
 	hud.main = self
 	add_child(hud)
 	state_changed.emit()
 
 
-# --- Projection isométrique ------------------------------------------------
+# --- Projection monde -> écran ------------------------------------------
 
 func to_screen(w: Vector2) -> Vector2:
-	return ORIGIN + Vector2((w.x - w.y) * ISO_K, (w.x + w.y) * ISO_K * 0.5)
+	return ORIGIN + w * ZOOM
 
 
-func to_world(s: Vector2) -> Vector2:
-	var d := s - ORIGIN
-	var u := d.x / ISO_K
-	var v := d.y / (ISO_K * 0.5)
-	return Vector2((u + v) * 0.5, (v - u) * 0.5)
+func to_world(sc: Vector2) -> Vector2:
+	return (sc - ORIGIN) / ZOOM
 
 
-## Rayon horizontal à l'écran d'un cercle de rayon r dans le monde.
+## Rayon à l'écran d'un cercle de rayon r dans le monde.
 func screen_radius(r: float) -> float:
-	return r * ISO_K * sqrt(2.0)
+	return r * ZOOM
 
 
 func tile_at(world: Vector2) -> Vector2i:
@@ -132,36 +134,19 @@ func _build_path() -> void:
 			blocked[Vector2i(x, y)] = true
 
 
-func _add_prop(t: Vector2i, parts: Array, offset := Vector2.ZERO, stack_scale := 1.0) -> void:
-	var p = PropScript.new()
-	p.parts = parts
-	p.stack_scale = stack_scale
-	p.position = tile_screen(t) + offset
-	_objects.add_child(p)
+func _add_decor(pos: Vector2, sprite: String, scale := Sprites.BASE_SCALE, spin := "") -> void:
+	var d = DecorScript.new()
+	d.sprite = sprite
+	d.sprite_scale = scale
+	d.spin_sprite = spin
+	d.position = pos
+	_objects.add_child(d)
 
 
 func _build_castle() -> void:
 	var c: Rect2i = GameData.CASTLE_RECT
-	var x0 := c.position.x
-	var y0 := c.position.y
-	var x1 := c.end.x - 1
-	var y1 := c.end.y - 1
-	var corner := [["tower_grey_01", Vector2.ZERO, true], ["tower_grey_25", Vector2.ZERO, true],
-		["tower_grey_22", Vector2.ZERO, true], ["tower_grey_51", Vector2.ZERO, true]]
-	for t in [Vector2i(x0, y0), Vector2i(x1, y0), Vector2i(x0, y1), Vector2i(x1, y1)]:
-		_add_prop(t, corner, Vector2.ZERO, 1.5)
-	# Murailles entre les tours d'angle (l'entrée côté chemin reste ouverte).
-	var wall := [["tower_grey_07", Vector2.ZERO, true], ["tower_grey_36", Vector2.ZERO, true]]
-	for t in [Vector2i(x0 + 1, y0), Vector2i(x0 + 1, y1), Vector2i(x1, y0 + 1)]:
-		_add_prop(t, wall, Vector2.ZERO, 1.5)
-	_add_prop(Vector2i(x0 + 1, y0 + 1), [["tower_grey_01", Vector2.ZERO, true], ["tower_grey_22", Vector2.ZERO, true],
-		["tower_grey_25", Vector2.ZERO, true], ["tower_grey_30", Vector2.ZERO, true], ["tower_grey_46", Vector2.ZERO, true]],
-		Vector2.ZERO, 1.7)
-
-
-func _add_tile_decor(t: Vector2i, sprite: String) -> void:
-	ground_decor[t] = sprite
-	_add_prop(t, [[sprite, Vector2.ZERO, false, true]])
+	var center := to_screen(Vector2(c.position) * TILE + Vector2(c.size) * TILE / 2.0)
+	_add_decor(center, "str_06", 1.0)
 
 
 func _near_path(t: Vector2i, dist := 1) -> bool:
@@ -172,52 +157,66 @@ func _near_path(t: Vector2i, dist := 1) -> bool:
 	return false
 
 
+func _road_tile(t: Vector2i) -> String:
+	var mask := ""
+	for d in [["N", Vector2i(0, -1)], ["E", Vector2i(1, 0)], ["S", Vector2i(0, 1)], ["W", Vector2i(-1, 0)]]:
+		if path_tiles.has(t + d[1]):
+			mask += d[0]
+	return ROAD_TILES.get(mask, "tile_05")
+
+
 func _place_decor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1347
-	var trees := ["decor_trees_1", "decor_trees_2", "decor_trees_3", "decor_trees_4", "decor_trees_5",
-		"decor_trees_6", "decor_trees_7", "decor_trees_8", "decor_trees_9", "decor_trees_10", "decor_trees_11", "decor_trees_12"]
-	var rocks := ["decor_rocks_1", "decor_rocks_2", "decor_rocks_3", "decor_rocks_4", "decor_rocks_5", "decor_rocks_6"]
-	var crystals := ["decor_crystals_1", "decor_crystals_2", "decor_crystals_3", "decor_crystals_4"]
+	var houses := ["str_16", "str_17", "str_18", "str_20", "str_21", "str_09", "str_10", "str_04", "str_11", "str_03"]
+	var trees := ["env_01", "env_02", "env_03", "env_04"]
+	var rocks := ["env_07", "env_08", "env_09", "env_14", "env_15", "env_16", "env_13", "env_20", "env_05", "env_06"]
+	var house_i := 0
 	for x in COLS:
 		for y in ROWS:
 			var t := Vector2i(x, y)
+			ground[t] = "tile_57" if (x * 7 + y * 3) % 5 else "tile_58"
+			if path_tiles.has(t):
+				ground[t] = _road_tile(t)
+				continue
 			if blocked.has(t) or _near_path(t):
 				continue
+			var c := tile_screen(t)
 			var r := rng.randf()
-			if x <= 3 and y >= 8:
-				# Ferme : champs de maïs, foin et clôture.
+			if x >= 10 and y <= 1:
+				# Village au nord-est : maisons, moulin, marché.
 				blocked[t] = true
-				if x == 3:
-					farm_tiles[t] = false
-					_add_prop(t, [["farm_fenceLow_E", Vector2.ZERO]])
-					if y == 10:
-						_add_prop(t, [["farm_hayBalesStacked_S", Vector2.ZERO]])
-				elif y == 8:
-					farm_tiles[t] = false
-					_add_prop(t, [["farm_hayBales_S" if x == 1 else "farm_sacksCrate_S", Vector2.ZERO]])
+				if t == Vector2i(12, 0):
+					_add_decor(c, "str_19")
+					_add_decor(c + Vector2(0, 1), "str_14", 0.5, "spin")
+				elif t == Vector2i(14, 1):
+					_add_decor(c, "str_07")
+				elif t == Vector2i(15, 1):
+					_add_decor(c, "str_12")
 				else:
-					farm_tiles[t] = true
-					_add_prop(t, [["farm_cornDouble_S" if r < 0.6 else "farm_corn_S", Vector2.ZERO]])
-			elif x >= 12 and y <= 4:
-				# Forêt au nord-est.
-				if r < 0.75:
+					_add_decor(c, houses[house_i % houses.size()])
+					house_i += 1
+			elif (x <= 1 and y >= 4) or (x >= 13 and y >= 7):
+				# Forêts.
+				if r < 0.8:
 					blocked[t] = true
-					_add_tile_decor(t, trees[rng.randi() % trees.size()])
-			elif x >= 13 and y >= 11:
-				# Réserve du château : tonneaux et caisses.
+					ground[t] = "tile_%d" % [41 + rng.randi() % 8]
+			elif y == 10 or x == 15:
+				if r < 0.45:
+					blocked[t] = true
+					ground[t] = "tile_%d" % [49 + rng.randi() % 4]
+			elif r < 0.24:
 				blocked[t] = true
-				var items := ["dungeon_barrels_S", "dungeon_woodenCrates_S", "dungeon_barrelsStacked_S", "dungeon_woodenPile_S"]
-				_add_prop(t, [[items[(x + y) % items.size()], Vector2.ZERO]])
-			elif r < 0.16:
-				blocked[t] = true
-				var pool: Array = trees if r < 0.09 else (rocks if r < 0.14 else crystals)
-				_add_tile_decor(t, pool[rng.randi() % pool.size()])
-	# Ruines près de l'entrée des ennemis.
-	for t in [Vector2i(0, 4), Vector2i(0, 5)]:
-		if not blocked.has(t) and not path_tiles.has(t):
+				var pool: Array = trees if r < 0.12 else rocks
+				_add_decor(c, pool[rng.randi() % pool.size()])
+	# Tentes de campement près de l'arrivée des ennemis.
+	for t in [Vector2i(0, 0)]:
+		if not path_tiles.has(t):
 			blocked[t] = true
-			_add_prop(t, [["dungeon_stoneWallBroken_S", Vector2.ZERO]])
+			_add_decor(tile_screen(t), "str_23")
+	if not blocked.has(Vector2i(0, 4)):
+		blocked[Vector2i(0, 4)] = true
+		_add_decor(tile_screen(Vector2i(0, 4)), "env_21", 0.5, "flicker")
 
 
 # --- Tours -------------------------------------------------------------------
@@ -425,16 +424,8 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 
 # --- Entrées -----------------------------------------------------------------
 
-## Case visée par la souris. Un clic sur le haut d'une tour sélectionne cette tour.
 func _tile_under_mouse() -> Vector2i:
-	var t := tile_at(to_world(get_global_mouse_position()))
-	if towers.has(t):
-		return t
-	for k in range(1, 3):
-		var below := t + Vector2i(k, k)
-		if towers.has(below):
-			return below
-	return t
+	return tile_at(to_world(get_global_mouse_position()))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -476,47 +467,28 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Dessin du sol ---------------------------------------------------------
 
-func _diamond(t: Vector2i, grow := 0.0) -> PackedVector2Array:
-	var c := tile_screen(t)
-	var hw := ISO_W / 2.0 + grow
-	var hh := ISO_W / 4.0 + grow * 0.5
-	return PackedVector2Array([c + Vector2(0, -hh), c + Vector2(hw, 0), c + Vector2(0, hh), c + Vector2(-hw, 0)])
+func _tile_rect(t: Vector2i) -> Rect2:
+	return Rect2(to_screen(Vector2(t) * TILE), Vector2(CELL, CELL))
 
 
 func _draw() -> void:
-	# Cases du fond vers l'avant pour que les bords se recouvrent correctement.
-	for s in COLS + ROWS - 1:
-		for x in range(max(0, s - ROWS + 1), min(COLS, s + 1)):
-			var t := Vector2i(x, s - x)
-			var dirt: bool = path_tiles.has(t) or farm_tiles.get(t, false)
-			var ground: String = ground_decor.get(t, "ground_dirt" if dirt else "ground_grass")
-			Sprites.draw(self, ground, tile_screen(t))
-	# Sillons des champs.
-	for t in farm_tiles:
-		if farm_tiles[t]:
-			var c := tile_screen(t)
-			for i in range(-1, 2):
-				var o := Vector2(i * 9, i * 4.5)
-				draw_line(c + o + Vector2(-14, -7), c + o + Vector2(14, 7) - Vector2(0, 0), Color(0.45, 0.32, 0.18, 0.6), 2)
+	draw_rect(Rect2(ORIGIN - Vector2(4, 4), Vector2(COLS, ROWS) * CELL + Vector2(8, 8)), Color(0.2, 0.32, 0.18))
+	for t in ground:
+		Sprites.draw(self, ground[t], tile_screen(t))
 	# Aperçu de construction.
 	if build_kind != "" and in_map(hover_tile):
 		var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
-		var col := Color(0.3, 1.0, 0.3, 0.4) if ok else Color(1.0, 0.2, 0.2, 0.4)
-		draw_colored_polygon(_diamond(hover_tile), col)
+		var col := Color(0.3, 1.0, 0.3, 0.35) if ok else Color(1.0, 0.2, 0.2, 0.35)
+		draw_rect(_tile_rect(hover_tile), col)
 		_draw_range(tile_screen(hover_tile), GameData.TOWERS[build_kind]["levels"][0]["range"], Color(1, 1, 1))
 	elif in_map(hover_tile) and not game_over:
-		var outline := _diamond(hover_tile)
-		outline.append(outline[0])
-		draw_polyline(outline, Color(1, 1, 1, 0.35), 1.5)
+		draw_rect(_tile_rect(hover_tile).grow(-1), Color(1, 1, 1, 0.35), false, 2.0)
 	if is_instance_valid(selected_tower):
-		draw_colored_polygon(_diamond(selected_tower.tile), Color(1, 0.9, 0.4, 0.35))
+		draw_rect(_tile_rect(selected_tower.tile), Color(1, 0.9, 0.4, 0.3))
 		_draw_range(tile_screen(selected_tower.tile), selected_tower.stats()["range"], Color(1, 0.95, 0.6))
 
 
-## Portée : cercle dans le monde, ellipse à l'écran.
 func _draw_range(center: Vector2, r: float, col: Color) -> void:
-	var rx := screen_radius(r)
-	draw_set_transform(center, 0.0, Vector2(1.0, 0.5))
-	draw_circle(Vector2.ZERO, rx, Color(col, 0.10))
-	draw_arc(Vector2.ZERO, rx, 0.0, TAU, 72, Color(col, 0.7), 2.0)
-	draw_set_transform(Vector2.ZERO)
+	var rr := screen_radius(r)
+	draw_circle(center, rr, Color(col, 0.10))
+	draw_arc(center, rr, 0.0, TAU, 72, Color(col, 0.7), 2.0)
