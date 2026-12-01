@@ -80,12 +80,12 @@ func _check(cond: bool, msg: String) -> void:
 func _run() -> void:
 	var m = await _new_game()
 	_check(m.gold == GameData.START_GOLD and m.lives == GameData.START_LIVES, "état initial")
-	_check(not m.can_build(Vector2i(5, 5)), "impossible de construire sur le chemin")
-	_check(m.try_build(Vector2i(6, 5), "archer"), "construction d'une tour d'archers")
+	_check(not m.can_build(Vector2i(2, 3)), "impossible de construire sur le chemin")
+	_check(m.try_build(Vector2i(3, 3), "archer"), "construction d'une tour d'archers")
 	_check(m.gold == GameData.START_GOLD - 70, "l'or est débité")
-	m.select_tower(m.towers[Vector2i(6, 5)])
+	m.select_tower(m.towers[Vector2i(3, 3)])
 	m.upgrade_selected()
-	_check(m.towers[Vector2i(6, 5)].level == 1 and m.gold == GameData.START_GOLD - 135, "amélioration de la tour")
+	_check(m.towers[Vector2i(3, 3)].level == 1 and m.gold == GameData.START_GOLD - 135, "amélioration de la tour")
 	m.sell_selected()
 	await process_frame
 	_check(m.towers.is_empty() and m.gold == GameData.START_GOLD - 135 + int(135 * 0.7), "revente de la tour")

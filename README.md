@@ -37,7 +37,7 @@ La revente rend 70 % de l'or investi dans la tour.
 
 ### Ennemis
 
-Pillards, hommes d'armes, cavaliers (rapides), chevaliers noirs (très blindés),
+Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
 béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Ténèbres.
 
 ## Organisation du code
@@ -49,7 +49,20 @@ béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Té
 - `scripts/hud.gd` : interface, écran titre, écrans de victoire et de défaite.
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
 
-Les graphismes sont dessinés en code avec des formes simples : il n'y a aucune image à charger.
+- `scripts/sprites.gd` et `scripts/sprite_data.gd` : dessin des sprites et leurs points d'ancrage.
+- `tools/prepare_assets.py` : redimensionne les sprites Kenney et régénère `sprite_data.gd`.
+
+## Graphismes
+
+La carte est en vue isométrique. Les sprites viennent des packs gratuits de [Kenney](https://kenney.nl)
+(licence CC0, domaine public) : *Tower Defense (isometric)*, *Isometric Miniature Farm*,
+*Isometric Miniature Dungeon* et *Isometric Miniature Bases*. Voir `assets/LICENSE.txt`.
+
+Pour ajouter d'autres sprites, décompresser les packs puis lancer :
+
+```
+python3 tools/prepare_assets.py <tower-defense> <farm> <dungeon> <bases>
+```
 
 ## Tests
 

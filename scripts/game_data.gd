@@ -53,7 +53,7 @@ const TOWERS := {
 const ENEMIES := {
 	"peasant": {"name": "Pillard", "hp": 28.0, "speed": 68.0, "armor": 0.0, "reward": 4, "lives": 1, "radius": 9.0},
 	"soldier": {"name": "Homme d'armes", "hp": 60.0, "speed": 52.0, "armor": 1.0, "reward": 6, "lives": 1, "radius": 10.0},
-	"rider": {"name": "Cavalier", "hp": 55.0, "speed": 100.0, "armor": 1.0, "reward": 8, "lives": 2, "radius": 11.0},
+	"rider": {"name": "Éclaireur", "hp": 55.0, "speed": 100.0, "armor": 1.0, "reward": 8, "lives": 2, "radius": 11.0},
 	"knight": {"name": "Chevalier noir", "hp": 170.0, "speed": 38.0, "armor": 7.0, "reward": 14, "lives": 2, "radius": 12.0},
 	"ram": {"name": "Bélier", "hp": 650.0, "speed": 26.0, "armor": 10.0, "reward": 45, "lives": 5, "radius": 16.0},
 	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1800.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 20, "radius": 18.0},
@@ -85,10 +85,39 @@ const WAVES := [
 	 {"type": "warlord", "count": 1, "interval": 1.0, "delay": 12.0}],
 ]
 
-## Chemin des ennemis en coordonnées de cases (colonne, ligne). Commence hors de l'écran.
+## Chemin des ennemis en coordonnées de cases (colonne, ligne). Commence hors de la carte.
 const PATH_TILES := [
-	Vector2i(-1, 3), Vector2i(5, 3), Vector2i(5, 10), Vector2i(11, 10), Vector2i(11, 4),
-	Vector2i(17, 4), Vector2i(17, 14), Vector2i(22, 14), Vector2i(22, 6), Vector2i(24, 6),
+	Vector2i(-1, 1), Vector2i(2, 1), Vector2i(2, 5), Vector2i(6, 5), Vector2i(6, 1), Vector2i(10, 1),
+	Vector2i(10, 7), Vector2i(5, 7), Vector2i(5, 11), Vector2i(12, 11), Vector2i(12, 8), Vector2i(14, 8),
 ]
 ## Cases occupées par le château (fin du chemin).
-const CASTLE_RECT := Rect2i(23, 4, 3, 5)
+const CASTLE_RECT := Rect2i(13, 7, 3, 3)
+
+## Apparence des ennemis : "man" = personnage animé teinté, "ram" = bélier dessiné.
+const ENEMY_LOOKS := {
+	"peasant": {"sprite": "man", "tint": Color(1, 1, 1), "scale": 1.0},
+	"soldier": {"sprite": "man", "tint": Color(0.7, 0.78, 1.0), "scale": 1.05},
+	"rider": {"sprite": "man", "tint": Color(0.75, 1.0, 0.6), "scale": 0.95},
+	"knight": {"sprite": "man", "tint": Color(0.42, 0.42, 0.52), "scale": 1.2},
+	"ram": {"sprite": "ram", "tint": Color(1, 1, 1), "scale": 1.0},
+	"warlord": {"sprite": "man", "tint": Color(0.55, 0.18, 0.22), "scale": 1.6},
+}
+
+## Morceaux empilés pour dessiner chaque tour, par niveau (sprites Kenney).
+const TOWER_STACKS := {
+	"archer": [
+		["tower_grey_01", "tower_grey_28"],
+		["tower_grey_01", "tower_grey_22", "tower_grey_28"],
+		["tower_grey_01", "tower_grey_22", "tower_grey_30", "tower_grey_36"],
+	],
+	"catapult": [
+		["base_square_wood_flat"],
+		["tower_brown_01", "base_square_wood_flat"],
+		["tower_brown_01", "tower_brown_22", "base_square_wood_flat"],
+	],
+	"pikemen": [
+		["base_base_stone_flat"],
+		["base_base_stone_flat"],
+		["base_base_stone_flat"],
+	],
+}

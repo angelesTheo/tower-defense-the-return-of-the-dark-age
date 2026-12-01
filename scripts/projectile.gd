@@ -1,4 +1,5 @@
-## Projectile : flèche (suit sa cible) ou rocher (vise un point, dégâts de zone).
+## Projectile : flèche ou rocher (dégâts de zone). La trajectoire est calculée
+## dans le monde ; la hauteur est ajoutée à l'écran.
 extends Node2D
 
 var kind := "arrow"
@@ -10,11 +11,13 @@ var splash := 0.0
 
 var _start := Vector2.ZERO
 var _dest := Vector2.ZERO
+var _h0 := 0.0
 var _t := 0.0
 var _duration := 0.3
+var _prev := Vector2.ZERO
 
 
-func setup(p_kind: String, main_node, from: Vector2, p_target, p_damage: float, p_pierce: float, p_splash: float) -> void:
+func setup(p_kind: String, main_node, from: Vector2, from_height: float, p_target, p_damage: float, p_pierce: float, p_splash: float) -> void:
 	kind = p_kind
 	main = main_node
 	target = p_target
@@ -22,27 +25,27 @@ func setup(p_kind: String, main_node, from: Vector2, p_target, p_damage: float, 
 	pierce = p_pierce
 	splash = p_splash
 	_start = from
-	position = from
-	_dest = p_target.position
-	if kind == "boulder":
-		# Vol en cloche plus lent ; le point d'impact suit la cible tant qu'elle vit.
-		_duration = 0.8
-	else:
-		_duration = max(0.08, from.distance_to(_dest) / 520.0)
+	_h0 = from_height
+	_dest = p_target.wpos
+	# Le rocher vole en cloche, plus lentement ; les deux suivent leur cible.
+	_duration = 0.8 if kind == "boulder" else max(0.1, from.distance_to(_dest) / 420.0)
+	position = main.to_screen(from) - Vector2(0, from_height)
+	_prev = position
 
 
 func _process(delta: float) -> void:
 	if is_instance_valid(target) and target.alive:
-		_dest = target.position
+		_dest = target.wpos
 	_t += delta / _duration
 	if _t >= 1.0:
 		_impact()
 		return
-	var flat := _start.lerp(_dest, _t)
+	var ground: Vector2 = main.to_screen(_start.lerp(_dest, _t))
+	var h := lerpf(_h0, 14.0, _t)
 	if kind == "boulder":
-		position = flat + Vector2(0, -sin(_t * PI) * 60.0)
-	else:
-		position = flat
+		h += sin(_t * PI) * 70.0
+	_prev = position
+	position = ground - Vector2(0, h)
 	queue_redraw()
 
 
@@ -58,12 +61,17 @@ func _impact() -> void:
 
 func _draw() -> void:
 	if kind == "boulder":
-		var shadow := _start.lerp(_dest, _t) - position
-		draw_circle(shadow, 5, Color(0, 0, 0, 0.25))
-		draw_circle(Vector2.ZERO, 6, Color(0.45, 0.43, 0.4))
-		draw_circle(Vector2(-2, -2), 2.5, Color(0.6, 0.58, 0.55))
+		var shadow: Vector2 = main.to_screen(_start.lerp(_dest, _t)) - position
+		draw_set_transform(shadow, 0.0, Vector2(1.0, 0.5))
+		draw_circle(Vector2.ZERO, 5, Color(0, 0, 0, 0.25))
+		draw_set_transform(Vector2.ZERO)
+		draw_circle(Vector2.ZERO, 5.5, Color(0.42, 0.40, 0.38))
+		draw_circle(Vector2(-1.5, -1.5), 2.5, Color(0.62, 0.6, 0.57))
 	else:
-		var d := (_dest - position).normalized()
-		draw_line(-d * 9, d * 3, Color(0.85, 0.75, 0.55), 1.5)
-		draw_line(-d * 9, -d * 6 + d.orthogonal() * 2, Color(0.9, 0.9, 0.9), 1)
-		draw_line(-d * 9, -d * 6 - d.orthogonal() * 2, Color(0.9, 0.9, 0.9), 1)
+		var d := (position - _prev).normalized()
+		if d == Vector2.ZERO:
+			d = Vector2.RIGHT
+		draw_line(-d * 10, d * 2, Color(0.55, 0.38, 0.2), 1.6)
+		draw_line(d * 2, d * 5, Color(0.85, 0.85, 0.9), 2)
+		draw_line(-d * 10, -d * 7 + d.orthogonal() * 2.5, Color(0.95, 0.95, 0.95), 1)
+		draw_line(-d * 10, -d * 7 - d.orthogonal() * 2.5, Color(0.95, 0.95, 0.95), 1)
