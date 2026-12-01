@@ -1,36 +1,29 @@
-## Scène principale : carte vue de dessus, état de la partie (or, vies, vagues),
+## Scène principale en 3D : terrain, état de la partie (or, vies, vagues),
 ## construction des tours et gestion des ennemis.
 ##
-## La logique du jeu travaille en « coordonnées monde » (une case = TILE unités).
-## to_screen() convertit vers l'écran, où une case mesure CELL pixels.
-extends Node2D
+## La logique du jeu travaille en « coordonnées monde » 2D (une case = TILE unités,
+## x vers l'est, y vers le sud). to_3d() convertit vers la scène 3D, où une case
+## mesure 1 mètre : x -> X, y -> Z.
+extends Node3D
 
 signal state_changed
 
 const GameData := preload("res://scripts/game_data.gd")
-const Sprites := preload("res://scripts/sprites.gd")
+const Models := preload("res://scripts/models.gd")
+const Kit := preload("res://scripts/mesh_kit.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const TowerScript := preload("res://scripts/tower.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
-const DecorScript := preload("res://scripts/decor.gd")
 const HudScript := preload("res://scripts/hud.gd")
 
 const TILE := GameData.TILE
 const COLS := 16
 const ROWS := 11
-## Taille d'une case à l'écran, en pixels.
-const CELL := 64.0
-const ZOOM := CELL / TILE
-## Position à l'écran du coin supérieur gauche de la carte.
-const ORIGIN := Vector2(8, 8)
-
-## Tuile de route selon ses connexions (N, E, S, O).
-const ROAD_TILES := {
-	"NS": "tile_03", "EW": "tile_04", "NESW": "tile_05", "ESW": "tile_06", "NEW": "tile_07",
-	"ES": "tile_17", "SW": "tile_18", "W": "tile_19", "NSW": "tile_20", "NES": "tile_21",
-	"NE": "tile_31", "NW": "tile_32", "E": "tile_33", "N": "tile_34", "S": "tile_35",
-}
+## Hauteur du dessus des tuiles d'herbe.
+const GROUND_Y := 0.2
+const PATH_Y := 0.2
 
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
@@ -45,8 +38,6 @@ var victory := false
 var path_points := PackedVector2Array()
 var path_tiles := {}
 var blocked := {}
-## Tuile de sol choisie pour chaque case (herbe, route, forêt, eau…).
-var ground := {}
 var towers := {}
 var enemies: Array = []
 
@@ -54,41 +45,88 @@ var build_kind := ""
 var selected_tower = null
 var hover_tile := Vector2i(-100, -100)
 
+var camera: Camera3D
 var _spawn_queue: Array = []
 var _wave_time := 0.0
-var _objects: Node2D
-var _fx_layer: Node2D
+var _units: Node3D
+var _fx: Node3D
+var _cursor: MeshInstance3D
+var _range_disc: MeshInstance3D
+var _range_ring: MeshInstance3D
+var _spinners: Array = []
 var hud
 
 
 func _ready() -> void:
-	_objects = Node2D.new()
-	_objects.y_sort_enabled = true
-	_fx_layer = Node2D.new()
-	add_child(_objects)
-	add_child(_fx_layer)
+	_setup_scene()
 	_build_path()
-	_place_decor()
-	_build_castle()
+	var world := Node3D.new()
+	world.name = "World"
+	add_child(world)
+	MapBuilder.build(self, world)
+	_units = Node3D.new()
+	_fx = Node3D.new()
+	add_child(_units)
+	add_child(_fx)
+	_build_indicators()
 	hud = HudScript.new()
 	hud.main = self
 	add_child(hud)
 	state_changed.emit()
 
 
-# --- Projection monde -> écran ------------------------------------------
+# --- Scène : caméra, lumière, environnement -------------------------------
 
-func to_screen(w: Vector2) -> Vector2:
-	return ORIGIN + w * ZOOM
+func _setup_scene() -> void:
+	var env := Environment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.36, 0.55, 0.82)
+	sky_mat.sky_horizon_color = Color(0.72, 0.82, 0.9)
+	sky_mat.ground_horizon_color = Color(0.72, 0.82, 0.9)
+	sky_mat.ground_bottom_color = Color(0.3, 0.38, 0.45)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	# Lumière ambiante neutre et tonemap linéaire : on garde les couleurs d'origine des modèles.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.62, 0.66, 0.75)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -38, 0)
+	sun.light_energy = 1.0
+	sun.light_color = Color(1.0, 0.96, 0.88)
+	# Pas d'ombres temps réel (grain sur certaines cartes graphiques) :
+	# tours et ennemis ont une ombre "pastille" nette à la place.
+	sun.shadow_enabled = false
+	add_child(sun)
+
+	camera = Camera3D.new()
+	camera.fov = 34.0
+	# Vue de trois quarts assez plongeante : les tours ne masquent pas le chemin.
+	var target := Vector3(COLS / 2.0, 0.0, ROWS / 2.0 + 0.4)
+	var pitch := deg_to_rad(58.0)
+	var dist := 21.0
+	add_child(camera)
+	camera.look_at_from_position(target + Vector3(0, sin(pitch) * dist, cos(pitch) * dist), target)
+	# Décale l'image vers la gauche pour laisser la place au panneau de droite.
+	camera.h_offset = 1.55
+	camera.current = true
 
 
-func to_world(sc: Vector2) -> Vector2:
-	return (sc - ORIGIN) / ZOOM
+# --- Conversions -------------------------------------------------------------
+
+func to_3d(w: Vector2, y := PATH_Y) -> Vector3:
+	return Vector3(w.x / TILE, y, w.y / TILE)
 
 
-## Rayon à l'écran d'un cercle de rayon r dans le monde.
-func screen_radius(r: float) -> float:
-	return r * ZOOM
+func from_3d(p: Vector3) -> Vector2:
+	return Vector2(p.x * TILE, p.z * TILE)
 
 
 func tile_at(world: Vector2) -> Vector2i:
@@ -99,8 +137,8 @@ func tile_center(t: Vector2i) -> Vector2:
 	return Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + TILE / 2.0)
 
 
-func tile_screen(t: Vector2i) -> Vector2:
-	return to_screen(tile_center(t))
+func tile_3d(t: Vector2i, y := GROUND_Y) -> Vector3:
+	return Vector3(t.x + 0.5, y, t.y + 0.5)
 
 
 func in_map(t: Vector2i) -> bool:
@@ -109,6 +147,10 @@ func in_map(t: Vector2i) -> bool:
 
 func can_build(t: Vector2i) -> bool:
 	return in_map(t) and not path_tiles.has(t) and not blocked.has(t) and not towers.has(t)
+
+
+func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
+	_spinners.append([node, axis, speed])
 
 
 # --- Carte -----------------------------------------------------------------
@@ -134,89 +176,63 @@ func _build_path() -> void:
 			blocked[Vector2i(x, y)] = true
 
 
-func _add_decor(pos: Vector2, sprite: String, scale := Sprites.BASE_SCALE, spin := "") -> void:
-	var d = DecorScript.new()
-	d.sprite = sprite
-	d.sprite_scale = scale
-	d.spin_sprite = spin
-	d.position = pos
-	_objects.add_child(d)
+func _build_indicators() -> void:
+	_cursor = Kit.box(self, Vector3(0.96, 0.03, 0.96), Vector3.ZERO, Color(1, 1, 1, 0.35))
+	_range_disc = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.02
+	disc.radial_segments = 48
+	_range_disc.mesh = disc
+	_range_disc.material_override = Kit.mat(Color(1, 1, 0.8, 0.13))
+	_range_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_range_disc)
+	_range_ring = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.97
+	ring.outer_radius = 1.0
+	ring.rings = 48
+	ring.ring_segments = 4
+	_range_ring.mesh = ring
+	_range_ring.material_override = Kit.mat(Color(1, 1, 0.8, 0.8))
+	_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_range_ring)
+	_update_indicators()
 
 
-func _build_castle() -> void:
-	var c: Rect2i = GameData.CASTLE_RECT
-	var center := to_screen(Vector2(c.position) * TILE + Vector2(c.size) * TILE / 2.0)
-	_add_decor(center, "str_06", 1.0)
+func _show_range(center: Vector3, r_world: float) -> void:
+	var r := r_world / TILE
+	_range_disc.visible = true
+	_range_ring.visible = true
+	_range_disc.position = center + Vector3(0, 0.03, 0)
+	_range_disc.scale = Vector3(r, 1, r)
+	_range_ring.position = center + Vector3(0, 0.04, 0)
+	_range_ring.scale = Vector3(r, 1, r)
 
 
-func _near_path(t: Vector2i, dist := 1) -> bool:
-	for dx in range(-dist, dist + 1):
-		for dy in range(-dist, dist + 1):
-			if path_tiles.has(t + Vector2i(dx, dy)):
-				return true
-	return false
-
-
-func _road_tile(t: Vector2i) -> String:
-	var mask := ""
-	for d in [["N", Vector2i(0, -1)], ["E", Vector2i(1, 0)], ["S", Vector2i(0, 1)], ["W", Vector2i(-1, 0)]]:
-		if path_tiles.has(t + d[1]):
-			mask += d[0]
-	return ROAD_TILES.get(mask, "tile_05")
-
-
-func _place_decor() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1347
-	var houses := ["str_16", "str_17", "str_18", "str_20", "str_21", "str_09", "str_10", "str_04", "str_11", "str_03"]
-	var trees := ["env_01", "env_02", "env_03", "env_04"]
-	var rocks := ["env_07", "env_08", "env_09", "env_14", "env_15", "env_16", "env_13", "env_20", "env_05", "env_06"]
-	var house_i := 0
-	for x in COLS:
-		for y in ROWS:
-			var t := Vector2i(x, y)
-			ground[t] = "tile_57" if (x * 7 + y * 3) % 5 else "tile_58"
-			if path_tiles.has(t):
-				ground[t] = _road_tile(t)
-				continue
-			if blocked.has(t) or _near_path(t):
-				continue
-			var c := tile_screen(t)
-			var r := rng.randf()
-			if x >= 10 and y <= 1:
-				# Village au nord-est : maisons, moulin, marché.
-				blocked[t] = true
-				if t == Vector2i(12, 0):
-					_add_decor(c, "str_19")
-					_add_decor(c + Vector2(0, 1), "str_14", 0.5, "spin")
-				elif t == Vector2i(14, 1):
-					_add_decor(c, "str_07")
-				elif t == Vector2i(15, 1):
-					_add_decor(c, "str_12")
-				else:
-					_add_decor(c, houses[house_i % houses.size()])
-					house_i += 1
-			elif (x <= 1 and y >= 4) or (x >= 13 and y >= 7):
-				# Forêts.
-				if r < 0.8:
-					blocked[t] = true
-					ground[t] = "tile_%d" % [41 + rng.randi() % 8]
-			elif y == 10 or x == 15:
-				if r < 0.45:
-					blocked[t] = true
-					ground[t] = "tile_%d" % [49 + rng.randi() % 4]
-			elif r < 0.24:
-				blocked[t] = true
-				var pool: Array = trees if r < 0.12 else rocks
-				_add_decor(c, pool[rng.randi() % pool.size()])
-	# Tentes de campement près de l'arrivée des ennemis.
-	for t in [Vector2i(0, 0)]:
-		if not path_tiles.has(t):
-			blocked[t] = true
-			_add_decor(tile_screen(t), "str_23")
-	if not blocked.has(Vector2i(0, 4)):
-		blocked[Vector2i(0, 4)] = true
-		_add_decor(tile_screen(Vector2i(0, 4)), "env_21", 0.5, "flicker")
+func _update_indicators() -> void:
+	if _cursor == null:
+		return
+	_range_disc.visible = false
+	_range_ring.visible = false
+	_cursor.visible = false
+	if game_over:
+		return
+	if is_instance_valid(selected_tower):
+		_cursor.visible = true
+		_cursor.position = tile_3d(selected_tower.tile, GROUND_Y + 0.02)
+		_cursor.material_override = Kit.mat(Color(1, 0.85, 0.3, 0.45))
+		_show_range(tile_3d(selected_tower.tile), selected_tower.stats()["range"])
+	elif in_map(hover_tile):
+		_cursor.visible = true
+		_cursor.position = tile_3d(hover_tile, GROUND_Y + 0.02)
+		if build_kind != "":
+			var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
+			_cursor.material_override = Kit.mat(Color(0.3, 1.0, 0.3, 0.45) if ok else Color(1.0, 0.25, 0.2, 0.45))
+			_show_range(tile_3d(hover_tile), GameData.TOWERS[build_kind]["levels"][0]["range"])
+		else:
+			_cursor.material_override = Kit.mat(Color(1, 1, 1, 0.25))
 
 
 # --- Tours -------------------------------------------------------------------
@@ -225,16 +241,16 @@ func select_build(kind: String) -> void:
 	if game_over:
 		return
 	build_kind = "" if build_kind == kind else kind
-	_set_selected(null)
+	selected_tower = null
+	_update_indicators()
 	state_changed.emit()
-	queue_redraw()
 
 
 func cancel_actions() -> void:
 	build_kind = ""
-	_set_selected(null)
+	selected_tower = null
+	_update_indicators()
 	state_changed.emit()
-	queue_redraw()
 
 
 func try_build(t: Vector2i, kind: String) -> bool:
@@ -248,21 +264,18 @@ func try_build(t: Vector2i, kind: String) -> bool:
 	gold -= cost
 	var tw = TowerScript.new()
 	tw.setup(kind, self, t)
-	_objects.add_child(tw)
+	_units.add_child(tw)
 	towers[t] = tw
+	spawn_effect("build", tile_center(t))
+	_update_indicators()
 	state_changed.emit()
-	queue_redraw()
 	return true
-
-
-func _set_selected(tw) -> void:
-	selected_tower = tw
-	queue_redraw()
 
 
 func select_tower(tw) -> void:
 	build_kind = ""
-	_set_selected(tw)
+	selected_tower = tw
+	_update_indicators()
 	state_changed.emit()
 
 
@@ -276,7 +289,8 @@ func upgrade_selected() -> void:
 		return
 	gold -= cost
 	tw.upgrade(cost)
-	queue_redraw()
+	spawn_effect("build", tile_center(tw.tile))
+	_update_indicators()
 	state_changed.emit()
 
 
@@ -286,8 +300,9 @@ func sell_selected() -> void:
 		return
 	gold += tw.sell_value()
 	towers.erase(tw.tile)
-	_set_selected(null)
+	selected_tower = null
 	tw.queue_free()
+	_update_indicators()
 	state_changed.emit()
 
 
@@ -317,10 +332,10 @@ func start_next_wave() -> void:
 
 
 func _process(delta: float) -> void:
-	var t := tile_at(to_world(get_global_mouse_position()))
-	if t != hover_tile:
-		hover_tile = t
-		queue_redraw()
+	for s in _spinners:
+		if is_instance_valid(s[0]):
+			s[0].rotate_object_local(s[1], s[2] * delta)
+	_update_hover()
 	if not wave_running:
 		return
 	_wave_time += delta
@@ -336,7 +351,7 @@ func _spawn_enemy(kind: String) -> void:
 	e.setup(kind, hp_mult, path_points, self)
 	e.died.connect(_on_enemy_died)
 	e.reached_end.connect(_on_enemy_escaped)
-	_objects.add_child(e)
+	_units.add_child(e)
 	enemies.append(e)
 
 
@@ -374,7 +389,8 @@ func _finish(won: bool) -> void:
 	victory = won
 	wave_running = false
 	build_kind = ""
-	_set_selected(null)
+	selected_tower = null
+	_update_indicators()
 	Engine.time_scale = 1.0
 	get_tree().paused = true
 	hud.show_end(won)
@@ -407,10 +423,10 @@ func first_enemy_in_range(pos: Vector2, radius: float):
 	return best
 
 
-func spawn_projectile(kind: String, from: Vector2, from_height: float, target, damage: float, pierce: float, splash: float) -> void:
+func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float) -> void:
 	var p = ProjectileScript.new()
-	p.setup(kind, self, from, from_height, target, damage, pierce, splash)
-	_fx_layer.add_child(p)
+	_fx.add_child(p)
+	p.setup(kind, self, from, target, damage, pierce, splash)
 
 
 func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
@@ -418,14 +434,33 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 	fx.kind = kind
 	fx.value = value
 	fx.main = self
-	fx.position = to_screen(world_pos)
-	_fx_layer.add_child(fx)
+	_fx.add_child(fx)
+	fx.position = to_3d(world_pos, GROUND_Y)
 
 
 # --- Entrées -----------------------------------------------------------------
 
-func _tile_under_mouse() -> Vector2i:
-	return tile_at(to_world(get_global_mouse_position()))
+## Case du terrain sous la souris (rayon de la caméra contre le plan du sol).
+func _mouse_tile() -> Vector2i:
+	var mp := get_viewport().get_mouse_position()
+	var origin := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	if absf(dir.y) < 0.0001:
+		return Vector2i(-100, -100)
+	var t := (GROUND_Y - origin.y) / dir.y
+	if t < 0.0:
+		return Vector2i(-100, -100)
+	var hit := origin + dir * t
+	return Vector2i(floori(hit.x), floori(hit.z))
+
+
+func _update_hover() -> void:
+	if camera == null:
+		return
+	var t := _mouse_tile()
+	if t != hover_tile:
+		hover_tile = t
+		_update_indicators()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -433,18 +468,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
+			var t := _mouse_tile()
 			if build_kind != "":
-				var t := tile_at(to_world(get_global_mouse_position()))
 				if not in_map(t):
 					return
 				# Maj enfoncée : on garde le mode construction pour poser plusieurs tours.
 				if try_build(t, build_kind) and not event.shift_pressed:
 					build_kind = ""
 			else:
-				var t := _tile_under_mouse()
-				_set_selected(towers.get(t))
+				selected_tower = towers.get(t)
+			_update_indicators()
 			state_changed.emit()
-			queue_redraw()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			cancel_actions()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -463,32 +497,3 @@ func _unhandled_input(event: InputEvent) -> void:
 				upgrade_selected()
 			KEY_DELETE, KEY_BACKSPACE:
 				sell_selected()
-
-
-# --- Dessin du sol ---------------------------------------------------------
-
-func _tile_rect(t: Vector2i) -> Rect2:
-	return Rect2(to_screen(Vector2(t) * TILE), Vector2(CELL, CELL))
-
-
-func _draw() -> void:
-	draw_rect(Rect2(ORIGIN - Vector2(4, 4), Vector2(COLS, ROWS) * CELL + Vector2(8, 8)), Color(0.2, 0.32, 0.18))
-	for t in ground:
-		Sprites.draw(self, ground[t], tile_screen(t))
-	# Aperçu de construction.
-	if build_kind != "" and in_map(hover_tile):
-		var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
-		var col := Color(0.3, 1.0, 0.3, 0.35) if ok else Color(1.0, 0.2, 0.2, 0.35)
-		draw_rect(_tile_rect(hover_tile), col)
-		_draw_range(tile_screen(hover_tile), GameData.TOWERS[build_kind]["levels"][0]["range"], Color(1, 1, 1))
-	elif in_map(hover_tile) and not game_over:
-		draw_rect(_tile_rect(hover_tile).grow(-1), Color(1, 1, 1, 0.35), false, 2.0)
-	if is_instance_valid(selected_tower):
-		draw_rect(_tile_rect(selected_tower.tile), Color(1, 0.9, 0.4, 0.3))
-		_draw_range(tile_screen(selected_tower.tile), selected_tower.stats()["range"], Color(1, 0.95, 0.6))
-
-
-func _draw_range(center: Vector2, r: float, col: Color) -> void:
-	var rr := screen_radius(r)
-	draw_circle(center, rr, Color(col, 0.10))
-	draw_arc(center, rr, 0.0, TAU, 72, Color(col, 0.7), 2.0)

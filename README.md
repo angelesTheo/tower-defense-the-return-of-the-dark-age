@@ -47,24 +47,19 @@ béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Té
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
 - `scripts/hud.gd` : interface, écran titre, écrans de victoire et de défaite.
+- `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
+- `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
+- `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
-
-- `scripts/sprites.gd` et `scripts/sprite_data.gd` : dessin des sprites et leurs points d'ancrage.
-- `scripts/decor.gd` : maisons, arbres, moulin, château.
-- `tools/prepare_assets.py` : recadre les sprites Kenney et régénère `sprite_data.gd`.
 
 ## Graphismes
 
-Carte vue de dessus avec le pack gratuit [Kenney Medieval RTS](https://kenney.nl/assets/medieval-rts)
-(licence CC0, domaine public, voir `assets/LICENSE-Kenney-Medieval-RTS.txt`).
-Les images « Retina » (2x) sont dessinées à demi-taille : le rendu reste net,
-même en plein écran sur un grand moniteur.
-
-Pour régénérer les sprites après avoir décompressé le pack :
-
-```
-python3 tools/prepare_assets.py <dossier kenney_medieval-rts>
-```
+Jeu en **3D low-poly** vu de trois quarts, avec les packs gratuits
+[Kenney Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit) et
+[Kenney Castle Kit](https://kenney.nl/assets/castle-kit) (licence CC0, domaine public,
+voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, sans texture :
+l'image reste nette quelle que soit la résolution. La caméra plonge assez pour que les tours,
+volontairement basses, ne cachent jamais le chemin.
 
 ## Tests
 

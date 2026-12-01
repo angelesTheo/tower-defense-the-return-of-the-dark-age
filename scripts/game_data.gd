@@ -7,8 +7,8 @@ const START_GOLD := 220
 const START_LIVES := 20
 ## Part du prix total rendue à la revente d'une tour.
 const SELL_RATIO := 0.7
-## Points de vie supplémentaires par vague (0.22 = +22 % par vague).
-const HP_GROWTH_PER_WAVE := 0.22
+## Points de vie supplémentaires par vague (0.2 = +20 % par vague).
+const HP_GROWTH_PER_WAVE := 0.2
 
 const TOWER_ORDER := ["archer", "catapult", "pikemen"]
 
@@ -56,7 +56,7 @@ const ENEMIES := {
 	"rider": {"name": "Éclaireur", "hp": 55.0, "speed": 100.0, "armor": 1.0, "reward": 8, "lives": 2, "radius": 11.0},
 	"knight": {"name": "Chevalier noir", "hp": 170.0, "speed": 38.0, "armor": 7.0, "reward": 14, "lives": 2, "radius": 12.0},
 	"ram": {"name": "Bélier", "hp": 650.0, "speed": 26.0, "armor": 10.0, "reward": 45, "lives": 5, "radius": 16.0},
-	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1800.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 20, "radius": 18.0},
+	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1500.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 10, "radius": 18.0},
 }
 
 ## Chaque vague est une liste de groupes : type, nombre, intervalle (s) et délai de départ (s).
@@ -92,13 +92,3 @@ const PATH_TILES := [
 ]
 ## Cases occupées par le château (fin du chemin).
 const CASTLE_RECT := Rect2i(14, 4, 2, 2)
-
-## Apparence des ennemis (sprites du pack Kenney Medieval RTS) et taille d'affichage.
-const ENEMY_LOOKS := {
-	"peasant": {"sprite": "unit_07", "scale": 0.5},
-	"soldier": {"sprite": "unit_20", "scale": 0.5},
-	"rider": {"sprite": "unit_09", "scale": 0.5},
-	"knight": {"sprite": "unit_21", "scale": 0.55},
-	"ram": {"sprite": "str_08", "scale": 0.45},
-	"warlord": {"sprite": "unit_22", "scale": 0.85},
-}

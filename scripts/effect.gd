@@ -1,30 +1,63 @@
-## Petits effets visuels : impact de rocher et pièces gagnées.
-extends Node2D
+## Effets visuels : onde d'impact du rocher, pièces gagnées, poussière de construction.
+extends Node3D
+
+const Kit := preload("res://scripts/mesh_kit.gd")
 
 var kind := "blast"
 var value := 0
 var main
 var _t := 0.0
-const DURATION := 0.6
+var _duration := 0.6
+var _node: Node3D
+var _mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	match kind:
+		"coin":
+			var l := Label3D.new()
+			l.text = "+%d" % value
+			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			l.no_depth_test = true
+			l.font_size = 44
+			l.outline_size = 12
+			l.pixel_size = 0.006
+			l.modulate = Color(1, 0.85, 0.2)
+			l.outline_modulate = Color(0.25, 0.15, 0.0)
+			l.position.y = 0.7
+			add_child(l)
+			_node = l
+			_duration = 0.8
+		_:
+			var m := CylinderMesh.new()
+			m.top_radius = 1.0
+			m.bottom_radius = 1.0
+			m.height = 0.04
+			m.radial_segments = 32
+			var mi := MeshInstance3D.new()
+			mi.mesh = m
+			_mat = StandardMaterial3D.new()
+			_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_mat.albedo_color = Color(0.85, 0.7, 0.5, 0.5) if kind == "blast" else Color(1, 1, 1, 0.5)
+			mi.material_override = _mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position.y = 0.05
+			add_child(mi)
+			_node = mi
 
 
 func _process(delta: float) -> void:
-	_t += delta / DURATION
+	_t += delta / _duration
 	if _t >= 1.0:
 		queue_free()
 		return
-	if kind == "coin":
-		position.y -= 30.0 * delta
-	queue_redraw()
-
-
-func _draw() -> void:
 	var a := 1.0 - _t
-	if kind == "blast":
-		var r: float = main.screen_radius(float(value)) * (0.4 + 0.6 * _t)
-		draw_circle(Vector2.ZERO, r, Color(0.55, 0.45, 0.35, 0.35 * a))
-		draw_arc(Vector2.ZERO, r, 0, TAU, 32, Color(0.95, 0.75, 0.4, a), 2)
+	if kind == "coin":
+		_node.position.y = 0.7 + _t * 0.6
+		(_node as Label3D).modulate.a = a
+		(_node as Label3D).outline_modulate.a = a
 	else:
-		var font := ThemeDB.fallback_font
-		draw_string_outline(font, Vector2(-10, -14), "+%d" % value, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 3, Color(0, 0, 0, a * 0.7))
-		draw_string(font, Vector2(-10, -14), "+%d" % value, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 0.85, 0.2, a))
+		var r := (float(value) / 40.0 if kind == "blast" else 0.6) * (0.3 + 0.7 * _t)
+		_node.scale = Vector3(r, 1, r)
+		_mat.albedo_color.a = 0.5 * a

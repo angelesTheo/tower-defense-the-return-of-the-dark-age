@@ -1,8 +1,28 @@
-## Tour défensive posée sur une case. Trois niveaux par type.
-extends Node2D
+## Tour défensive posée sur une case. Trois niveaux par type ; chaque niveau
+## ajoute un étage (modèles du Kenney Tower Defense Kit).
+extends Node3D
 
 const GameData := preload("res://scripts/game_data.gd")
-const Sprites := preload("res://scripts/sprites.gd")
+const Models := preload("res://scripts/models.gd")
+const Kit := preload("res://scripts/mesh_kit.gd")
+
+## Échelle des tours : assez basses pour ne pas masquer le chemin.
+const SCALE := 0.72
+## Étages par niveau et arme posée au sommet.
+const LOOKS := {
+	"archer": {"stack": [["td/tower-round-bottom-a"], ["td/tower-round-bottom-a", "td/tower-round-middle-a"],
+		["td/tower-round-bottom-b", "td/tower-round-middle-a", "td/tower-round-top-a"]], "weapon": "td/weapon-ballista"},
+	"catapult": {"stack": [["td/tower-square-bottom-a"], ["td/tower-square-bottom-a", "td/tower-square-middle-a"],
+		["td/tower-square-bottom-b", "td/tower-square-middle-a", "td/tower-square-top-a"]], "weapon": "td/weapon-catapult"},
+	"pikemen": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]], "weapon": ""},
+}
+
+## Hauteur de chaque étage (mesurée sur les modèles), pour les empiler.
+const HEIGHTS := {
+	"td/tower-round-bottom-a": 0.6, "td/tower-round-bottom-b": 0.6, "td/tower-round-middle-a": 0.6,
+	"td/tower-round-top-a": 0.5, "td/tower-round-base": 0.21, "td/tower-square-bottom-a": 0.5,
+	"td/tower-square-bottom-b": 0.5, "td/tower-square-middle-a": 0.5, "td/tower-square-top-a": 0.5,
+}
 
 var kind := ""
 var tile := Vector2i.ZERO
@@ -13,8 +33,11 @@ var main
 
 var _data: Dictionary
 var _cooldown := 0.0
-var _aim := PI / 2
 var _attack_anim := 0.0
+var _model: Node3D
+var _weapon: Node3D
+var _weapon_y := 0.0
+var _pikes: Array = []
 
 
 func setup(tower_kind: String, main_node, t: Vector2i) -> void:
@@ -22,9 +45,56 @@ func setup(tower_kind: String, main_node, t: Vector2i) -> void:
 	main = main_node
 	tile = t
 	wpos = main.tile_center(t)
-	position = main.to_screen(wpos)
+	position = main.tile_3d(t)
 	_data = GameData.TOWERS[kind]
 	spent = _data["cost"]
+	Kit.blob(self, 0.46, Vector3(0.06, 0, 0.06))
+	_rebuild()
+
+
+func _rebuild() -> void:
+	var aim := _weapon.rotation.y if _weapon else 0.0
+	if _model:
+		_model.queue_free()
+	_model = Node3D.new()
+	_model.scale = Vector3.ONE * SCALE
+	add_child(_model)
+	var y := 0.0
+	for part in LOOKS[kind]["stack"][level]:
+		Models.spawn(_model, part, Vector3(0, y, 0))
+		y += HEIGHTS[part]
+	_weapon_y = y * SCALE
+	_weapon = Node3D.new()
+	_weapon.position = Vector3(0, y, 0)
+	_weapon.rotation.y = aim
+	_model.add_child(_weapon)
+	_pikes.clear()
+	if LOOKS[kind]["weapon"] != "":
+		Models.spawn(_weapon, LOOKS[kind]["weapon"])
+	else:
+		_build_pikemen()
+
+
+## Piquiers : petits soldats bleus avec de longues piques.
+func _build_pikemen() -> void:
+	var n := level + 2
+	for i in n:
+		var a := TAU * i / n + PI / 4.0
+		var p := Node3D.new()
+		p.position = Vector3(cos(a), 0, sin(a)) * 0.24
+		_weapon.add_child(p)
+		var skin := Color(0.93, 0.76, 0.6)
+		Kit.box(p, Vector3(0.07, 0.18, 0.08), Vector3(0, 0.09, 0), Color(0.2, 0.25, 0.45))
+		Kit.box(p, Vector3(0.2, 0.22, 0.13), Vector3(0, 0.29, 0), Color(0.2, 0.4, 0.85))
+		Kit.sphere(p, 0.08, Vector3(0, 0.47, 0), skin)
+		Kit.sphere(p, 0.085, Vector3(0, 0.5, 0), Color(0.7, 0.72, 0.78), Vector3(1, 0.6, 1))
+		var pike := Node3D.new()
+		pike.position = Vector3(0.1, 0.3, 0)
+		pike.rotation.x = deg_to_rad(70)
+		p.add_child(pike)
+		Kit.cyl(pike, 0.014, 0.014, 0.7, Vector3(0, 0, 0), Color(0.5, 0.34, 0.18))
+		Kit.cyl(pike, 0.0, 0.03, 0.09, Vector3(0, 0.7, 0), Color(0.82, 0.82, 0.88))
+		_pikes.append(pike)
 
 
 func stats() -> Dictionary:
@@ -50,23 +120,28 @@ func upgrade_cost() -> int:
 func upgrade(cost: int) -> void:
 	level += 1
 	spent += cost
-	queue_redraw()
+	_rebuild()
 
 
 func sell_value() -> int:
 	return int(spent * GameData.SELL_RATIO)
 
 
-## Hauteur à l'écran d'où partent les projectiles (vue de dessus : aucune).
-func top_height() -> float:
-	return 0.0
+## Point de départ des projectiles, dans la scène 3D.
+func muzzle() -> Vector3:
+	return position + Vector3(0, _weapon_y + 0.25, 0)
+
+
+func _aim_at(e) -> void:
+	var d: Vector2 = e.wpos - wpos
+	_weapon.rotation.y = atan2(d.x, d.y)
 
 
 func _process(delta: float) -> void:
 	_cooldown -= delta
 	if _attack_anim > 0.0:
 		_attack_anim = max(0.0, _attack_anim - delta)
-		queue_redraw()
+		_animate()
 	if _cooldown > 0.0:
 		return
 	var s := stats()
@@ -75,88 +150,30 @@ func _process(delta: float) -> void:
 		var targets: Array = main.enemies_in_range(wpos, s["range"])
 		if targets.is_empty():
 			return
-		_aim = (main.to_screen(targets[0].wpos) - position).angle()
+		_aim_at(targets[0])
 		for e in targets:
 			e.apply_slow(s["slow"], s["slow_time"])
 			e.take_damage(s["damage"], pierce)
 		_cooldown = s["rate"]
 		_attack_anim = 0.25
-		queue_redraw()
 		return
 	var target = main.first_enemy_in_range(wpos, s["range"])
 	if target == null:
 		return
-	_aim = (main.to_screen(target.wpos) - position).angle()
+	_aim_at(target)
 	_cooldown = s["rate"]
 	_attack_anim = 0.3
 	if kind == "archer":
-		main.spawn_projectile("arrow", wpos, top_height() + 6.0, target, s["damage"], pierce, 0.0)
+		main.spawn_projectile("arrow", muzzle(), target, s["damage"], pierce, 0.0)
 	else:
-		main.spawn_projectile("boulder", wpos, top_height(), target, s["damage"], pierce, s["splash"])
-	queue_redraw()
+		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"])
 
 
-func _draw() -> void:
-	match kind:
-		"archer":
-			_draw_archer()
-		"catapult":
-			_draw_catapult()
-		"pikemen":
-			_draw_pikemen()
-	# Pastilles de niveau.
-	for i in level + 1:
-		var p := Vector2(-8 + i * 8, 26)
-		draw_circle(p, 3.4, Color(0.25, 0.15, 0.05))
-		draw_circle(p, 2.5, Color(1.0, 0.82, 0.2))
-
-
-func _draw_archer() -> void:
-	Sprites.draw(self, "str_05", Vector2.ZERO)
-	# Un archer de plus par niveau, tournés vers la cible.
-	var spots := [Vector2(0, -2), Vector2(-9, 4), Vector2(9, 4)]
-	for i in level + 1:
-		Sprites.draw_rotated(self, "unit_03", spots[i], _aim - PI / 2.0, 0.42)
-	if _attack_anim > 0.15:
-		var d := Vector2.from_angle(_aim)
-		draw_line(spots[0] + d * 6, spots[0] + d * 16, Color(0.95, 0.9, 0.7), 1.5)
-
-
-func _draw_catapult() -> void:
-	Sprites.draw(self, "tile_53" if level == 0 else "tile_55", Vector2.ZERO)
-	var d := Vector2.from_angle(_aim)
-	var side := d.orthogonal()
-	var wood := Color(0.55, 0.36, 0.17)
-	var dark := Color(0.32, 0.2, 0.09)
-	# Châssis et roues.
-	for sgn in [-1.0, 1.0]:
-		draw_line(-d * 14 + side * 9 * sgn, d * 12 + side * 9 * sgn, dark, 4)
-		draw_circle(-d * 9 + side * 11 * sgn, 3.5, Color(0.2, 0.13, 0.06))
-		draw_circle(d * 8 + side * 11 * sgn, 3.5, Color(0.2, 0.13, 0.06))
-	draw_line(side * 10, -side * 10, wood, 4)
-	# Bras : vu de dessus, il est long au repos (couché en arrière) et se raccourcit en basculant.
-	var swing := _attack_anim / 0.3
-	var arm_end := -d * lerpf(20.0, -8.0, swing)
-	draw_line(Vector2.ZERO, arm_end, Color(0.66, 0.46, 0.24), 5)
-	if swing < 0.05 and _cooldown < stats()["rate"] * 0.6:
-		draw_circle(arm_end, 5.0, Color(0.45, 0.44, 0.42))
-		draw_circle(arm_end + Vector2(-1.5, -1.5), 2.0, Color(0.62, 0.6, 0.57))
-	if level == 2:
-		draw_rect(Rect2(-4, -4, 8, 8), Color(0.55, 0.55, 0.6))
-
-
-func _draw_pikemen() -> void:
-	Sprites.draw(self, "tile_54" if level == 0 else "tile_56", Vector2.ZERO)
-	var n := level + 2
-	var reach := 7.0 * (_attack_anim / 0.25)
-	var d := Vector2.from_angle(_aim)
-	for i in n:
-		var a := TAU * i / n + PI / 4.0
-		var p := Vector2(cos(a), sin(a)) * 12.0
-		var tip := p + d * (20.0 + reach)
-		draw_line(p - d * 6, tip, Color(0.45, 0.32, 0.18), 2)
-		draw_circle(tip, 2.0, Color(0.85, 0.85, 0.9))
-		Sprites.draw_rotated(self, "unit_04", p, _aim - PI / 2.0, 0.42)
-	if _attack_anim > 0.0:
-		var r: float = main.screen_radius(stats()["range"]) * (1.0 - _attack_anim * 2.0)
-		draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(1, 1, 1, _attack_anim * 2.0), 2)
+## Recul de l'arme au tir, coup de pique en avant.
+func _animate() -> void:
+	var k := sin((_attack_anim / 0.3) * PI)
+	if kind == "pikemen":
+		for p in _pikes:
+			p.position.z = k * 0.12
+	else:
+		_weapon.scale = Vector3.ONE * (1.0 - 0.08 * k)
