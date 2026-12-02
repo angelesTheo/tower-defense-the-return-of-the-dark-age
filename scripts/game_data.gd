@@ -10,7 +10,7 @@ const SELL_RATIO := 0.7
 ## Points de vie supplémentaires par vague (0.2 = +20 % par vague).
 const HP_GROWTH_PER_WAVE := 0.2
 
-const TOWER_ORDER := ["archer", "catapult", "pikemen"]
+const TOWER_ORDER := ["archer", "catapult", "pikemen", "poison"]
 
 ## "rate" = secondes entre deux attaques. "pierce" = part de l'armure ignorée.
 const TOWERS := {
@@ -45,6 +45,19 @@ const TOWERS := {
 			{"damage": 10.0, "range": 70.0, "rate": 1.0, "slow": 0.55, "slow_time": 1.2, "upgrade": 0},
 			{"damage": 16.0, "range": 78.0, "rate": 0.9, "slow": 0.45, "slow_time": 1.4, "upgrade": 80},
 			{"damage": 25.0, "range": 86.0, "rate": 0.8, "slow": 0.35, "slow_time": 1.6, "upgrade": 140},
+		],
+	},
+	# "damage" = dégâts de poison par seconde, pendant "poison_time" secondes,
+	# sans tenir compte de l'armure. Plusieurs fioles ne se cumulent pas : la plus forte l'emporte.
+	"poison": {
+		"name": "Alchimiste",
+		"desc": "Lance des fioles de poison : dégâts continus qui ignorent l'armure, en petite zone.",
+		"cost": 100,
+		"pierce": 1.0,
+		"levels": [
+			{"damage": 7.0, "range": 150.0, "rate": 1.6, "splash": 40.0, "poison_time": 4.0, "upgrade": 0},
+			{"damage": 11.0, "range": 160.0, "rate": 1.4, "splash": 45.0, "poison_time": 4.5, "upgrade": 85},
+			{"damage": 17.0, "range": 175.0, "rate": 1.2, "splash": 50.0, "poison_time": 5.0, "upgrade": 150},
 		],
 	},
 }

@@ -35,8 +35,8 @@ static func road_for(dirs: Array) -> Array:
 
 
 ## Étendue du décor autour du plateau de jeu (hors zone constructible).
-const RING_MIN := Vector2i(-6, -5)
-const RING_MAX := Vector2i(21, 14)
+const RING_MIN := Vector2i(-6, -7)
+const RING_MAX := Vector2i(27, 14)
 ## Petits détails posés sur les cases libres (modèle, échelle min, échelle max).
 const SCATTER := [
 	["forest/plant", 0.5, 0.65], ["td/detail-rocks", 0.8, 1.0], ["forest/patch-grass", 0.35, 0.45],

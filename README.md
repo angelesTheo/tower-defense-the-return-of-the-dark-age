@@ -14,9 +14,12 @@ le long du chemin et tenez 10 vagues.
 
 ## Comment jouer
 
+La page d'accueil propose **Jouer**, **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
+lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autre.
+
 | Action | Souris | Clavier |
 | --- | --- | --- |
-| Choisir une tour à construire | bouton du panneau de droite | `1`, `2`, `3` |
+| Choisir une tour à construire | bouton du panneau de droite | `1`, `2`, `3`, `4` |
 | Poser la tour | clic gauche sur une case d'herbe libre | |
 | Poser plusieurs tours d'affilée | `Maj` + clic gauche | |
 | Sélectionner une tour | clic gauche sur la tour | |
@@ -24,7 +27,8 @@ le long du chemin et tenez 10 vagues.
 | Annuler | clic droit | `Échap` |
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
 | Vitesse x1 / x2 / x3, pause | boutons en bas du panneau | |
-| Couper / remettre la musique | bouton « Musique » | `M` |
+| Régler le volume de la musique | curseur « Musique » (accueil et panneau) | |
+| Couper / remettre la musique | | `M` |
 
 Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
 Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
@@ -35,6 +39,7 @@ La revente rend 70 % de l'or investi dans la tour.
 - **Tour d'archers** (70 or) : tirs rapides à longue portée, faible contre les armures.
 - **Catapulte** (120 or) : lente, dégâts de zone, perce une grande partie de l'armure.
 - **Piquiers** (90 or) : courte portée, frappent tous les ennemis proches et les ralentissent.
+- **Alchimiste** (100 or) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure.
 
 ### Ennemis
 
@@ -53,7 +58,8 @@ pour les chevaliers noirs (tous deux CC0).
   C'est le fichier à modifier pour ajuster la difficulté.
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
-- `scripts/hud.gd` : interface, écran titre, écrans de victoire et de défaite.
+- `scripts/hud.gd` : interface, page d'accueil, volume, écrans de victoire et de défaite.
+- `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
 - `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
 - `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
 - `scripts/ambient.gd` : animations de décor (feux de camp et fumée).

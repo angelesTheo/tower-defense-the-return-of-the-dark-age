@@ -1,11 +1,18 @@
 ## Interface : panneau latéral (or, vies, vagues, construction, amélioration),
-## écran titre et écrans de victoire / défaite.
+## page d'accueil, tutoriel, réglage du volume et écrans de victoire / défaite.
 extends CanvasLayer
 
 const GameData := preload("res://scripts/game_data.gd")
 const PANEL_X := 1040
+const Settings := preload("res://scripts/settings.gd")
+const TutorialScript := preload("res://scripts/tutorial.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
-const MUSIC_DB := -10.0
+## Volume de la musique au maximum du curseur.
+const MUSIC_DB := -6.0
+const GOLD := Color(0.95, 0.75, 0.35)
+
+## Après « Rejouer », on relance directement la partie sans repasser par l'accueil.
+static var skip_title := false
 
 var main
 
@@ -21,9 +28,14 @@ var _msg_label: Label
 var _wave_button: Button
 var _speed_button: Button
 var _pause_button: Button
-var _music_button: Button
 var _music: AudioStreamPlayer
-var _music_on := true
+var _volume := 0.7
+var _muted := false
+var _volume_sliders: Array = []
+var _volume_labels: Array = []
+var _tutorial
+var _panel: PanelContainer
+var _title_time := 0.0
 var _end_overlay: Control
 var _end_title: Label
 var _end_text: Label
@@ -38,13 +50,19 @@ func _ready() -> void:
 	_intro_overlay = _build_intro()
 	_start_music()
 	main.state_changed.connect(refresh)
-	if main.show_intro:
+	if main.show_intro and not skip_title:
 		_intro_overlay.visible = true
 		get_tree().paused = true
+	skip_title = false
 	refresh()
 
 
 func _process(delta: float) -> void:
+	# Sur la page d'accueil, la caméra balaie doucement la carte.
+	_panel.visible = not _intro_overlay.visible
+	if _intro_overlay.visible:
+		_title_time += delta
+		main.camera.h_offset = 1.55 + sin(_title_time * 0.25) * 0.9
 	if _msg_timer > 0.0:
 		_msg_timer -= delta / max(Engine.time_scale, 0.001)
 		if _msg_timer <= 0.0:
@@ -76,6 +94,7 @@ func _button(text: String, cb: Callable) -> Button:
 
 func _build_panel() -> void:
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.position = Vector2(PANEL_X, 0)
 	panel.size = Vector2(1280 - PANEL_X, 720)
 	panel.clip_contents = true
@@ -149,9 +168,9 @@ func _build_panel() -> void:
 	hb2.add_child(_speed_button)
 	hb2.add_child(_pause_button)
 	vb.add_child(hb2)
-	_music_button = _button("Musique : oui (M)", toggle_music)
-	vb.add_child(_music_button)
-	vb.add_child(_label("Clic droit / Échap : annuler\nMaj+clic : poser plusieurs tours", 12, Color(0.7, 0.65, 0.55)))
+	var vol := _volume_row(13)
+	vol.tooltip_text = "M : couper ou remettre le son"
+	vb.add_child(vol)
 
 
 func _overlay_base() -> Array:
@@ -178,42 +197,104 @@ func _build_overlay() -> Control:
 	_end_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_end_title)
 	vb.add_child(_end_text)
-	var b := _button("Rejouer", main.restart)
+	var b := _button("Rejouer", _replay)
 	b.custom_minimum_size = Vector2(220, 48)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(b)
+	var menu := _button("Menu principal", main.restart)
+	menu.custom_minimum_size = Vector2(220, 40)
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(menu)
 	return parts[0]
 
 
+func _replay() -> void:
+	skip_title = true
+	main.restart()
+
+
+## Page d'accueil : titre, histoire, boutons Jouer / Tutoriel / Quitter et volume.
+## La carte reste visible derrière, la caméra la balaie lentement.
 func _build_intro() -> Control:
-	var parts := _overlay_base()
-	var vb: VBoxContainer = parts[1]
-	var t := _label("The Return of the Dark Age", 44, Color(0.95, 0.75, 0.35))
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.visible = false
+	add_child(root)
+	# Voile dégradé : sombre à gauche pour le texte, plus léger vers la carte.
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.05, 0.03, 0.08, 0.93))
+	grad.set_color(1, Color(0.05, 0.03, 0.08, 0.2))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0.3, 0)
+	gt.fill_to = Vector2(1, 0)
+	var veil := TextureRect.new()
+	veil.texture = gt
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.stretch_mode = TextureRect.STRETCH_SCALE
+	root.add_child(veil)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(90, 90)
+	vb.custom_minimum_size = Vector2(520, 0)
+	vb.add_theme_constant_override("separation", 14)
+	root.add_child(vb)
+	vb.add_child(_label("TOWER DEFENSE MÉDIÉVAL", 16, Color(0.75, 0.68, 0.85)))
+	var t := _label("The Return of\nthe Dark Age", 60, GOLD)
+	t.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.02))
+	t.add_theme_constant_override("outline_size", 10)
 	vb.add_child(t)
-	var txt := _label(
-		"Les armées du Seigneur des Ténèbres marchent sur votre château.\n" +
-		"Construisez des tours le long du chemin et tenez %d vagues.\n\n" % GameData.WAVES.size() +
-		"Archers : rapides, longue portée.   Catapulte : dégâts de zone, perce l'armure.\n" +
-		"Piquiers : courte portée, frappent tous les ennemis proches et les ralentissent.\n\n" +
-		"Raccourcis : 1-2-3 construire, Espace vague suivante, U améliorer, Suppr vendre.", 17)
-	txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(txt)
-	var b := _button("Jouer", _start_game)
-	b.custom_minimum_size = Vector2(220, 48)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	vb.add_child(b)
-	return parts[0]
+	var story := _label(
+		"Les armées du Seigneur des Ténèbres sortent de la forêt et marchent sur votre château. " +
+		"Bâtissez vos défenses le long de la route et tenez %d vagues." % GameData.WAVES.size(), 18, Color(0.92, 0.88, 0.8))
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.custom_minimum_size = Vector2(480, 0)
+	vb.add_child(story)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	vb.add_child(gap)
+	for entry in [["Jouer", _start_game.bind(false), 54, 24], ["Tutoriel", _start_game.bind(true), 44, 19], ["Quitter", get_tree().quit.bind(0), 40, 17]]:
+		var b := _button(entry[0], entry[1])
+		b.custom_minimum_size = Vector2(300, entry[2])
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_font_size_override("font_size", entry[3])
+		_style_menu_button(b, entry[0] == "Jouer")
+		vb.add_child(b)
+	var vol := _volume_row(17)
+	vol.custom_minimum_size = Vector2(300, 0)
+	vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vb.add_child(vol)
+	var credits := _label("Modèles 3D : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Musique originale", 12, Color(0.65, 0.6, 0.7))
+	credits.position = Vector2(90, 684)
+	root.add_child(credits)
+	return root
+
+
+## Boutons de l'accueil : fond sombre, liseré doré, plus clair au survol.
+func _style_menu_button(b: Button, main_button: bool) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color(0.16, 0.1, 0.06, 0.92), "hover": Color(0.3, 0.19, 0.08, 0.95), "pressed": Color(0.45, 0.3, 0.1, 1.0)}[state]
+		if main_button and state == "normal":
+			sb.bg_color = Color(0.4, 0.25, 0.07, 0.95)
+		sb.border_color = GOLD if main_button or state != "normal" else Color(0.55, 0.42, 0.25)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.5))
 
 
 # --- Musique -------------------------------------------------------------
 
 ## Boucle d'ambiance (composée par tools/compose_music.py). Elle continue
-## pendant la pause et l'écran titre, et démarre en fondu.
+## pendant la pause et l'accueil, et démarre en fondu.
 func _start_music() -> void:
+	_volume = Settings.load_volume()
 	_music = AudioStreamPlayer.new()
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_music)
+	_sync_volume_widgets()
 	if not ResourceLoader.exists(MUSIC_PATH):
 		return
 	var stream = load(MUSIC_PATH)
@@ -222,13 +303,67 @@ func _start_music() -> void:
 	_music.stream = stream
 	_music.volume_db = -40.0
 	_music.play()
-	create_tween().tween_property(_music, "volume_db", MUSIC_DB, 2.5)
+	create_tween().tween_property(_music, "volume_db", _target_db(), 2.5)
 
 
+func _target_db() -> float:
+	var v := 0.0 if _muted else _volume
+	return -80.0 if v <= 0.001 else MUSIC_DB + linear_to_db(v)
+
+
+## Ligne « Musique » avec un curseur de volume (0 à 100 %).
+func _volume_row(font: int) -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.add_child(_label("Musique", font))
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 5
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.custom_minimum_size = Vector2(60, 20)
+	slider.value_changed.connect(_on_volume_slider)
+	hb.add_child(slider)
+	var pct := _label("", font)
+	pct.custom_minimum_size = Vector2(38, 0)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hb.add_child(pct)
+	_volume_sliders.append(slider)
+	_volume_labels.append(pct)
+	_sync_volume_widgets()
+	return hb
+
+
+func _on_volume_slider(value: float) -> void:
+	set_music_volume(value / 100.0)
+
+
+func set_music_volume(v: float) -> void:
+	_volume = clampf(v, 0.0, 1.0)
+	_muted = false
+	Settings.save_volume(_volume)
+	_apply_volume()
+
+
+func _apply_volume() -> void:
+	if _music:
+		_music.volume_db = _target_db()
+	_sync_volume_widgets()
+
+
+func _sync_volume_widgets() -> void:
+	for sl in _volume_sliders:
+		sl.set_value_no_signal(round(_volume * 100.0))
+	for l in _volume_labels:
+		l.text = "muet" if _muted or _volume <= 0.001 else "%d %%" % int(round(_volume * 100.0))
+
+
+## Touche M : coupe ou remet le son sans perdre le réglage.
 func toggle_music() -> void:
-	_music_on = not _music_on
-	_music.stream_paused = not _music_on
-	_music_button.text = "Musique : %s (M)" % ("oui" if _music_on else "non")
+	_muted = not _muted
+	_apply_volume()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -239,9 +374,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Actions -------------------------------------------------------------
 
-func _start_game() -> void:
+func _start_game(tutorial := false) -> void:
 	_intro_overlay.visible = false
+	main.camera.h_offset = 1.55
 	get_tree().paused = false
+	if tutorial:
+		_tutorial = TutorialScript.new()
+		_tutorial.main = main
+		add_child(_tutorial)
 
 
 func _cycle_speed() -> void:
@@ -316,6 +456,8 @@ func refresh() -> void:
 
 
 func _stats_text(kind: String, s: Dictionary) -> String:
+	if s.has("poison_time"):
+		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
 	var t := "Dégâts : %d   Portée : %d\nCadence : %.2f s" % [s["damage"], s["range"], s["rate"]]
 	if s.has("splash"):
 		t += "\nZone : %d" % s["splash"]

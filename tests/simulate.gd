@@ -89,6 +89,16 @@ func _run() -> void:
 	m.sell_selected()
 	await process_frame
 	_check(m.towers.is_empty() and m.gold == GameData.START_GOLD - 135 + int(135 * 0.7), "revente de la tour")
+	# Le poison de l'alchimiste ignore l'armure : 10 dégâts/s pendant 1 s sur un chevalier (armure 7).
+	var knight = load("res://scripts/enemy.gd").new()
+	knight.setup("knight", 1.0, m.path_points, m)
+	m.add_child(knight)
+	knight.speed = 0.0
+	var hp0: float = knight.hp
+	knight.apply_poison(10.0, 1.0)
+	for i in 70:
+		await process_frame
+	_check(absf((hp0 - knight.hp) - 10.0) < 0.5 and not knight.is_poisoned(), "le poison ignore l'armure (%.1f dégâts)" % (hp0 - knight.hp))
 	m.queue_free()
 	await process_frame
 

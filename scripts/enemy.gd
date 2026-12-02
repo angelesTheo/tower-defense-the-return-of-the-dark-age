@@ -93,6 +93,9 @@ static var _dark_mats := {}
 var _anim_player: AnimationPlayer
 var _walk_name := ""
 var _anim_speed := 1.0
+var _poison_dps := 0.0
+var _poison_timer := 0.0
+var _poison_fx: MeshInstance3D
 
 
 static func _scene(file: String) -> PackedScene:
@@ -260,6 +263,15 @@ func _process(delta: float) -> void:
 		_slow_timer -= delta
 	else:
 		_slow_factor = 1.0
+	if _poison_timer > 0.0:
+		_poison_timer -= delta
+		_poison_fx.rotation.y += delta * 2.0
+		_lose_hp(_poison_dps * delta)
+		if not alive:
+			return
+		if _poison_timer <= 0.0:
+			_poison_dps = 0.0
+			_poison_fx.visible = false
 	var move := speed * _slow_factor * delta
 	var before := wpos
 	while move > 0.0 and _next < _path.size():
@@ -300,10 +312,30 @@ func _base_scale() -> float:
 func take_damage(amount: float, pierce: float) -> void:
 	if not alive:
 		return
-	hp -= max(1.0, amount - armor * (1.0 - pierce))
 	# Petit sursaut visuel quand l'ennemi est touché.
 	_hit_flash = 0.08
 	_body.scale = Vector3.ONE * _base_scale() * 1.12
+	_lose_hp(max(1.0, amount - armor * (1.0 - pierce)))
+
+
+## Empoisonne l'ennemi : dégâts continus qui ignorent l'armure.
+func apply_poison(dps: float, duration: float) -> void:
+	if not alive:
+		return
+	_poison_dps = maxf(_poison_dps, dps)
+	_poison_timer = maxf(_poison_timer, duration)
+	if _poison_fx == null:
+		# Nuage toxique vert aux pieds de l'ennemi.
+		_poison_fx = Kit.sphere(self, 0.24 if kind != "ram" and kind != "warlord" else 0.42, Vector3(0, 0.06, 0), Color(0.45, 0.95, 0.25, 0.35), Vector3(1, 0.22, 1))
+	_poison_fx.visible = true
+
+
+func is_poisoned() -> bool:
+	return _poison_timer > 0.0
+
+
+func _lose_hp(amount: float) -> void:
+	hp -= amount
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)
 	_bar_fg.visible = true
 	get_node("BarBg").visible = true
@@ -320,6 +352,8 @@ func _die() -> void:
 	died.emit(self)
 	_bar_fg.visible = false
 	get_node("BarBg").visible = false
+	if _poison_fx:
+		_poison_fx.visible = false
 	_body.scale = Vector3.ONE
 	var aura := get_node_or_null("Aura")
 	if aura:

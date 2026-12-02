@@ -15,6 +15,8 @@ const LOOKS := {
 	"catapult": {"stack": [["td/tower-square-bottom-a"], ["td/tower-square-bottom-a", "td/tower-square-middle-a"],
 		["td/tower-square-bottom-b", "td/tower-square-middle-a", "td/tower-square-top-a"]], "weapon": "td/weapon-catapult"},
 	"pikemen": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]], "weapon": ""},
+	"poison": {"stack": [["td/tower-square-bottom-c"], ["td/tower-square-bottom-c", "td/tower-square-middle-c"],
+		["td/tower-square-bottom-c", "td/tower-square-middle-c", "td/tower-square-top-c"]], "weapon": "cauldron"},
 }
 
 ## Hauteur de chaque étage (mesurée sur les modèles), pour les empiler.
@@ -22,6 +24,7 @@ const HEIGHTS := {
 	"td/tower-round-bottom-a": 0.6, "td/tower-round-bottom-b": 0.6, "td/tower-round-middle-a": 0.6,
 	"td/tower-round-top-a": 0.5, "td/tower-round-base": 0.21, "td/tower-square-bottom-a": 0.5,
 	"td/tower-square-bottom-b": 0.5, "td/tower-square-middle-a": 0.5, "td/tower-square-top-a": 0.5,
+	"td/tower-square-bottom-c": 0.5, "td/tower-square-middle-c": 0.5, "td/tower-square-top-c": 0.5,
 }
 
 var kind := ""
@@ -38,6 +41,8 @@ var _model: Node3D
 var _weapon: Node3D
 var _weapon_y := 0.0
 var _pikes: Array = []
+var _bubbles: Array = []
+var _t := 0.0
 
 
 func setup(tower_kind: String, main_node, t: Vector2i) -> void:
@@ -69,10 +74,28 @@ func _rebuild() -> void:
 	_weapon.rotation.y = aim
 	_model.add_child(_weapon)
 	_pikes.clear()
-	if LOOKS[kind]["weapon"] != "":
+	if LOOKS[kind]["weapon"] == "cauldron":
+		_build_cauldron()
+	elif LOOKS[kind]["weapon"] != "":
 		Models.spawn(_weapon, LOOKS[kind]["weapon"])
 	else:
 		_build_pikemen()
+
+
+## Alchimiste : chaudron de fonte où bouillonne un poison vert lumineux.
+func _build_cauldron() -> void:
+	var iron := Color(0.22, 0.22, 0.26)
+	for k in 3:
+		var a := TAU * k / 3.0
+		Kit.box(_weapon, Vector3(0.05, 0.12, 0.05), Vector3(cos(a) * 0.17, 0.06, sin(a) * 0.17), iron)
+	Kit.cyl(_weapon, 0.25, 0.18, 0.22, Vector3(0, 0.08, 0), iron, 14)
+	Kit.cyl(_weapon, 0.27, 0.27, 0.04, Vector3(0, 0.28, 0), Color(0.3, 0.3, 0.34), 14)
+	var liquid := Kit.cyl(_weapon, 0.24, 0.24, 0.02, Vector3(0, 0.305, 0), Color(0.45, 0.95, 0.25), 14)
+	liquid.material_override = Kit.mat(Color(0.45, 0.95, 0.25), 1.2)
+	_bubbles.clear()
+	for k in 3:
+		var b := Kit.sphere(_weapon, 0.06, Vector3((k - 1) * 0.09, 0.33, (k % 2) * 0.07 - 0.035), Color(0.6, 1.0, 0.4), Vector3.ONE, 1.5)
+		_bubbles.append(b)
 
 
 ## Piquiers : petits soldats bleus avec de longues piques.
@@ -139,6 +162,13 @@ func _aim_at(e) -> void:
 
 func _process(delta: float) -> void:
 	_cooldown -= delta
+	_t += delta
+	for i in _bubbles.size():
+		var phase := fmod(_t * 0.9 + i * 0.37, 1.0)
+		var b: Node3D = _bubbles[i]
+		b.position.y = 0.33 + phase * 0.14
+		b.scale = Vector3.ONE * (0.5 + phase)
+		b.visible = phase < 0.85
 	if _attack_anim > 0.0:
 		_attack_anim = max(0.0, _attack_anim - delta)
 		_animate()
@@ -165,6 +195,8 @@ func _process(delta: float) -> void:
 	_attack_anim = 0.3
 	if kind == "archer":
 		main.spawn_projectile("arrow", muzzle(), target, s["damage"], pierce, 0.0)
+	elif kind == "poison":
+		main.spawn_projectile("flask", muzzle(), target, s["damage"], s["poison_time"], s["splash"])
 	else:
 		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"])
 

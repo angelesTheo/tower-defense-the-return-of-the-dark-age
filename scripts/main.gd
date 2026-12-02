@@ -57,6 +57,8 @@ var _cursor: MeshInstance3D
 var _range_disc: MeshInstance3D
 var _range_ring: MeshInstance3D
 var _spinners: Array = []
+var _hint: MeshInstance3D
+var _hint_t := 0.0
 var hud
 
 
@@ -216,6 +218,15 @@ func _show_range(center: Vector3, r_world: float) -> void:
 	_range_ring.scale = Vector3(r, 1, r)
 
 
+## Repère clignotant sur une case (tutoriel). Une case hors carte le cache.
+func set_hint_tile(t: Vector2i) -> void:
+	if _hint == null:
+		_hint = Kit.box(self, Vector3(0.9, 0.04, 0.9), Vector3.ZERO, Color(1.0, 0.85, 0.2, 0.55))
+		_hint.material_override = _hint.material_override.duplicate()
+	_hint.visible = in_map(t)
+	_hint.position = tile_3d(t, GROUND_Y + 0.03)
+
+
 func _update_indicators() -> void:
 	if _cursor == null:
 		return
@@ -344,6 +355,9 @@ func _process(delta: float) -> void:
 		if is_instance_valid(s[0]):
 			s[0].rotate_object_local(s[1], s[2] * delta)
 	_update_hover()
+	if _hint and _hint.visible:
+		_hint_t += delta
+		(_hint.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.4 * absf(sin(_hint_t * 4.0))
 	if not wave_running:
 		return
 	_wave_time += delta
@@ -505,6 +519,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				select_build("catapult")
 			KEY_3:
 				select_build("pikemen")
+			KEY_4:
+				select_build("poison")
 			KEY_ESCAPE:
 				cancel_actions()
 			KEY_SPACE:

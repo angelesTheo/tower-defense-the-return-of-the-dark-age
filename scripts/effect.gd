@@ -39,7 +39,7 @@ func _ready() -> void:
 			_mat = StandardMaterial3D.new()
 			_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_mat.albedo_color = Color(0.85, 0.7, 0.5, 0.5) if kind == "blast" else Color(1, 1, 1, 0.5)
+			_mat.albedo_color = {"blast": Color(0.85, 0.7, 0.5, 0.5), "poison": Color(0.45, 0.95, 0.3, 0.55)}.get(kind, Color(1, 1, 1, 0.5))
 			mi.material_override = _mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.position.y = 0.05

@@ -1,8 +1,10 @@
-## Projectile 3D : carreau de baliste (trajectoire tendue) ou rocher (en cloche,
-## dégâts de zone). La logique de cible reste en coordonnées monde 2D.
+## Projectile 3D : carreau de baliste (trajectoire tendue), rocher (en cloche,
+## dégâts de zone) ou fiole de poison (en cloche, empoisonne une petite zone).
+## Pour la fiole, "pierce" porte la durée du poison et "damage" les dégâts par seconde. La logique de cible reste en coordonnées monde 2D.
 extends Node3D
 
 const Models := preload("res://scripts/models.gd")
+const Kit := preload("res://scripts/mesh_kit.gd")
 
 var kind := "arrow"
 var main
@@ -28,7 +30,13 @@ func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, 
 	_start = from
 	_dest_w = p_target.wpos
 	position = from
-	if kind == "boulder":
+	if kind == "flask":
+		_duration = 0.7
+		_arc = 1.1
+		Kit.sphere(self, 0.07, Vector3.ZERO, Color(0.45, 0.95, 0.3), Vector3.ONE, 1.0)
+		Kit.cyl(self, 0.025, 0.025, 0.07, Vector3(0, 0.05, 0), Color(0.75, 0.85, 0.8))
+		Kit.cyl(self, 0.03, 0.03, 0.025, Vector3(0, 0.12, 0), Color(0.5, 0.32, 0.18))
+	elif kind == "boulder":
 		_duration = 0.8
 		_arc = 1.6
 		Models.spawn(self, "td/weapon-ammo-boulder", Vector3.ZERO, randf() * TAU, 0.7)
@@ -50,13 +58,17 @@ func _process(delta: float) -> void:
 	var p := _start.lerp(dest, _t) + Vector3(0, sin(_t * PI) * _arc, 0)
 	if kind == "arrow" and p.distance_squared_to(position) > 0.00001:
 		look_at(p + (p - position), Vector3.UP)
-	elif kind == "boulder":
+	elif kind == "boulder" or kind == "flask":
 		rotate_x(delta * 8.0)
 	position = p
 
 
 func _impact() -> void:
-	if kind == "boulder":
+	if kind == "flask":
+		for e in main.enemies_in_range(_dest_w, splash):
+			e.apply_poison(damage, pierce)
+		main.spawn_effect("poison", _dest_w, int(splash))
+	elif kind == "boulder":
 		for e in main.enemies_in_range(_dest_w, splash):
 			e.take_damage(damage, pierce)
 		main.spawn_effect("blast", _dest_w, int(splash))
