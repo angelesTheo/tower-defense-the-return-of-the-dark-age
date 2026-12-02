@@ -63,42 +63,98 @@ func head_height() -> float:
 		"ram":
 			return 0.75
 		"warlord":
-			return 0.95
+			return 1.05
 		"knight":
-			return 0.6
-	return 0.52
+			return 0.68
+	return 0.6
 
 
-## Silhouettes low-poly des soldats des Ténèbres (le bélier vient du Castle Kit).
+## Apparence de chaque ennemi : squelettes animés (KayKit Skeletons), chevalier
+## animé teinté en noir (Quaternius) et bélier du Castle Kit.
+## scale : taille du modèle ; walk : animation de déplacement.
+const SKINS := {
+	"peasant": {"model": "Skeleton_Minion", "scale": 0.27, "right": "Skeleton_Blade", "walk": "Running_A"},
+	"soldier": {"model": "Skeleton_Warrior", "scale": 0.29, "right": "Skeleton_Axe", "left": "Skeleton_Shield_Small_A", "walk": "Running_B"},
+	"rider": {"model": "Skeleton_Rogue", "scale": 0.27, "right": "Skeleton_Crossbow", "walk": "Running_A"},
+	"warlord": {"model": "Skeleton_Mage", "scale": 0.44, "right": "Skeleton_Staff", "walk": "Walking_C"},
+	"knight": {"model": "KnightCharacter", "scale": 0.135, "walk": "HumanArmature|Walking", "death": "HumanArmature|Death"},
+}
+## Hauteur (en mètres) du chevalier FBX à l'échelle 1, rapportée à 1,8 m.
+const KNIGHT_UNIT := 2.8
+const ENEMY_DIR := "res://assets/models/enemies/"
+## Animations communes des squelettes KayKit (fichiers d'animation séparés, même squelette).
+const KAYKIT_ANIMS := ["Rig_Medium_MovementBasic.glb", "Rig_Medium_General.glb"]
+const LOOPING := ["Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B", "Idle_A", "HumanArmature|Walking", "HumanArmature|Run"]
+
+static var _kaykit_lib: AnimationLibrary
+static var _scenes := {}
+static var _dark_mats := {}
+
+var _anim_player: AnimationPlayer
+var _walk_name := ""
+var _anim_speed := 1.0
+
+
+static func _scene(file: String) -> PackedScene:
+	if not _scenes.has(file):
+		_scenes[file] = load(ENEMY_DIR + file)
+	return _scenes[file]
+
+
+## Bibliothèque d'animations partagée par tous les squelettes.
+static func _kaykit_library() -> AnimationLibrary:
+	if _kaykit_lib == null:
+		_kaykit_lib = AnimationLibrary.new()
+		for file in KAYKIT_ANIMS:
+			var inst: Node = _scene(file).instantiate()
+			var ap: AnimationPlayer = inst.find_child("AnimationPlayer", true, false)
+			for anim_name in ap.get_animation_list():
+				var anim: Animation = ap.get_animation(anim_name)
+				if anim_name in LOOPING:
+					anim.loop_mode = Animation.LOOP_LINEAR
+				_kaykit_lib.add_animation(anim_name, anim)
+			inst.free()
+	return _kaykit_lib
+
+
 func _build_look() -> void:
-	var skin := Color(0.93, 0.76, 0.6)
-	match kind:
-		"ram":
-			Models.spawn(_body, "castle/siege-ram", Vector3.ZERO, 0.0, 0.42)
-		"peasant":
-			_figure(Color(0.55, 0.4, 0.26), Color(0.42, 0.3, 0.2), skin, 1.0)
-			Kit.cyl(_body, 0.012, 0.012, 0.42, Vector3(0.1, 0.1, 0.05), Color(0.45, 0.3, 0.15))
-			Kit.box(_body, Vector3(0.09, 0.02, 0.02), Vector3(0.1, 0.52, 0.05), Color(0.6, 0.6, 0.62))
-		"soldier":
-			_figure(Color(0.32, 0.32, 0.38), Color(0.2, 0.2, 0.24), skin, 1.0)
-			Kit.sphere(_body, 0.075, Vector3(0, 0.42, 0), Color(0.55, 0.55, 0.6), Vector3(1, 0.7, 1))
-			Kit.box(_body, Vector3(0.03, 0.2, 0.12), Vector3(-0.11, 0.24, 0), Color(0.5, 0.08, 0.1))
-		"rider":
-			# Éclaireur : cape rouge, plus petit et rapide.
-			_figure(Color(0.62, 0.12, 0.12), Color(0.25, 0.18, 0.12), skin, 0.9)
-			Kit.box(_body, Vector3(0.16, 0.2, 0.03), Vector3(0, 0.25, -0.08), Color(0.5, 0.06, 0.08))
-		"knight":
-			_figure(Color(0.2, 0.2, 0.25), Color(0.12, 0.12, 0.15), Color(0.35, 0.35, 0.4), 1.2)
-			Kit.box(_body, Vector3(0.04, 0.26, 0.18), Vector3(-0.14, 0.3, 0), Color(0.35, 0.05, 0.08))
-			Kit.cyl(_body, 0.0, 0.03, 0.08, Vector3(0, 0.6, 0), Color(0.6, 0.08, 0.1))
-		"warlord":
-			_figure(Color(0.15, 0.05, 0.08), Color(0.08, 0.05, 0.06), Color(0.3, 0.28, 0.32), 1.7)
-			for i in 5:
-				var a := TAU * i / 5.0
-				Kit.cyl(_body, 0.0, 0.025, 0.1, Vector3(cos(a) * 0.08, 0.86, sin(a) * 0.08), Color(0.9, 0.75, 0.2))
-			Kit.box(_body, Vector3(0.3, 0.42, 0.04), Vector3(0, 0.45, -0.13), Color(0.45, 0.02, 0.05))
-			var aura := Kit.sphere(self, 0.35, Vector3(0, 0.05, 0), Color(0.9, 0.1, 0.05, 0.25), Vector3(1, 0.15, 1))
-			aura.name = "Aura"
+	if kind == "ram":
+		Models.spawn(_body, "castle/siege-ram", Vector3.ZERO, 0.0, 0.42)
+	else:
+		var skin: Dictionary = SKINS[kind]
+		var is_knight: bool = kind == "knight"
+		var model: Node3D = _scene(skin["model"] + (".fbx" if is_knight else ".glb")).instantiate()
+		model.scale = Vector3.ONE * skin["scale"]
+		_body.add_child(model)
+		var skel: Skeleton3D = model.find_child("Skeleton3D", true, false)
+		if is_knight:
+			_anim_player = model.find_child("AnimationPlayer", true, false)
+			for anim_name in LOOPING:
+				if _anim_player.has_animation(anim_name):
+					_anim_player.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+			_dress_knight(skel)
+			_darken(model)
+		else:
+			_anim_player = AnimationPlayer.new()
+			model.add_child(_anim_player)
+			_anim_player.add_animation_library("", _kaykit_library())
+			for side in ["right", "left"]:
+				if skin.has(side):
+					var att := BoneAttachment3D.new()
+					att.bone_name = "handslot.r" if side == "right" else "handslot.l"
+					skel.add_child(att)
+					att.add_child(_scene(skin[side] + ".gltf").instantiate())
+		_walk_name = skin["walk"]
+		_anim_player.play(_walk_name)
+		_anim_player.seek(randf() * 0.8, true)
+		# Cadence des pas proportionnelle à la vitesse (allure naturelle : ~1,4 m/s
+		# en marchant, ~4 m/s en courant, pour un personnage à l'échelle 1).
+		var natural := 4.0 if _walk_name.begins_with("Running") or _walk_name.ends_with("Run") else 1.4
+		_anim_speed = clampf((speed / GameData.TILE) / (natural * _height_ratio(skin)), 0.6, 2.2)
+		_anim_player.speed_scale = _anim_speed
+	if kind == "warlord":
+		var aura := Kit.sphere(self, 0.4, Vector3(0, 0.05, 0), Color(0.6, 0.1, 0.9, 0.22), Vector3(1, 0.12, 1))
+		aura.name = "Aura"
 	# Barre de vie (deux quads toujours tournés vers la caméra).
 	_bar_w = 0.5 if kind != "ram" and kind != "warlord" else 0.8
 	var bg := MeshInstance3D.new()
@@ -132,19 +188,64 @@ func _bar_material(c: Color, priority: int) -> StandardMaterial3D:
 	return m
 
 
-## Personnage simple : jambes, corps, tête.
-func _figure(cloth: Color, legs: Color, head: Color, s: float) -> void:
-	_body.scale = Vector3.ONE * s
-	Kit.box(_body, Vector3(0.06, 0.16, 0.07), Vector3(-0.045, 0.08, 0), legs).name = "LegL"
-	Kit.box(_body, Vector3(0.06, 0.16, 0.07), Vector3(0.045, 0.08, 0), legs).name = "LegR"
-	Kit.box(_body, Vector3(0.18, 0.2, 0.11), Vector3(0, 0.26, 0), cloth)
-	Kit.sphere(_body, 0.07, Vector3(0, 0.42, 0), head)
+## Équipement du chevalier (fichiers séparés, modélisés autour de leur origine) :
+## [fichier, os, décalage dans l'espace du squelette (z vers le haut), rotation locale].
+const KNIGHT_GEAR := [
+	["Helmet1.fbx", "Head", Vector3(0, 0, 0.0075), Vector3.ZERO],
+	["ShoulderPads.fbx", "Torso", Vector3(0, -0.0005, 0.0075), Vector3.ZERO],
+	["Sword.fbx", "Palm.R", Vector3.ZERO, Vector3(-90, 0, 0)],
+]
+
+
+func _dress_knight(skel: Skeleton3D) -> void:
+	for gear in KNIGHT_GEAR:
+		var bone := skel.find_bone(gear[1])
+		if bone < 0:
+			continue
+		var src: Node = _scene(gear[0]).instantiate()
+		var mi: MeshInstance3D = src.get_child(0)
+		src.remove_child(mi)
+		src.free()
+		var att := BoneAttachment3D.new()
+		att.bone_name = gear[1]
+		skel.add_child(att)
+		att.add_child(mi)
+		var rest := skel.get_bone_global_rest(bone)
+		if gear[1] == "Palm.R":
+			# L'épée suit l'orientation de la main.
+			mi.transform = Transform3D(Basis.from_euler(gear[3] * PI / 180.0), Vector3.ZERO)
+		else:
+			# Casque et épaulières gardent l'orientation du squelette au repos.
+			mi.transform = rest.affine_inverse() * Transform3D(Basis(), rest.origin + gear[2])
+
+
+## Taille du personnage par rapport à un humain de 1,8 m.
+func _height_ratio(skin: Dictionary) -> float:
+	return skin["scale"] * (KNIGHT_UNIT if kind == "knight" else 1.0)
+
+
+## Chevalier noir : armure du chevalier Quaternius assombrie, reflets violets.
+func _darken(model: Node) -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		for i in mesh.get_surface_count():
+			var src: Material = mesh.surface_get_material(i)
+			if not src is BaseMaterial3D:
+				continue
+			if not _dark_mats.has(src):
+				var m: BaseMaterial3D = src.duplicate()
+				var c: Color = m.albedo_color
+				var lum := c.get_luminance()
+				# Le métal clair devient acier noir, la peau et le cuir restent lisibles.
+				m.albedo_color = Color(0.22 + lum * 0.15, 0.2 + lum * 0.12, 0.3 + lum * 0.16) if lum > 0.45 else c.darkened(0.3)
+				_dark_mats[src] = m
+			mi.set_surface_override_material(i, _dark_mats[src])
 
 
 func _face(dir: Vector2, weight: float) -> void:
 	if dir.length_squared() < 0.0001:
 		return
-	# Les modèles regardent vers +X (bélier) ; les personnages vers +Z.
+	# Le bélier regarde vers +X ; les personnages vers +Z.
 	var target := atan2(dir.x, dir.y)
 	if kind == "ram":
 		target -= PI / 2.0
@@ -180,16 +281,11 @@ func _process(delta: float) -> void:
 		return
 	_face(wpos - before, 0.2)
 	position = _main.to_3d(wpos)
-	# Petite marche : rebond et jambes alternées.
+	# Le bélier n'a pas d'animation : léger cahot sur la route.
 	if kind == "ram":
 		_body.position.y = absf(sin(_anim * 0.5)) * 0.02
-	else:
-		_body.position.y = absf(sin(_anim)) * 0.04
-		var l := _body.get_node_or_null("LegL")
-		var r := _body.get_node_or_null("LegR")
-		if l:
-			l.rotation.x = sin(_anim) * 0.5
-			r.rotation.x = -sin(_anim) * 0.5
+	if _anim_player:
+		_anim_player.speed_scale = _anim_speed * _slow_factor
 	if _hit_flash > 0.0:
 		_hit_flash -= delta
 		if _hit_flash <= 0.0:
@@ -197,15 +293,6 @@ func _process(delta: float) -> void:
 
 
 func _base_scale() -> float:
-	match kind:
-		"ram":
-			return 1.0
-		"knight":
-			return 1.2
-		"warlord":
-			return 1.7
-		"rider":
-			return 0.9
 	return 1.0
 
 
@@ -224,9 +311,27 @@ func take_damage(amount: float, pierce: float) -> void:
 	_bar_mesh.center_offset = Vector3(-(1.0 - ratio) * _bar_w / 2.0, 0, 0)
 	(_bar_fg.material_override as StandardMaterial3D).albedo_color = Color(1.0 - ratio, 0.25 + 0.65 * ratio, 0.15)
 	if hp <= 0.0:
-		alive = false
-		died.emit(self)
-		queue_free()
+		_die()
+
+
+## Mort : animation de chute, puis l'ennemi s'enfonce dans le sol et disparaît.
+func _die() -> void:
+	alive = false
+	died.emit(self)
+	_bar_fg.visible = false
+	get_node("BarBg").visible = false
+	_body.scale = Vector3.ONE
+	var aura := get_node_or_null("Aura")
+	if aura:
+		aura.queue_free()
+	var t := create_tween()
+	if _anim_player:
+		var death: String = SKINS[kind].get("death", "Death_A")
+		_anim_player.speed_scale = 1.0
+		_anim_player.play(death)
+		t.tween_interval(1.1)
+	t.tween_property(_body, "position:y", -0.35, 0.6)
+	t.tween_callback(queue_free)
 
 
 func apply_slow(factor: float, duration: float) -> void:

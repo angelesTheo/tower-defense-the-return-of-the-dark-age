@@ -41,6 +41,12 @@ La revente rend 70 % de l'or investi dans la tour.
 Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
 béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Ténèbres.
 
+L'armée des Ténèbres est animée (course, marche, chute) : squelettes du pack
+[KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) de Kay Lousberg pour les pillards,
+hommes d'armes, éclaireurs et le Seigneur (mage squelette géant), et
+[chevalier animé de Quaternius](https://quaternius.itch.io/lowpoly-animated-knight), assombri,
+pour les chevaliers noirs (tous deux CC0).
+
 ## Organisation du code
 
 - `scripts/game_data.gd` : **tout l'équilibrage** (prix, dégâts, ennemis, vagues, tracé du chemin).
