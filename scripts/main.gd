@@ -160,6 +160,8 @@ func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
 
 func _build_path() -> void:
 	var pts: Array = GameData.PATH_TILES
+	# Les ennemis partent loin dans la forêt, hors de l'écran, et arrivent par la route.
+	path_points.append(tile_center(Vector2i(MapBuilder.RING_MIN.x - 3, pts[0].y)))
 	for i in pts.size():
 		path_points.append(tile_center(pts[i]))
 		if i == 0:

@@ -68,7 +68,8 @@ static func _build_road(main, world: Node3D) -> void:
 			if path.has(t + OFFSETS[d]):
 				dirs.append(d)
 		if not main.in_map(t):
-			Models.spawn(world, "td/tile-spawn", _c(t, 0.0), PI / 2.0)
+			# Simple route : l'apparition se fait hors de l'écran.
+			Models.spawn(world, "td/tile-straight", _c(t, 0.0), PI / 2.0)
 			continue
 		if main.blocked.has(t):
 			continue
