@@ -8,6 +8,11 @@ const Kit := preload("res://scripts/mesh_kit.gd")
 
 ## Échelle des tours : assez basses pour ne pas masquer le chemin.
 const SCALE := 0.72
+## Durée du coup de pique (aller-retour).
+const PIKE_ANIM := 0.4
+## Angle des piques : levées au repos, abaissées à l'horizontale pour l'estoc.
+const PIKE_REST := 12.0
+const PIKE_THRUST := 80.0
 ## Étages par niveau et arme posée au sommet.
 const LOOKS := {
 	"archer": {"stack": [["td/tower-round-bottom-a"], ["td/tower-round-bottom-a", "td/tower-round-middle-a"],
@@ -111,12 +116,13 @@ func _build_pikemen() -> void:
 		Kit.box(p, Vector3(0.2, 0.22, 0.13), Vector3(0, 0.29, 0), Color(0.2, 0.4, 0.85))
 		Kit.sphere(p, 0.08, Vector3(0, 0.47, 0), skin)
 		Kit.sphere(p, 0.085, Vector3(0, 0.5, 0), Color(0.7, 0.72, 0.78), Vector3(1, 0.6, 1))
+		p.set_meta("base", p.position)
 		var pike := Node3D.new()
 		pike.position = Vector3(0.1, 0.3, 0)
-		pike.rotation.x = deg_to_rad(70)
+		pike.rotation.x = deg_to_rad(PIKE_REST)
 		p.add_child(pike)
-		Kit.cyl(pike, 0.014, 0.014, 0.7, Vector3(0, 0, 0), Color(0.5, 0.34, 0.18))
-		Kit.cyl(pike, 0.0, 0.03, 0.09, Vector3(0, 0.7, 0), Color(0.82, 0.82, 0.88))
+		Kit.cyl(pike, 0.022, 0.022, 0.9, Vector3(0, -0.25, 0), Color(0.55, 0.37, 0.2))
+		Kit.cyl(pike, 0.0, 0.048, 0.15, Vector3(0, 0.65, 0), Color(0.9, 0.9, 0.96))
 		_pikes.append(pike)
 
 
@@ -181,11 +187,16 @@ func _process(delta: float) -> void:
 		if targets.is_empty():
 			return
 		_aim_at(targets[0])
+		var shown := 0
 		for e in targets:
 			e.apply_slow(s["slow"], s["slow_time"])
 			e.take_damage(s["damage"], pierce)
+			# Éclair d'impact sur les ennemis touchés (limité pour rester lisible).
+			if shown < 4:
+				main.spawn_effect("strike", e.wpos)
+				shown += 1
 		_cooldown = s["rate"]
-		_attack_anim = 0.25
+		_attack_anim = PIKE_ANIM
 		return
 	var target = main.first_enemy_in_range(wpos, s["range"])
 	if target == null:
@@ -201,11 +212,18 @@ func _process(delta: float) -> void:
 		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"])
 
 
-## Recul de l'arme au tir, coup de pique en avant.
+## Recul de l'arme au tir ; les piquiers bondissent en avant et piquent vers le bas.
 func _animate() -> void:
-	var k := sin((_attack_anim / 0.3) * PI)
 	if kind == "pikemen":
-		for p in _pikes:
-			p.position.z = k * 0.12
-	else:
-		_weapon.scale = Vector3.ONE * (1.0 - 0.08 * k)
+		# Élan rapide puis retour plus lent.
+		var u := 1.0 - _attack_anim / PIKE_ANIM
+		var k := sin(minf(u / 0.35, 1.0) * PI * 0.5) if u < 0.35 else cos((u - 0.35) / 0.65 * PI * 0.5)
+		for pike in _pikes:
+			var p: Node3D = pike.get_parent()
+			p.position = p.get_meta("base") + Vector3(0, 0.03 * k, 0.32 * k)
+			p.rotation.x = 0.3 * k
+			pike.rotation.x = deg_to_rad(lerpf(PIKE_REST, PIKE_THRUST, minf(k * 1.6, 1.0)))
+			pike.position.z = 0.3 * k
+		return
+	var k := sin((_attack_anim / 0.3) * PI)
+	_weapon.scale = Vector3.ONE * (1.0 - 0.08 * k)

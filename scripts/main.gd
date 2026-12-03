@@ -9,6 +9,7 @@ extends Node3D
 signal state_changed
 
 const GameData := preload("res://scripts/game_data.gd")
+const Levels := preload("res://scripts/levels.gd")
 const Models := preload("res://scripts/models.gd")
 const Kit := preload("res://scripts/mesh_kit.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -29,8 +30,10 @@ const PATH_Y := 0.2
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
 
-var gold: int = GameData.START_GOLD
-var lives: int = GameData.START_LIVES
+## Données du niveau en cours (chemin, château, vagues, chapitre…), voir levels.gd.
+var level: Dictionary = {}
+var gold := 0
+var lives := 0
 var wave_index := 0 ## Nombre de vagues déjà lancées.
 var wave_running := false
 var game_over := false
@@ -63,6 +66,9 @@ var hud
 
 
 func _ready() -> void:
+	level = Levels.get_level(Levels.current)
+	gold = level["gold"]
+	lives = level["lives"]
 	_setup_scene()
 	_build_path()
 	var world := Node3D.new()
@@ -82,21 +88,32 @@ func _ready() -> void:
 
 # --- Scène : caméra, lumière, environnement -------------------------------
 
+## Ambiance lumineuse de chaque chapitre : forêt claire, automne doré, terres de cendre.
+const MOODS := [
+	{"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9), "sky_bottom": Color(0.3, 0.38, 0.45),
+		"ambient": Color(0.62, 0.66, 0.75), "ambient_energy": 0.55, "sun": Color(1.0, 0.96, 0.88), "sun_energy": 1.0},
+	{"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58), "sky_bottom": Color(0.4, 0.33, 0.3),
+		"ambient": Color(0.68, 0.64, 0.62), "ambient_energy": 0.55, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 1.0},
+	{"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
+		"ambient": Color(0.56, 0.52, 0.66), "ambient_energy": 0.6, "sun": Color(0.95, 0.82, 0.86), "sun_energy": 0.9},
+]
+
 func _setup_scene() -> void:
 	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.36, 0.55, 0.82)
-	sky_mat.sky_horizon_color = Color(0.72, 0.82, 0.9)
-	sky_mat.ground_horizon_color = Color(0.72, 0.82, 0.9)
-	sky_mat.ground_bottom_color = Color(0.3, 0.38, 0.45)
+	var mood: Dictionary = MOODS[level["chapter"]]
+	sky_mat.sky_top_color = mood["sky_top"]
+	sky_mat.sky_horizon_color = mood["horizon"]
+	sky_mat.ground_horizon_color = mood["horizon"]
+	sky_mat.ground_bottom_color = mood["sky_bottom"]
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	# Lumière ambiante neutre et tonemap linéaire : on garde les couleurs d'origine des modèles.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.66, 0.75)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = mood["ambient"]
+	env.ambient_light_energy = mood["ambient_energy"]
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -104,8 +121,8 @@ func _setup_scene() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -38, 0)
-	sun.light_energy = 1.0
-	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = mood["sun_energy"]
+	sun.light_color = mood["sun"]
 	# Pas d'ombres temps réel (grain sur certaines cartes graphiques) :
 	# tours et ennemis ont une ombre "pastille" nette à la place.
 	sun.shadow_enabled = false
@@ -161,7 +178,7 @@ func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
 # --- Carte -----------------------------------------------------------------
 
 func _build_path() -> void:
-	var pts: Array = GameData.PATH_TILES
+	var pts: Array = level["path"]
 	# Les ennemis partent loin dans la forêt, hors de l'écran, et arrivent par la route.
 	path_points.append(tile_center(Vector2i(MapBuilder.RING_MIN.x - 3, pts[0].y)))
 	for i in pts.size():
@@ -177,7 +194,7 @@ func _build_path() -> void:
 			if t == b:
 				break
 			t += step
-	var c: Rect2i = GameData.CASTLE_RECT
+	var c: Rect2i = level["castle"]
 	for x in range(c.position.x, c.end.x):
 		for y in range(c.position.y, c.end.y):
 			blocked[Vector2i(x, y)] = true
@@ -328,7 +345,7 @@ func sell_selected() -> void:
 # --- Vagues ------------------------------------------------------------------
 
 func total_waves() -> int:
-	return GameData.WAVES.size()
+	return level["waves"].size()
 
 
 func can_start_wave() -> bool:
@@ -339,7 +356,7 @@ func start_next_wave() -> void:
 	if not can_start_wave():
 		return
 	_spawn_queue.clear()
-	for group in GameData.WAVES[wave_index]:
+	for group in level["waves"][wave_index]:
 		for i in int(group["count"]):
 			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"]})
 	_spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
@@ -369,7 +386,10 @@ func _process(delta: float) -> void:
 
 func _spawn_enemy(kind: String) -> void:
 	var e = EnemyScript.new()
-	var hp_mult := 1.0 + GameData.HP_GROWTH_PER_WAVE * (wave_index - 1)
+	# La résistance gagnée à chaque vague plafonne à la 9e vague.
+	var hp_mult: float = (1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)) * level["hp_mult"]
+	if kind == "warlord":
+		hp_mult = 1.8 * level["hp_mult"]
 	e.setup(kind, hp_mult, path_points, self)
 	e.died.connect(_on_enemy_died)
 	e.reached_end.connect(_on_enemy_escaped)
@@ -409,6 +429,8 @@ func _on_enemy_escaped(e) -> void:
 func _finish(won: bool) -> void:
 	game_over = true
 	victory = won
+	if won:
+		Levels.mark_won(level["index"])
 	wave_running = false
 	build_kind = ""
 	selected_tower = null

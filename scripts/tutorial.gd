@@ -30,7 +30,7 @@ var _steps := [
 	["Les autres tours",
 		"La Catapulte écrase les groupes et perce les armures.\nL'Alchimiste lance du poison : il ignore l'armure, idéal contre les chevaliers noirs et le Seigneur des Ténèbres.", ""],
 	["À vous de jouer !",
-		"Tenez les %d vagues. Astuce : Vitesse x2 et x3 accélèrent les longues vagues.\nBonne chance !" % GameData.WAVES.size(), ""],
+		"Tenez toutes les vagues pour remporter le niveau, puis poursuivez la campagne depuis la carte des niveaux.\nAstuce : Vitesse x2 et x3 accélèrent les longues vagues.", ""],
 ]
 
 

@@ -72,36 +72,4 @@ const ENEMIES := {
 	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1500.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 10, "radius": 18.0},
 }
 
-## Chaque vague est une liste de groupes : type, nombre, intervalle (s) et délai de départ (s).
-const WAVES := [
-	[{"type": "peasant", "count": 8, "interval": 1.0, "delay": 0.0}],
-	[{"type": "peasant", "count": 12, "interval": 0.7, "delay": 0.0},
-	 {"type": "soldier", "count": 4, "interval": 1.2, "delay": 6.0}],
-	[{"type": "soldier", "count": 10, "interval": 0.9, "delay": 0.0},
-	 {"type": "rider", "count": 5, "interval": 1.0, "delay": 4.0}],
-	[{"type": "peasant", "count": 15, "interval": 0.45, "delay": 0.0},
-	 {"type": "soldier", "count": 8, "interval": 0.8, "delay": 5.0},
-	 {"type": "knight", "count": 3, "interval": 2.0, "delay": 10.0}],
-	[{"type": "soldier", "count": 10, "interval": 0.8, "delay": 0.0},
-	 {"type": "ram", "count": 1, "interval": 1.0, "delay": 6.0}],
-	[{"type": "rider", "count": 12, "interval": 0.55, "delay": 0.0},
-	 {"type": "knight", "count": 6, "interval": 1.6, "delay": 5.0}],
-	[{"type": "soldier", "count": 20, "interval": 0.5, "delay": 0.0},
-	 {"type": "knight", "count": 8, "interval": 1.4, "delay": 6.0}],
-	[{"type": "rider", "count": 16, "interval": 0.5, "delay": 0.0},
-	 {"type": "ram", "count": 2, "interval": 5.0, "delay": 4.0}],
-	[{"type": "peasant", "count": 20, "interval": 0.35, "delay": 0.0},
-	 {"type": "knight", "count": 12, "interval": 1.1, "delay": 3.0},
-	 {"type": "ram", "count": 2, "interval": 6.0, "delay": 10.0}],
-	[{"type": "rider", "count": 15, "interval": 0.5, "delay": 0.0},
-	 {"type": "knight", "count": 10, "interval": 1.2, "delay": 4.0},
-	 {"type": "warlord", "count": 1, "interval": 1.0, "delay": 12.0}],
-]
-
-## Chemin des ennemis en coordonnées de cases (colonne, ligne). Commence hors de la carte.
-const PATH_TILES := [
-	Vector2i(-1, 2), Vector2i(2, 2), Vector2i(2, 8), Vector2i(5, 8), Vector2i(5, 1), Vector2i(8, 1),
-	Vector2i(8, 9), Vector2i(11, 9), Vector2i(11, 3), Vector2i(13, 3), Vector2i(13, 5), Vector2i(14, 5),
-]
-## Cases occupées par le château (fin du chemin).
-const CASTLE_RECT := Rect2i(14, 4, 2, 2)
+## Les vagues, chemins et châteaux de chaque niveau sont définis dans levels.gd.

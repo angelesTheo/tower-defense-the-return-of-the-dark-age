@@ -2,7 +2,8 @@
 
 Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4** (GDScript).
 Les armées du Seigneur des Ténèbres marchent sur votre château : construisez des tours
-le long du chemin et tenez 10 vagues.
+le long du chemin et repoussez-les au fil d'une campagne de **3 chapitres et 30 niveaux**,
+chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ![Capture d'écran](docs/capture.png)
 
@@ -14,7 +15,7 @@ le long du chemin et tenez 10 vagues.
 
 ## Comment jouer
 
-La page d'accueil propose **Jouer**, **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
+La page d'accueil propose **Jouer** (carte de la campagne), **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
 lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autre.
 
 | Action | Souris | Clavier |
@@ -30,6 +31,20 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Régler le volume de la musique | curseur « Musique » (accueil et panneau) | |
 | Couper / remettre la musique | | `M` |
 
+### Campagne
+
+| Chapitre | Lieu | Ambiance |
+| --- | --- | --- |
+| 1 | La Forêt de Brumeval | forêt verte, ciel clair |
+| 2 | Les Marches d'Automne | feuillages roux, lumière dorée |
+| 3 | Les Terres de Cendre | arbres morts, ciel violet |
+
+Chaque chapitre compte 10 niveaux et se conclut par un boss (Malgrave le nécromancien, puis le
+Seigneur des Ténèbres). Un court récit précède chaque niveau, et une introduction et une conclusion
+encadrent chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
+sauvegardée (`user://progression.cfg`). Après une victoire : **Niveau suivant**, **Rejouer** ou
+**Carte des niveaux**.
+
 Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
 Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
 La revente rend 70 % de l'or investi dans la tour.
@@ -44,7 +59,9 @@ La revente rend 70 % de l'or investi dans la tour.
 ### Ennemis
 
 Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
-béliers (énormes points de vie) et, à la dernière vague, le Seigneur des Ténèbres.
+béliers (énormes points de vie) et, à la fin de chaque chapitre, le Seigneur des Ténèbres.
+Les ennemis plus coriaces apparaissent au fil de la campagne (éclaireurs au niveau 3,
+chevaliers noirs au niveau 6, béliers au niveau 8).
 
 L'armée des Ténèbres est animée (course, marche, chute) : squelettes du pack
 [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) de Kay Lousberg pour les pillards,
@@ -54,17 +71,20 @@ pour les chevaliers noirs (tous deux CC0).
 
 ## Organisation du code
 
-- `scripts/game_data.gd` : **tout l'équilibrage** (prix, dégâts, ennemis, vagues, tracé du chemin).
-  C'est le fichier à modifier pour ajuster la difficulté.
+- `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
+- `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, chemins et vagues
+  (générés à partir d'une graine fixe, identiques à chaque partie), or de départ, progression.
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
-- `scripts/hud.gd` : interface, page d'accueil, volume, écrans de victoire et de défaite.
+- `scripts/hud.gd` : interface, page d'accueil, carte des niveaux, récits, volume, musique,
+  écrans de victoire et de défaite.
 - `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
 - `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
 - `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
 - `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
 - `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
+- `tests/campaign.gd` : le joueur automatique joue les 30 niveaux (vérifie l'équilibrage).
 
 ## Graphismes
 
@@ -80,7 +100,8 @@ Le décor suit quelques règles de mise en scène : une forêt dense encadre le 
 clairières), le premier plan reste bas, de petites scènes racontent quelque chose (camp des
 Ténèbres, bûcherons, champ de tir, mare, cabane de guet, éperon rocheux) et de larges clairières
 restent libres le long du chemin pour construire. Les petits détails posés sur l'herbe
-disparaissent quand on construit une tour à leur place.
+disparaissent quand on construit une tour à leur place. Chaque chapitre recolore les feuillages
+et l'herbe (automne, cendre) et change la lumière et le ciel.
 
 ## Musique
 
@@ -92,11 +113,27 @@ externe. Pour la régénérer après avoir modifié la partition :
 python3 tools/compose_music.py assets/audio/ambiance.ogg
 ```
 
+Chaque niveau a aussi sa propre boucle (`assets/audio/niveau_01.ogg` à `niveau_30.ogg`), composée
+par `tools/compose_levels.py` : tonalité, mode, tempo, accords, mélodie et instrument soliste
+(flûte, vièle, chalumeau, cor) changent d'un niveau à l'autre, avec une couleur par chapitre
+(modes clairs en forêt, tambourin en automne, phrygien et tambours de guerre sur les Terres de
+Cendre). L'accueil et la carte gardent la musique d'ambiance.
+
+```
+python3 tools/compose_levels.py assets/audio
+```
+
 ## Tests
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/simulate.gd
 ```
 
-Le test vérifie la construction, l'amélioration et la revente, qu'une partie sans tour est perdue,
-et qu'un joueur automatique simple gagne les 10 vagues.
+Le test vérifie la construction, l'amélioration et la revente, le poison, qu'une partie sans tour
+est perdue, et qu'un joueur automatique simple gagne le premier niveau.
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 29 3
+```
+
+Le joueur automatique joue les niveaux 1 à 30 (vitesse x3) et doit tous les gagner.

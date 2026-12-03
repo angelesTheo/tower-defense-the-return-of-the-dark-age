@@ -35,7 +35,7 @@ func _play(m, bot: bool) -> void:
 
 ## Stratégie simple : suivre un plan de construction, sinon améliorer la tour la moins chère.
 func _spend(m) -> void:
-	var plan := ["archer", "archer", "archer", "pikemen", "catapult", "archer", "pikemen", "catapult", "archer", "catapult", "pikemen", "archer", "catapult"]
+	var plan := ["archer", "archer", "archer", "pikemen", "catapult", "poison", "archer", "pikemen", "catapult", "poison", "archer", "catapult", "pikemen", "poison"]
 	var spots := _best_spots(m)
 	while true:
 		var n: int = m.towers.size()

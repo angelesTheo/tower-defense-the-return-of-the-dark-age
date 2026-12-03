@@ -39,12 +39,15 @@ func _ready() -> void:
 			_mat = StandardMaterial3D.new()
 			_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_mat.albedo_color = {"blast": Color(0.85, 0.7, 0.5, 0.5), "poison": Color(0.45, 0.95, 0.3, 0.55)}.get(kind, Color(1, 1, 1, 0.5))
+			_mat.albedo_color = {"blast": Color(0.85, 0.7, 0.5, 0.5), "poison": Color(0.45, 0.95, 0.3, 0.55), "strike": Color(1.0, 0.95, 0.7, 0.8)}.get(kind, Color(1, 1, 1, 0.5))
 			mi.material_override = _mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.position.y = 0.05
 			add_child(mi)
 			_node = mi
+			if kind == "strike":
+				_duration = 0.25
+				mi.position.y = 0.3
 
 
 func _process(delta: float) -> void:
@@ -58,6 +61,6 @@ func _process(delta: float) -> void:
 		(_node as Label3D).modulate.a = a
 		(_node as Label3D).outline_modulate.a = a
 	else:
-		var r := (float(value) / 40.0 if kind == "blast" else 0.6) * (0.3 + 0.7 * _t)
+		var r := (float(value) / 40.0 if kind == "blast" or kind == "poison" else (0.3 if kind == "strike" else 0.6)) * (0.3 + 0.7 * _t)
 		_node.scale = Vector3(r, 1, r)
 		_mat.albedo_color.a = 0.5 * a
