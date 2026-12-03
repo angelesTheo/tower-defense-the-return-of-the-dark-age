@@ -32,7 +32,6 @@ var _body: Node3D
 var _bar_fg: MeshInstance3D
 var _bar_mesh: QuadMesh
 var _bar_w := 0.5
-var _flash_mat: StandardMaterial3D
 
 
 func setup(enemy_kind: String, hp_mult: float, path: PackedVector2Array, main_node) -> void:

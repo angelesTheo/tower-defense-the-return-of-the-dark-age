@@ -523,7 +523,7 @@ func refresh() -> void:
 	_pause_button.text = "Reprendre" if get_tree().paused and not main.game_over and not _menu_open() else "Pause"
 
 
-func _stats_text(kind: String, s: Dictionary) -> String:
+func _stats_text(_kind: String, s: Dictionary) -> String:
 	if s.has("poison_time"):
 		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
 	var t := "Dégâts : %d   Portée : %d\nCadence : %.2f s" % [s["damage"], s["range"], s["rate"]]

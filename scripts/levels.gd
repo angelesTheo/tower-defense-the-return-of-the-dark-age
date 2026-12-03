@@ -97,7 +97,7 @@ static func count() -> int:
 
 
 static func chapter_of(i: int) -> int:
-	return i / LEVELS_PER_CHAPTER
+	return int(float(i) / LEVELS_PER_CHAPTER)
 
 
 static func is_chapter_start(i: int) -> bool:
@@ -183,7 +183,7 @@ static func _draw_path(rng: RandomNumberGenerator) -> Array:
 ## réparti entre les ennemis déjà apparus dans la campagne.
 static func _make_waves(i: int, rng: RandomNumberGenerator) -> Array:
 	var local := i % LEVELS_PER_CHAPTER
-	var n := 6 + local / 3 + chapter_of(i)
+	var n := 6 + int(local / 3.0) + chapter_of(i)
 	var base := 7.0 + 0.03 * i
 	var tiers := ["peasant", "soldier", "rider", "knight", "ram"]
 	var waves: Array = []
@@ -193,7 +193,7 @@ static func _make_waves(i: int, rng: RandomNumberGenerator) -> Array:
 		# pillards, puis hommes d'armes, éclaireurs, chevaliers et béliers.
 		var kinds: Array = []
 		for t in tiers.size():
-			if i >= UNLOCK[tiers[t]] and t <= 1 + w / 2:
+			if i >= UNLOCK[tiers[t]] and t <= 1 + int(w / 2.0):
 				kinds.append(tiers[t])
 		if w == 0:
 			kinds = ["peasant"]
@@ -209,7 +209,7 @@ static func _make_waves(i: int, rng: RandomNumberGenerator) -> Array:
 					break
 				kind = kinds[rng.randi() % kinds.size()]
 			# Les ennemis les plus forts arrivent surtout en fin de niveau.
-			if g == n_groups - 1 and w >= n / 2 and kinds.size() > 2:
+			if g == n_groups - 1 and w >= int(n / 2.0) and kinds.size() > 2:
 				var strong: String = kinds[kinds.size() - 1 - rng.randi() % 2]
 				if not used.has(strong):
 					kind = strong

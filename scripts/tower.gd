@@ -217,13 +217,13 @@ func _animate() -> void:
 	if kind == "pikemen":
 		# Élan rapide puis retour plus lent.
 		var u := 1.0 - _attack_anim / PIKE_ANIM
-		var k := sin(minf(u / 0.35, 1.0) * PI * 0.5) if u < 0.35 else cos((u - 0.35) / 0.65 * PI * 0.5)
+		var kp := sin(minf(u / 0.35, 1.0) * PI * 0.5) if u < 0.35 else cos((u - 0.35) / 0.65 * PI * 0.5)
 		for pike in _pikes:
 			var p: Node3D = pike.get_parent()
-			p.position = p.get_meta("base") + Vector3(0, 0.03 * k, 0.32 * k)
-			p.rotation.x = 0.3 * k
-			pike.rotation.x = deg_to_rad(lerpf(PIKE_REST, PIKE_THRUST, minf(k * 1.6, 1.0)))
-			pike.position.z = 0.3 * k
+			p.position = p.get_meta("base") + Vector3(0, 0.03 * kp, 0.32 * kp)
+			p.rotation.x = 0.3 * kp
+			pike.rotation.x = deg_to_rad(lerpf(PIKE_REST, PIKE_THRUST, minf(kp * 1.6, 1.0)))
+			pike.position.z = 0.3 * kp
 		return
 	var k := sin((_attack_anim / 0.3) * PI)
 	_weapon.scale = Vector3.ONE * (1.0 - 0.08 * k)
