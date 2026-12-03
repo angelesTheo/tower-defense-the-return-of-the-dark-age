@@ -38,6 +38,9 @@ var _volume := 0.7
 var _muted := false
 var _volume_sliders: Array = []
 var _volume_labels: Array = []
+var _sfx_volume := 0.8
+var _sfx_sliders: Array = []
+var _sfx_labels: Array = []
 var _tutorial
 var _panel: PanelContainer
 var _title_time := 0.0
@@ -192,9 +195,10 @@ func _build_panel() -> void:
 	hb2.add_child(_speed_button)
 	hb2.add_child(_pause_button)
 	vb.add_child(hb2)
-	var vol := _volume_row(13)
-	vol.tooltip_text = "M : couper ou remettre le son"
-	vb.add_child(vol)
+	for sfx in [false, true]:
+		var vol := _volume_row(13, sfx)
+		vol.tooltip_text = "M : couper ou remettre le son"
+		vb.add_child(vol)
 
 
 func _overlay_base() -> Array:
@@ -257,9 +261,9 @@ func _build_intro() -> Control:
 	root.add_child(veil)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(90, 90)
+	vb.position = Vector2(90, 60)
 	vb.custom_minimum_size = Vector2(520, 0)
-	vb.add_theme_constant_override("separation", 14)
+	vb.add_theme_constant_override("separation", 12)
 	root.add_child(vb)
 	vb.add_child(_label("TOWER DEFENSE MÉDIÉVAL", 16, Color(0.75, 0.68, 0.85)))
 	var t := _label("The Return of\nthe Dark Age", 60, GOLD)
@@ -273,7 +277,7 @@ func _build_intro() -> Control:
 	story.custom_minimum_size = Vector2(480, 0)
 	vb.add_child(story)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 10)
+	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
 	for entry in [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19], ["Quitter", get_tree().quit.bind(0), 40, 17]]:
 		var b := _button(entry[0], entry[1])
@@ -282,10 +286,11 @@ func _build_intro() -> Control:
 		b.add_theme_font_size_override("font_size", entry[3])
 		_style_menu_button(b, entry[0] == "Jouer")
 		vb.add_child(b)
-	var vol := _volume_row(17)
-	vol.custom_minimum_size = Vector2(300, 0)
-	vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	vb.add_child(vol)
+	for sfx in [false, true]:
+		var vol := _volume_row(17, sfx)
+		vol.custom_minimum_size = Vector2(300, 0)
+		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		vb.add_child(vol)
 	var credits := _label("Modèles 3D : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Musique originale", 12, Color(0.65, 0.6, 0.7))
 	credits.position = Vector2(90, 684)
 	root.add_child(credits)
@@ -313,10 +318,11 @@ func _style_menu_button(b: Button, main_button: bool) -> void:
 ## pendant la pause et l'accueil, et démarre en fondu.
 func _start_music() -> void:
 	_volume = Settings.load_volume()
+	_sfx_volume = Settings.load_sfx()
 	_music = AudioStreamPlayer.new()
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_music)
-	_sync_volume_widgets()
+	_apply_volume()
 
 
 ## Joue une boucle en fondu : ambiance.ogg sur l'accueil et la carte,
@@ -344,11 +350,13 @@ func _target_db() -> float:
 	return -80.0 if v <= 0.001 else MUSIC_DB + linear_to_db(v)
 
 
-## Ligne « Musique » avec un curseur de volume (0 à 100 %).
-func _volume_row(font: int) -> Control:
+## Ligne « Musique » (ou « Effets ») avec un curseur de volume (0 à 100 %).
+func _volume_row(font: int, sfx := false) -> Control:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
-	hb.add_child(_label("Musique", font))
+	var name_label := _label("Effets" if sfx else "Musique", font)
+	name_label.custom_minimum_size = Vector2(84 if font > 14 else 62, 0)
+	hb.add_child(name_label)
 	var slider := HSlider.new()
 	slider.min_value = 0
 	slider.max_value = 100
@@ -357,14 +365,14 @@ func _volume_row(font: int) -> Control:
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.custom_minimum_size = Vector2(60, 20)
-	slider.value_changed.connect(_on_volume_slider)
+	slider.value_changed.connect(_on_sfx_slider if sfx else _on_volume_slider)
 	hb.add_child(slider)
 	var pct := _label("", font)
 	pct.custom_minimum_size = Vector2(38, 0)
 	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hb.add_child(pct)
-	_volume_sliders.append(slider)
-	_volume_labels.append(pct)
+	(_sfx_sliders if sfx else _volume_sliders).append(slider)
+	(_sfx_labels if sfx else _volume_labels).append(pct)
 	_sync_volume_widgets()
 	return hb
 
@@ -380,9 +388,21 @@ func set_music_volume(v: float) -> void:
 	_apply_volume()
 
 
+func _on_sfx_slider(value: float) -> void:
+	_sfx_volume = clampf(value / 100.0, 0.0, 1.0)
+	_muted = false
+	Settings.save_sfx(_sfx_volume)
+	_apply_volume()
+	# Petit tir d'essai pour entendre le réglage.
+	main.sfx.play("arc", 0.0)
+
+
 func _apply_volume() -> void:
 	if _music:
 		_music.volume_db = _target_db()
+	if main and main.sfx:
+		main.sfx.volume = _sfx_volume
+		main.sfx.muted = _muted
 	_sync_volume_widgets()
 
 
@@ -391,6 +411,10 @@ func _sync_volume_widgets() -> void:
 		sl.set_value_no_signal(round(_volume * 100.0))
 	for l in _volume_labels:
 		l.text = "muet" if _muted or _volume <= 0.001 else "%d %%" % int(round(_volume * 100.0))
+	for sl in _sfx_sliders:
+		sl.set_value_no_signal(round(_sfx_volume * 100.0))
+	for l in _sfx_labels:
+		l.text = "muet" if _muted or _sfx_volume <= 0.001 else "%d %%" % int(round(_sfx_volume * 100.0))
 
 
 ## Touche M : coupe ou remet le son sans perdre le réglage.

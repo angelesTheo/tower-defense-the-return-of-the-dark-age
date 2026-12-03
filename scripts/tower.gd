@@ -197,6 +197,7 @@ func _process(delta: float) -> void:
 				shown += 1
 		_cooldown = s["rate"]
 		_attack_anim = PIKE_ANIM
+		main.sfx.play("piques")
 		return
 	var target = main.first_enemy_in_range(wpos, s["range"])
 	if target == null:
@@ -206,10 +207,13 @@ func _process(delta: float) -> void:
 	_attack_anim = 0.3
 	if kind == "archer":
 		main.spawn_projectile("arrow", muzzle(), target, s["damage"], pierce, 0.0)
+		main.sfx.play("arc", 0.12)
 	elif kind == "poison":
 		main.spawn_projectile("flask", muzzle(), target, s["damage"], s["poison_time"], s["splash"])
+		main.sfx.play("fiole")
 	else:
 		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"])
+		main.sfx.play("catapulte", 0.06)
 
 
 ## Recul de l'arme au tir ; les piquiers bondissent en avant et piquent vers le bas.

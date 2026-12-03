@@ -28,8 +28,8 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Annuler | clic droit | `Échap` |
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
 | Vitesse x1 / x2 / x3, pause | boutons en bas du panneau | |
-| Régler le volume de la musique | curseur « Musique » (accueil et panneau) | |
-| Couper / remettre la musique | | `M` |
+| Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
+| Couper / remettre le son | | `M` |
 
 ### Campagne
 
@@ -44,6 +44,32 @@ Seigneur des Ténèbres). Un court récit précède chaque niveau, et une introd
 encadrent chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
 sauvegardée (`user://progression.cfg`). Après une victoire : **Niveau suivant**, **Rejouer** ou
 **Carte des niveaux**.
+
+### Level design
+
+Les 30 cartes sont dessinées à la main (`LAYOUTS` dans `scripts/levels.gd`), en s'inspirant des
+principes des grands tower defense (Kingdom Rush, Bloons TD, Defense Grid, Fieldrunners) :
+
+- **une idée nouvelle par niveau** : long serpentin pour apprendre, puis rivière et pont, entrée
+  par le nord, boucle qui se croise, château dans un coin, deux entrées qui se rejoignent,
+  chemin qui se sépare puis se reforme, voies qui se croisent, trois entrées, spirale, lac noir…
+- **des carrefours stratégiques** : les virages en épingle et les points de jonction sont les
+  meilleurs emplacements, une tour bien placée y couvre plusieurs passages ;
+- **une difficulté qui vient de la forme** : le chapitre 1 offre de longs chemins uniques, le
+  chapitre 2 ajoute des fourches et des fusions, le chapitre 3 des chemins courts et plusieurs
+  entrées qu'il faut défendre en même temps ;
+- **des respirations** : après un niveau difficile vient souvent une carte plus simple ;
+- **la longueur et le nombre de chemins règlent les vagues** : un chemin court ou une carte à
+  plusieurs entrées reçoit moins d'ennemis par voie, pour rester jouable.
+
+Chaque carte a aussi **son propre décor**, lié à son récit : moulin à vent dont les ailes tournent,
+village, champs, verger, abbaye, cimetière, foire, forge, ruines, engins de siège, cristaux,
+obsidienne… Le château s'oriente toujours face à l'arrivée du chemin, et le camp ennemi se place
+à l'entrée principale.
+
+Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), `check.py`
+(vérifie chaque carte et l'affiche en ASCII) et `gen.py` (place le décor et écrit le bloc
+`LAYOUTS` à recopier dans `levels.gd`). À lancer depuis ce dossier : `python3 gen.py`.
 
 Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
 Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
@@ -72,8 +98,9 @@ pour les chevaliers noirs (tous deux CC0).
 ## Organisation du code
 
 - `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
-- `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, chemins et vagues
-  (générés à partir d'une graine fixe, identiques à chaque partie), or de départ, progression.
+- `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
+  (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
+- `scripts/sfx.gd` : bruitages des tours (groupe de lecteurs, limite de cadence, variation de hauteur).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
 - `scripts/hud.gd` : interface, page d'accueil, carte des niveaux, récits, volume, musique,
@@ -121,6 +148,18 @@ Cendre). L'accueil et la carte gardent la musique d'ambiance.
 
 ```
 python3 tools/compose_levels.py assets/audio
+```
+
+## Bruitages
+
+Chaque tour a ses sons d'attaque, eux aussi synthétisés (`tools/compose_sfx.py`, dans
+`assets/audio/sfx/`) : claquement de corde et sifflement pour les archers, choc de la flèche,
+bras de bois et grincement pour la catapulte puis fracas du rocher, estoc et choc métallique pour
+les piquiers, fiole lancée puis verre brisé et bouillonnement pour l'alchimiste. Le volume se
+règle avec le curseur « Effets ».
+
+```
+python3 tools/compose_sfx.py assets/audio/sfx
 ```
 
 ## Tests

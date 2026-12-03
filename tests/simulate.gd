@@ -54,21 +54,67 @@ func _spend(m) -> void:
 		break
 
 
+## Emplacements classés comme le ferait un joueur attentif : près des virages et des
+## jonctions, en répartissant les tours entre les chemins quand il y a plusieurs entrées.
 func _best_spots(m) -> Array:
-	var scored: Array = []
+	var lane_tiles: Array = []
+	for pts in m.level["lanes"]:
+		var tiles := {}
+		for i in range(1, pts.size()):
+			var a: Vector2i = pts[i - 1]
+			var b: Vector2i = pts[i]
+			var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
+			var t := a
+			while true:
+				tiles[t] = true
+				if t == b:
+					break
+				t += step
+		lane_tiles.append(tiles)
+	var cands: Array = []
 	for x in m.COLS:
 		for y in m.ROWS:
 			var t := Vector2i(x, y)
-			if not m.can_build(t):
-				continue
-			var n := 0
-			for dx in range(-2, 3):
-				for dy in range(-2, 3):
-					if m.path_tiles.has(t + Vector2i(dx, dy)):
-						n += 1
-			scored.append([n, t])
-	scored.sort_custom(func(a, b): return a[0] > b[0])
-	return scored.map(func(s): return s[1])
+			if m.can_build(t):
+				cands.append([t, _coverage(t, lane_tiles)])
+	var covered: Array = []
+	covered.resize(lane_tiles.size())
+	covered.fill(0.0)
+	for t in m.towers.keys():
+		var cov := _coverage(t, lane_tiles)
+		for k in cov.size():
+			covered[k] += cov[k]
+	var order: Array = []
+	while not cands.is_empty() and order.size() < 16:
+		var best := -1
+		var best_score := -1.0
+		for ci in cands.size():
+			var cov: Array = cands[ci][1]
+			var score := 0.0
+			for k in cov.size():
+				score += cov[k] / (1.0 + covered[k] / 8.0)
+			if score > best_score:
+				best_score = score
+				best = ci
+		var pick: Array = cands[best]
+		cands.remove_at(best)
+		for k in pick[1].size():
+			covered[k] += pick[1][k]
+		order.append(pick[0])
+	return order
+
+
+## Nombre de cases de chaque chemin à portée (5 x 5) d'un emplacement.
+func _coverage(t: Vector2i, lane_tiles: Array) -> Array:
+	var cov: Array = []
+	for tiles in lane_tiles:
+		var n := 0.0
+		for dx in range(-2, 3):
+			for dy in range(-2, 3):
+				if tiles.has(t + Vector2i(dx, dy)):
+					n += 1.0
+		cov.append(n)
+	return cov
 
 
 func _check(cond: bool, msg: String) -> void:

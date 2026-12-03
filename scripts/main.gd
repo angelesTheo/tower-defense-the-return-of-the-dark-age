@@ -19,6 +19,7 @@ const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const AmbientScript := preload("res://scripts/ambient.gd")
+const SfxScript := preload("res://scripts/sfx.gd")
 
 const TILE := GameData.TILE
 const COLS := 16
@@ -39,8 +40,15 @@ var wave_running := false
 var game_over := false
 var victory := false
 
+## Une polyligne par voie d'entrée (en coordonnées monde), depuis hors de l'écran.
+var lanes: Array = []
 var path_points := PackedVector2Array()
 var path_tiles := {}
+## Liaisons du chemin entre cases voisines (case -> {case voisine: true}) :
+## sert à choisir les tuiles de route (virage, croisement, embranchement).
+var path_links := {}
+## Cases d'eau (rivières, lacs) : on ne peut pas y construire.
+var water := {}
 var blocked := {}
 ## Petits détails de décor par case, retirés quand on y construit une tour.
 var tile_decor := {}
@@ -63,6 +71,8 @@ var _spinners: Array = []
 var _hint: MeshInstance3D
 var _hint_t := 0.0
 var hud
+## Bruitages des tours (voir sfx.gd).
+var sfx
 
 
 func _ready() -> void:
@@ -80,6 +90,8 @@ func _ready() -> void:
 	add_child(_units)
 	add_child(_fx)
 	_build_indicators()
+	sfx = SfxScript.new()
+	add_child(sfx)
 	hud = HudScript.new()
 	hud.main = self
 	add_child(hud)
@@ -178,26 +190,63 @@ func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
 # --- Carte -----------------------------------------------------------------
 
 func _build_path() -> void:
-	var pts: Array = level["path"]
-	# Les ennemis partent loin dans la forêt, hors de l'écran, et arrivent par la route.
-	path_points.append(tile_center(Vector2i(MapBuilder.RING_MIN.x - 3, pts[0].y)))
-	for i in pts.size():
-		path_points.append(tile_center(pts[i]))
-		if i == 0:
-			continue
-		var a: Vector2i = pts[i - 1]
-		var b: Vector2i = pts[i]
-		var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
-		var t := a
-		while true:
-			path_tiles[t] = true
-			if t == b:
-				break
-			t += step
+	for pts in level["lanes"]:
+		var lane := PackedVector2Array()
+		# Les ennemis partent loin dans la forêt, hors de l'écran, et arrivent par la route.
+		lane.append(tile_center(spawn_tile(pts[0])))
+		for i in pts.size():
+			lane.append(tile_center(pts[i]))
+			if i == 0:
+				continue
+			var a: Vector2i = pts[i - 1]
+			var b: Vector2i = pts[i]
+			var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
+			var t := a
+			while true:
+				path_tiles[t] = true
+				if t != b:
+					_link(t, t + step)
+				if t == b:
+					break
+				t += step
+		lanes.append(lane)
+	path_points = lanes[0]
+	for t in level["water"]:
+		water[t] = true
+		blocked[t] = true
 	var c: Rect2i = level["castle"]
 	for x in range(c.position.x, c.end.x):
 		for y in range(c.position.y, c.end.y):
 			blocked[Vector2i(x, y)] = true
+
+
+func _link(a: Vector2i, b: Vector2i) -> void:
+	if not path_links.has(a):
+		path_links[a] = {}
+	if not path_links.has(b):
+		path_links[b] = {}
+	path_links[a][b] = true
+	path_links[b][a] = true
+
+
+## Direction vers l'extérieur d'une case d'entrée (hors de la carte).
+func entry_dir(entry: Vector2i) -> Vector2i:
+	if entry.x < 0:
+		return Vector2i(-1, 0)
+	if entry.x >= COLS:
+		return Vector2i(1, 0)
+	if entry.y < 0:
+		return Vector2i(0, -1)
+	return Vector2i(0, 1)
+
+
+## Point d'apparition, loin dans la forêt dans le prolongement de l'entrée.
+func spawn_tile(entry: Vector2i) -> Vector2i:
+	var d := entry_dir(entry)
+	var t := entry
+	while t.x >= MapBuilder.RING_MIN.x - 3 and t.x <= MapBuilder.RING_MAX.x + 3 and t.y >= MapBuilder.RING_MIN.y - 3 and t.y <= MapBuilder.RING_MAX.y + 3:
+		t += d
+	return t
 
 
 func _build_indicators() -> void:
@@ -358,7 +407,7 @@ func start_next_wave() -> void:
 	_spawn_queue.clear()
 	for group in level["waves"][wave_index]:
 		for i in int(group["count"]):
-			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"]})
+			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"], "lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0))})
 	_spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
 	_wave_time = 0.0
 	wave_index += 1
@@ -379,18 +428,19 @@ func _process(delta: float) -> void:
 		return
 	_wave_time += delta
 	while not _spawn_queue.is_empty() and _spawn_queue[0]["time"] <= _wave_time:
-		_spawn_enemy(_spawn_queue.pop_front()["type"])
+		var next: Dictionary = _spawn_queue.pop_front()
+		_spawn_enemy(next["type"], next["lane"], next["hp"])
 	if _spawn_queue.is_empty() and enemies.is_empty():
 		_end_wave()
 
 
-func _spawn_enemy(kind: String) -> void:
+func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0) -> void:
 	var e = EnemyScript.new()
 	# La résistance gagnée à chaque vague plafonne à la 9e vague.
 	var hp_mult: float = (1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)) * level["hp_mult"]
 	if kind == "warlord":
 		hp_mult = 1.8 * level["hp_mult"]
-	e.setup(kind, hp_mult, path_points, self)
+	e.setup(kind, hp_mult * hp_scale, lanes[lane % lanes.size()], self)
 	e.died.connect(_on_enemy_died)
 	e.reached_end.connect(_on_enemy_escaped)
 	_units.add_child(e)

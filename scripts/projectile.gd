@@ -68,10 +68,13 @@ func _impact() -> void:
 		for e in main.enemies_in_range(_dest_w, splash):
 			e.apply_poison(damage, pierce)
 		main.spawn_effect("poison", _dest_w, int(splash))
+		main.sfx.play("poison")
 	elif kind == "boulder":
 		for e in main.enemies_in_range(_dest_w, splash):
 			e.take_damage(damage, pierce)
 		main.spawn_effect("blast", _dest_w, int(splash))
+		main.sfx.play("rocher", 0.1)
 	elif is_instance_valid(target) and target.alive:
 		target.take_damage(damage, pierce)
+		main.sfx.play("fleche", 0.15)
 	queue_free()
