@@ -1,0 +1,740 @@
+## Interface : panneau latéral (or, vies, vagues, construction, amélioration),
+## page d'accueil, tutoriel, réglage du volume et écrans de victoire / défaite.
+extends CanvasLayer
+
+const GameData := preload("res://scripts/game_data.gd")
+const Levels := preload("res://scripts/levels.gd")
+const PANEL_X := 1040
+const Settings := preload("res://scripts/settings.gd")
+const TutorialScript := preload("res://scripts/tutorial.gd")
+const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
+## Volume de la musique au maximum du curseur.
+const MUSIC_DB := -6.0
+const GOLD := Color(0.95, 0.75, 0.35)
+
+## Ce qu'affiche la scène au prochain chargement : "" (accueil), "brief" (récit du
+## niveau), "play" (partie directe, après « Rejouer »), "map" (carte des niveaux),
+## "tutorial" (premier niveau avec le tutoriel).
+static var start_mode := ""
+## Couleur de chaque chapitre (forêt, automne, cendre).
+const CHAPTER_COLORS := [Color(0.55, 0.8, 0.45), Color(0.95, 0.6, 0.3), Color(0.75, 0.5, 0.9)]
+
+var main
+
+var _gold_label: Label
+var _lives_label: Label
+var _wave_label: Label
+var _tower_buttons := {}
+var _info_title: Label
+var _info_text: Label
+var _upgrade_button: Button
+var _sell_button: Button
+var _msg_label: Label
+var _wave_button: Button
+var _speed_button: Button
+var _pause_button: Button
+var _music: AudioStreamPlayer
+var _volume := 0.7
+var _muted := false
+var _volume_sliders: Array = []
+var _volume_labels: Array = []
+var _sfx_volume := 0.8
+var _sfx_sliders: Array = []
+var _sfx_labels: Array = []
+var _tutorial
+var _panel: PanelContainer
+var _title_time := 0.0
+var _end_overlay: Control
+var _end_title: Label
+var _end_text: Label
+var _intro_overlay: Control
+var _map_overlay: Control
+var _brief_overlay: Control
+var _end_buttons: HBoxContainer
+var _track := ""
+var _fade: Tween
+var _msg_timer := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_panel()
+	_end_overlay = _build_overlay()
+	_intro_overlay = _build_intro()
+	_brief_overlay = _build_brief()
+	_map_overlay = _menu_root()
+	_start_music()
+	main.state_changed.connect(refresh)
+	var mode := start_mode
+	start_mode = ""
+	if not main.show_intro:
+		_play_track(main.level["music"])
+	elif mode == "brief":
+		_show_brief()
+	elif mode == "map":
+		_show_map()
+	elif mode == "play":
+		_play_track(main.level["music"])
+	elif mode == "tutorial":
+		_start_game(true)
+	else:
+		_intro_overlay.visible = true
+		get_tree().paused = true
+		_play_track(MUSIC_PATH)
+	refresh()
+
+
+func _process(delta: float) -> void:
+	# Sur la page d'accueil, la caméra balaie doucement la carte.
+	_panel.visible = not _menu_open()
+	if _menu_open():
+		_title_time += delta
+		main.camera.h_offset = 1.55 + sin(_title_time * 0.25) * 0.9
+	if _msg_timer > 0.0:
+		_msg_timer -= delta / max(Engine.time_scale, 0.001)
+		if _msg_timer <= 0.0:
+			_msg_label.text = ""
+
+
+func flash(text: String) -> void:
+	_msg_label.text = text
+	_msg_timer = 2.5
+
+
+# --- Construction de l'interface ------------------------------------------
+
+func _label(text: String, size := 16, color := Color(0.95, 0.9, 0.8)) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _button(text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	return b
+
+
+func _build_panel() -> void:
+	var panel := PanelContainer.new()
+	_panel = panel
+	panel.position = Vector2(PANEL_X, 0)
+	panel.size = Vector2(1280 - PANEL_X, 720)
+	panel.clip_contents = true
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.17, 0.12, 0.08)
+	style.border_color = Color(0.45, 0.32, 0.18)
+	style.border_width_left = 4
+	style.content_margin_left = 14
+	style.content_margin_right = 10
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	panel.add_child(vb)
+
+	var title := _label("The Return of the\nDark Age", 20, Color(0.95, 0.75, 0.35))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+	vb.add_child(HSeparator.new())
+	_gold_label = _label("", 18, Color(1.0, 0.85, 0.3))
+	_lives_label = _label("", 18, Color(0.95, 0.45, 0.4))
+	_wave_label = _label("", 18)
+	vb.add_child(_gold_label)
+	vb.add_child(_lives_label)
+	vb.add_child(_wave_label)
+	vb.add_child(HSeparator.new())
+
+	vb.add_child(_label("Construire", 16, Color(0.95, 0.75, 0.35)))
+	var i := 1
+	for kind in GameData.TOWER_ORDER:
+		var d: Dictionary = GameData.TOWERS[kind]
+		var b := _button("%d. %s (%d or)" % [i, d["name"], d["cost"]], main.select_build.bind(kind))
+		b.toggle_mode = true
+		b.tooltip_text = d["desc"]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		vb.add_child(b)
+		_tower_buttons[kind] = b
+		i += 1
+	vb.add_child(HSeparator.new())
+
+	_info_title = _label("", 16, Color(0.95, 0.75, 0.35))
+	_info_text = _label("", 14)
+	_info_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_text.custom_minimum_size = Vector2(200, 0)
+	vb.add_child(_info_title)
+	vb.add_child(_info_text)
+	_upgrade_button = _button("Améliorer", main.upgrade_selected)
+	_sell_button = _button("Vendre", main.sell_selected)
+	vb.add_child(_upgrade_button)
+	vb.add_child(_sell_button)
+
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(spacer)
+
+	_msg_label = _label("", 14, Color(1.0, 0.9, 0.6))
+	_msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_msg_label.custom_minimum_size = Vector2(200, 40)
+	vb.add_child(_msg_label)
+	_wave_button = _button("", main.start_next_wave)
+	_wave_button.custom_minimum_size = Vector2(0, 40)
+	vb.add_child(_wave_button)
+	var hb2 := HBoxContainer.new()
+	_speed_button = _button("Vitesse x1", _cycle_speed)
+	_pause_button = _button("Pause", _toggle_pause)
+	_speed_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb2.add_child(_speed_button)
+	hb2.add_child(_pause_button)
+	vb.add_child(hb2)
+	for sfx in ([false, true] if main.sfx.has_sounds() else [false]):
+		var vol := _volume_row(13, sfx)
+		vol.tooltip_text = "M : couper ou remettre le son"
+		vb.add_child(vol)
+
+
+func _overlay_base() -> Array:
+	var root := ColorRect.new()
+	root.color = Color(0, 0, 0, 0.7)
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.visible = false
+	add_child(root)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 16)
+	center.add_child(vb)
+	return [root, vb]
+
+
+func _build_overlay() -> Control:
+	var parts := _overlay_base()
+	var vb: VBoxContainer = parts[1]
+	_end_title = _label("", 48)
+	_end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_text = _label("", 18)
+	_end_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_end_title)
+	vb.add_child(_end_text)
+	_end_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_end_text.custom_minimum_size = Vector2(720, 0)
+	_end_buttons = HBoxContainer.new()
+	_end_buttons.add_theme_constant_override("separation", 12)
+	_end_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(_end_buttons)
+	return parts[0]
+
+
+func _replay() -> void:
+	start_mode = "play"
+	main.restart()
+
+
+## Page d'accueil : titre, histoire, boutons Jouer / Tutoriel / Quitter et volume.
+## La carte reste visible derrière, la caméra la balaie lentement.
+func _build_intro() -> Control:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.visible = false
+	add_child(root)
+	# Voile dégradé : sombre à gauche pour le texte, plus léger vers la carte.
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.05, 0.03, 0.08, 0.93))
+	grad.set_color(1, Color(0.05, 0.03, 0.08, 0.2))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill_from = Vector2(0.3, 0)
+	gt.fill_to = Vector2(1, 0)
+	var veil := TextureRect.new()
+	veil.texture = gt
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.stretch_mode = TextureRect.STRETCH_SCALE
+	root.add_child(veil)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(90, 60)
+	vb.custom_minimum_size = Vector2(520, 0)
+	vb.add_theme_constant_override("separation", 12)
+	root.add_child(vb)
+	vb.add_child(_label("TOWER DEFENSE MÉDIÉVAL", 16, Color(0.75, 0.68, 0.85)))
+	var t := _label("The Return of\nthe Dark Age", 60, GOLD)
+	t.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.02))
+	t.add_theme_constant_override("outline_size", 10)
+	vb.add_child(t)
+	var story := _label(
+		"Les armées du Seigneur des Ténèbres sortent de la forêt et marchent sur votre château. " +
+		"Trois chapitres, trente batailles : menez la reconquête, de la Forêt de Brumeval aux Terres de Cendre.", 18, Color(0.92, 0.88, 0.8))
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.custom_minimum_size = Vector2(480, 0)
+	vb.add_child(story)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 4)
+	vb.add_child(gap)
+	for entry in [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19], ["Quitter", get_tree().quit.bind(0), 40, 17]]:
+		var b := _button(entry[0], entry[1])
+		b.custom_minimum_size = Vector2(300, entry[2])
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_font_size_override("font_size", entry[3])
+		_style_menu_button(b, entry[0] == "Jouer")
+		vb.add_child(b)
+	for sfx in ([false, true] if main.sfx.has_sounds() else [false]):
+		var vol := _volume_row(17, sfx)
+		vol.custom_minimum_size = Vector2(300, 0)
+		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		vb.add_child(vol)
+	var credits := _label("Modèles 3D : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Musique originale", 12, Color(0.65, 0.6, 0.7))
+	credits.position = Vector2(90, 684)
+	root.add_child(credits)
+	return root
+
+
+## Boutons de l'accueil : fond sombre, liseré doré, plus clair au survol.
+func _style_menu_button(b: Button, main_button: bool) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color(0.16, 0.1, 0.06, 0.92), "hover": Color(0.3, 0.19, 0.08, 0.95), "pressed": Color(0.45, 0.3, 0.1, 1.0)}[state]
+		if main_button and state == "normal":
+			sb.bg_color = Color(0.4, 0.25, 0.07, 0.95)
+		sb.border_color = GOLD if main_button or state != "normal" else Color(0.55, 0.42, 0.25)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.5))
+
+
+# --- Musique -------------------------------------------------------------
+
+## Boucle d'ambiance (composée par tools/compose_music.py). Elle continue
+## pendant la pause et l'accueil, et démarre en fondu.
+func _start_music() -> void:
+	_volume = Settings.load_volume()
+	_sfx_volume = Settings.load_sfx()
+	_music = AudioStreamPlayer.new()
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_music)
+	_apply_volume()
+
+
+## Joue une boucle en fondu : ambiance.ogg sur l'accueil et la carte,
+## la musique propre au niveau pendant le récit et la partie.
+func _play_track(path: String) -> void:
+	if not ResourceLoader.exists(path):
+		path = MUSIC_PATH
+	if path == _track or not ResourceLoader.exists(path):
+		return
+	_track = path
+	var stream = load(path)
+	if stream is AudioStreamOggVorbis:
+		stream.loop = true
+	_music.stream = stream
+	_music.volume_db = -40.0
+	_music.play()
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(_music, "volume_db", _target_db(), 2.0)
+
+
+func _target_db() -> float:
+	var v := 0.0 if _muted else _volume
+	return -80.0 if v <= 0.001 else MUSIC_DB + linear_to_db(v)
+
+
+## Ligne « Musique » (ou « Effets ») avec un curseur de volume (0 à 100 %).
+func _volume_row(font: int, sfx := false) -> Control:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	var name_label := _label("Effets" if sfx else "Musique", font)
+	name_label.custom_minimum_size = Vector2(84 if font > 14 else 62, 0)
+	hb.add_child(name_label)
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 5
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.custom_minimum_size = Vector2(60, 20)
+	slider.value_changed.connect(_on_sfx_slider if sfx else _on_volume_slider)
+	hb.add_child(slider)
+	var pct := _label("", font)
+	pct.custom_minimum_size = Vector2(38, 0)
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hb.add_child(pct)
+	(_sfx_sliders if sfx else _volume_sliders).append(slider)
+	(_sfx_labels if sfx else _volume_labels).append(pct)
+	_sync_volume_widgets()
+	return hb
+
+
+func _on_volume_slider(value: float) -> void:
+	set_music_volume(value / 100.0)
+
+
+func set_music_volume(v: float) -> void:
+	_volume = clampf(v, 0.0, 1.0)
+	_muted = false
+	Settings.save_volume(_volume)
+	_apply_volume()
+
+
+func _on_sfx_slider(value: float) -> void:
+	_sfx_volume = clampf(value / 100.0, 0.0, 1.0)
+	_muted = false
+	Settings.save_sfx(_sfx_volume)
+	_apply_volume()
+	# Petit tir d'essai pour entendre le réglage.
+	main.sfx.play("arc", 0.0)
+
+
+func _apply_volume() -> void:
+	if _music:
+		_music.volume_db = _target_db()
+	if main and main.sfx:
+		main.sfx.volume = _sfx_volume
+		main.sfx.muted = _muted
+	_sync_volume_widgets()
+
+
+func _sync_volume_widgets() -> void:
+	for sl in _volume_sliders:
+		sl.set_value_no_signal(round(_volume * 100.0))
+	for l in _volume_labels:
+		l.text = "muet" if _muted or _volume <= 0.001 else "%d %%" % int(round(_volume * 100.0))
+	for sl in _sfx_sliders:
+		sl.set_value_no_signal(round(_sfx_volume * 100.0))
+	for l in _sfx_labels:
+		l.text = "muet" if _muted or _sfx_volume <= 0.001 else "%d %%" % int(round(_sfx_volume * 100.0))
+
+
+## Touche M : coupe ou remet le son sans perdre le réglage.
+func toggle_music() -> void:
+	_muted = not _muted
+	_apply_volume()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		toggle_music()
+		get_viewport().set_input_as_handled()
+
+
+# --- Actions -------------------------------------------------------------
+
+## Le tutoriel se joue toujours sur le premier niveau.
+func _start_tutorial() -> void:
+	if main.level["index"] != 0:
+		Levels.current = 0
+		start_mode = "tutorial"
+		main.restart()
+		return
+	_start_game(true)
+
+
+func _start_game(tutorial := false) -> void:
+	_intro_overlay.visible = false
+	_brief_overlay.visible = false
+	_map_overlay.visible = false
+	_play_track(main.level["music"])
+	main.camera.h_offset = 1.55
+	get_tree().paused = false
+	if tutorial:
+		_tutorial = TutorialScript.new()
+		_tutorial.main = main
+		add_child(_tutorial)
+
+
+func _cycle_speed() -> void:
+	if main.game_over:
+		return
+	var s := Engine.time_scale
+	Engine.time_scale = 2.0 if s < 1.5 else (3.0 if s < 2.5 else 1.0)
+	refresh()
+
+
+func _toggle_pause() -> void:
+	if main.game_over or _menu_open():
+		return
+	get_tree().paused = not get_tree().paused
+	refresh()
+
+
+func show_end(won: bool) -> void:
+	_end_overlay.visible = true
+	var lv: Dictionary = main.level
+	var i: int = lv["index"]
+	for c in _end_buttons.get_children():
+		c.queue_free()
+	var buttons := []
+	if won:
+		_end_title.text = "Victoire !"
+		_end_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		var txt := "Niveau %d, %s : le château tient bon.\nVies restantes : %d / %d" % [i + 1, lv["title"], main.lives, lv["lives"]]
+		if Levels.is_chapter_end(i):
+			var ch: int = lv["chapter"]
+			txt += "\n\nFin du chapitre %d · %s\n%s" % [ch + 1, Levels.CHAPTERS[ch]["title"], Levels.CHAPTERS[ch]["outro"]]
+			if i == Levels.count() - 1:
+				_end_title.text = "L'Âge Sombre est vaincu !"
+		_end_text.text = txt
+		if i + 1 < Levels.count():
+			buttons.append(["Niveau suivant", _next_level, true])
+		buttons.append(["Rejouer", _replay, false])
+	else:
+		_end_title.text = "Défaite"
+		_end_title.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25))
+		_end_text.text = "Le château est tombé à la vague %d sur %d." % [main.wave_index, main.total_waves()]
+		buttons.append(["Réessayer", _replay, true])
+	buttons.append(["Carte des niveaux", _goto_map, false])
+	for e in buttons:
+		var b := _button(e[0], e[1])
+		b.custom_minimum_size = Vector2(220, 48)
+		b.add_theme_font_size_override("font_size", 19)
+		_style_menu_button(b, e[2])
+		_end_buttons.add_child(b)
+
+
+func refresh() -> void:
+	_gold_label.text = "Or : %d" % main.gold
+	_lives_label.text = "Vies : %d" % main.lives
+	_wave_label.text = "Niveau %d · Vague %d/%d" % [main.level["index"] + 1, main.wave_index, main.total_waves()]
+	for kind in _tower_buttons:
+		var b: Button = _tower_buttons[kind]
+		b.set_pressed_no_signal(main.build_kind == kind)
+		b.disabled = main.game_over or main.gold < int(GameData.TOWERS[kind]["cost"])
+	var tw = main.selected_tower
+	if is_instance_valid(tw):
+		var s: Dictionary = tw.stats()
+		_info_title.text = "%s — niv. %d/%d" % [tw.display_name(), tw.level + 1, tw.max_level() + 1]
+		_info_text.text = _stats_text(tw.kind, s)
+		_upgrade_button.visible = true
+		_sell_button.visible = true
+		if tw.can_upgrade():
+			_upgrade_button.text = "Améliorer — %d or (U)" % tw.upgrade_cost()
+			_upgrade_button.disabled = main.gold < tw.upgrade_cost()
+		else:
+			_upgrade_button.text = "Niveau max"
+			_upgrade_button.disabled = true
+		_sell_button.text = "Vendre — +%d or (Suppr)" % tw.sell_value()
+	elif main.build_kind != "":
+		var d: Dictionary = GameData.TOWERS[main.build_kind]
+		_info_title.text = d["name"]
+		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind, d["levels"][0]) + "\nCliquez sur une case libre."
+		_upgrade_button.visible = false
+		_sell_button.visible = false
+	else:
+		_info_title.text = ""
+		_info_text.text = "Choisissez une tour à construire, ou cliquez sur une tour pour l'améliorer."
+		_upgrade_button.visible = false
+		_sell_button.visible = false
+	if main.wave_running:
+		_wave_button.text = "Vague %d en cours…" % main.wave_index
+	elif main.wave_index >= main.total_waves():
+		_wave_button.text = "Dernière vague"
+	else:
+		_wave_button.text = "Lancer la vague %d (Espace)" % (main.wave_index + 1)
+	_wave_button.disabled = not main.can_start_wave()
+	_speed_button.text = "Vitesse x%d" % int(Engine.time_scale)
+	_pause_button.text = "Reprendre" if get_tree().paused and not main.game_over and not _menu_open() else "Pause"
+
+
+func _stats_text(_kind: String, s: Dictionary) -> String:
+	if s.has("poison_time"):
+		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
+	var t := "Dégâts : %d   Portée : %d\nCadence : %.2f s" % [s["damage"], s["range"], s["rate"]]
+	if s.has("splash"):
+		t += "\nZone : %d" % s["splash"]
+	if s.has("slow"):
+		t += "\nRalentit à %d %%" % int(s["slow"] * 100)
+	return t
+
+
+# --- Campagne : carte des niveaux et récit avant chaque niveau ------------
+
+func _menu_open() -> bool:
+	return _intro_overlay.visible or _map_overlay.visible or _brief_overlay.visible
+
+
+## Fond sombre plein écran pour la carte des niveaux et le récit.
+func _menu_root(alpha := 0.82) -> Control:
+	var root := ColorRect.new()
+	root.color = Color(0.05, 0.03, 0.08, alpha)
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.visible = false
+	add_child(root)
+	return root
+
+
+func _card_style(border: Color, bg := Color(0.13, 0.09, 0.07, 0.95)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(16)
+	return sb
+
+
+## Carte des niveaux : une colonne par chapitre, dix niveaux chacun.
+## Un niveau s'ouvre quand le précédent est gagné ; la progression est sauvegardée.
+func _show_map() -> void:
+	if _map_overlay:
+		_map_overlay.queue_free()
+	_map_overlay = _menu_root(0.85)
+	_intro_overlay.visible = false
+	_brief_overlay.visible = false
+	_end_overlay.visible = false
+	get_tree().paused = true
+	_play_track(MUSIC_PATH)
+	var done := Levels.unlocked()
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(60, 34)
+	vb.custom_minimum_size = Vector2(1160, 0)
+	vb.add_theme_constant_override("separation", 14)
+	_map_overlay.add_child(vb)
+	var head := HBoxContainer.new()
+	var t := _label("Carte de la campagne", 34, GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	head.add_child(_label("Niveaux gagnés : %d / %d" % [mini(done, Levels.count()), Levels.count()], 17, Color(0.85, 0.8, 0.7)))
+	vb.add_child(head)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	vb.add_child(cols)
+	for ch in Levels.CHAPTERS.size():
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(374, 0)
+		card.add_theme_stylebox_override("panel", _card_style(CHAPTER_COLORS[ch]))
+		cols.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 6)
+		card.add_child(cv)
+		cv.add_child(_label("Chapitre %d" % (ch + 1), 14, CHAPTER_COLORS[ch]))
+		cv.add_child(_label(Levels.CHAPTERS[ch]["title"], 21, Color(1.0, 0.93, 0.8)))
+		for k in Levels.LEVELS_PER_CHAPTER:
+			var i := ch * Levels.LEVELS_PER_CHAPTER + k
+			var b := _button("%d. %s" % [i + 1, Levels.STORIES[i][0]], _choose_level.bind(i))
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.custom_minimum_size = Vector2(0, 38)
+			b.add_theme_font_size_override("font_size", 16)
+			b.disabled = i > done
+			_style_level_button(b, i < done, i == done)
+			if i > done:
+				b.tooltip_text = "Gagnez le niveau précédent pour ouvrir celui-ci."
+			cv.add_child(b)
+	var back := _button("Retour", _back_to_title)
+	back.custom_minimum_size = Vector2(200, 40)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_style_menu_button(back, false)
+	vb.add_child(back)
+	_map_overlay.visible = true
+
+
+## Niveau gagné : liseré doré. Prochain niveau à jouer : fond plus clair. Verrouillé : grisé.
+func _style_level_button(b: Button, won: bool, next: bool) -> void:
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.2, 0.13, 0.08, 0.95)
+		if next:
+			sb.bg_color = Color(0.42, 0.26, 0.08, 0.98)
+		if state == "hover":
+			sb.bg_color = sb.bg_color.lightened(0.15)
+		if state == "disabled":
+			sb.bg_color = Color(0.12, 0.11, 0.12, 0.8)
+		sb.border_color = GOLD if won or next else Color(0.4, 0.32, 0.24)
+		sb.set_border_width_all(2 if won or next else 1)
+		sb.set_corner_radius_all(5)
+		sb.content_margin_left = 12
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45) if won else Color(1.0, 0.95, 0.85))
+	b.add_theme_color_override("font_disabled_color", Color(0.45, 0.42, 0.42))
+
+
+func _back_to_title() -> void:
+	_map_overlay.visible = false
+	_intro_overlay.visible = true
+	_play_track(MUSIC_PATH)
+
+
+## Charge le niveau choisi (en rechargeant la scène si ce n'est pas celui affiché).
+func _choose_level(i: int) -> void:
+	if i == main.level["index"] and main.wave_index == 0 and not main.game_over:
+		_map_overlay.visible = false
+		_show_brief()
+		return
+	Levels.current = i
+	start_mode = "brief"
+	main.restart()
+
+
+## Récit avant le niveau (précédé de l'introduction du chapitre pour son premier niveau).
+func _build_brief() -> Control:
+	var root := _menu_root(0.6)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var lv: Dictionary = main.level
+	var ch: int = lv["chapter"]
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(680, 0)
+	card.add_theme_stylebox_override("panel", _card_style(CHAPTER_COLORS[ch], Color(0.1, 0.07, 0.09, 0.95)))
+	center.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
+	vb.add_child(_label("Chapitre %d · %s" % [ch + 1, Levels.CHAPTERS[ch]["title"]], 16, CHAPTER_COLORS[ch]))
+	if Levels.is_chapter_start(lv["index"]):
+		var intro := _label(Levels.CHAPTERS[ch]["intro"], 17, Color(0.85, 0.8, 0.9))
+		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		intro.custom_minimum_size = Vector2(640, 0)
+		vb.add_child(intro)
+		vb.add_child(HSeparator.new())
+	var t := _label("Niveau %d : %s" % [lv["index"] + 1, lv["title"]], 32, GOLD)
+	t.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.02))
+	t.add_theme_constant_override("outline_size", 6)
+	vb.add_child(t)
+	var story := _label(lv["story"], 19, Color(0.95, 0.91, 0.84))
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.custom_minimum_size = Vector2(640, 0)
+	vb.add_child(story)
+	vb.add_child(_label("%d vagues   ·   %d pièces d'or   ·   %d vies" % [main.total_waves(), lv["gold"], lv["lives"]], 15, Color(0.75, 0.7, 0.65)))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	vb.add_child(hb)
+	var go := _button("Défendre !", _start_game.bind(false))
+	go.custom_minimum_size = Vector2(240, 50)
+	go.add_theme_font_size_override("font_size", 22)
+	_style_menu_button(go, true)
+	hb.add_child(go)
+	var map := _button("Carte des niveaux", _show_map)
+	map.custom_minimum_size = Vector2(220, 50)
+	_style_menu_button(map, false)
+	hb.add_child(map)
+	return root
+
+
+func _show_brief() -> void:
+	_intro_overlay.visible = false
+	_brief_overlay.visible = true
+	get_tree().paused = true
+	_play_track(main.level["music"])
+
+
+func _next_level() -> void:
+	Levels.current = main.level["index"] + 1
+	start_mode = "brief"
+	main.restart()
+
+
+func _goto_map() -> void:
+	start_mode = "map"
+	main.restart()

@@ -1,0 +1,603 @@
+## Scène principale en 3D : terrain, état de la partie (or, vies, vagues),
+## construction des tours et gestion des ennemis.
+##
+## La logique du jeu travaille en « coordonnées monde » 2D (une case = TILE unités,
+## x vers l'est, y vers le sud). to_3d() convertit vers la scène 3D, où une case
+## mesure 1 mètre : x -> X, y -> Z.
+extends Node3D
+
+signal state_changed
+
+const GameData := preload("res://scripts/game_data.gd")
+const Levels := preload("res://scripts/levels.gd")
+const Models := preload("res://scripts/models.gd")
+const Kit := preload("res://scripts/mesh_kit.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
+const TowerScript := preload("res://scripts/tower.gd")
+const ProjectileScript := preload("res://scripts/projectile.gd")
+const EffectScript := preload("res://scripts/effect.gd")
+const HudScript := preload("res://scripts/hud.gd")
+const AmbientScript := preload("res://scripts/ambient.gd")
+const SfxScript := preload("res://scripts/sfx.gd")
+
+const TILE := GameData.TILE
+const COLS := 16
+const ROWS := 11
+## Hauteur du dessus des tuiles d'herbe.
+const GROUND_Y := 0.2
+const PATH_Y := 0.2
+
+## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
+var show_intro := true
+
+## Données du niveau en cours (chemin, château, vagues, chapitre…), voir levels.gd.
+var level: Dictionary = {}
+var gold := 0
+var lives := 0
+var wave_index := 0 ## Nombre de vagues déjà lancées.
+var wave_running := false
+var game_over := false
+var victory := false
+
+## Une polyligne par voie d'entrée (en coordonnées monde), depuis hors de l'écran.
+var lanes: Array = []
+var path_points := PackedVector2Array()
+var path_tiles := {}
+## Liaisons du chemin entre cases voisines (case -> {case voisine: true}) :
+## sert à choisir les tuiles de route (virage, croisement, embranchement).
+var path_links := {}
+## Cases d'eau (rivières, lacs) : on ne peut pas y construire.
+var water := {}
+var blocked := {}
+## Petits détails de décor par case, retirés quand on y construit une tour.
+var tile_decor := {}
+var towers := {}
+var enemies: Array = []
+
+var build_kind := ""
+var selected_tower = null
+var hover_tile := Vector2i(-100, -100)
+
+var camera: Camera3D
+var _spawn_queue: Array = []
+var _wave_time := 0.0
+var _units: Node3D
+var _fx: Node3D
+var _cursor: MeshInstance3D
+var _range_disc: MeshInstance3D
+var _range_ring: MeshInstance3D
+var _spinners: Array = []
+var _hint: MeshInstance3D
+var _hint_t := 0.0
+var hud
+## Bruitages des tours (voir sfx.gd).
+var sfx
+
+
+func _ready() -> void:
+	level = Levels.get_level(Levels.current)
+	gold = level["gold"]
+	lives = level["lives"]
+	_setup_scene()
+	_build_path()
+	var world := Node3D.new()
+	world.name = "World"
+	add_child(world)
+	MapBuilder.build(self, world)
+	_units = Node3D.new()
+	_fx = Node3D.new()
+	add_child(_units)
+	add_child(_fx)
+	_build_indicators()
+	sfx = SfxScript.new()
+	add_child(sfx)
+	hud = HudScript.new()
+	hud.main = self
+	add_child(hud)
+	state_changed.emit()
+
+
+# --- Scène : caméra, lumière, environnement -------------------------------
+
+## Ambiance lumineuse de chaque chapitre : forêt claire, automne doré, terres de cendre.
+const MOODS := [
+	{"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9), "sky_bottom": Color(0.3, 0.38, 0.45),
+		"ambient": Color(0.62, 0.66, 0.75), "ambient_energy": 0.55, "sun": Color(1.0, 0.96, 0.88), "sun_energy": 1.0},
+	{"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58), "sky_bottom": Color(0.4, 0.33, 0.3),
+		"ambient": Color(0.68, 0.64, 0.62), "ambient_energy": 0.55, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 1.0},
+	{"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
+		"ambient": Color(0.56, 0.52, 0.66), "ambient_energy": 0.6, "sun": Color(0.95, 0.82, 0.86), "sun_energy": 0.9},
+]
+
+func _setup_scene() -> void:
+	var env := Environment.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	var mood: Dictionary = MOODS[level["chapter"]]
+	sky_mat.sky_top_color = mood["sky_top"]
+	sky_mat.sky_horizon_color = mood["horizon"]
+	sky_mat.ground_horizon_color = mood["horizon"]
+	sky_mat.ground_bottom_color = mood["sky_bottom"]
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	# Lumière ambiante neutre et tonemap linéaire : on garde les couleurs d'origine des modèles.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = mood["ambient"]
+	env.ambient_light_energy = mood["ambient_energy"]
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -38, 0)
+	sun.light_energy = mood["sun_energy"]
+	sun.light_color = mood["sun"]
+	# Pas d'ombres temps réel (grain sur certaines cartes graphiques) :
+	# tours et ennemis ont une ombre "pastille" nette à la place.
+	sun.shadow_enabled = false
+	add_child(sun)
+
+	camera = Camera3D.new()
+	camera.fov = 34.0
+	# Vue de trois quarts assez plongeante : les tours ne masquent pas le chemin.
+	var target := Vector3(COLS / 2.0, 0.0, ROWS / 2.0 + 0.4)
+	var pitch := deg_to_rad(58.0)
+	var dist := 21.0
+	add_child(camera)
+	camera.look_at_from_position(target + Vector3(0, sin(pitch) * dist, cos(pitch) * dist), target)
+	# Décale l'image vers la gauche pour laisser la place au panneau de droite.
+	camera.h_offset = 1.55
+	camera.current = true
+
+
+# --- Conversions -------------------------------------------------------------
+
+func to_3d(w: Vector2, y := PATH_Y) -> Vector3:
+	return Vector3(w.x / TILE, y, w.y / TILE)
+
+
+func from_3d(p: Vector3) -> Vector2:
+	return Vector2(p.x * TILE, p.z * TILE)
+
+
+func tile_at(world: Vector2) -> Vector2i:
+	return Vector2i(floori(world.x / TILE), floori(world.y / TILE))
+
+
+func tile_center(t: Vector2i) -> Vector2:
+	return Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + TILE / 2.0)
+
+
+func tile_3d(t: Vector2i, y := GROUND_Y) -> Vector3:
+	return Vector3(t.x + 0.5, y, t.y + 0.5)
+
+
+func in_map(t: Vector2i) -> bool:
+	return t.x >= 0 and t.y >= 0 and t.x < COLS and t.y < ROWS
+
+
+func can_build(t: Vector2i) -> bool:
+	return in_map(t) and not path_tiles.has(t) and not blocked.has(t) and not towers.has(t)
+
+
+func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
+	_spinners.append([node, axis, speed])
+
+
+# --- Carte -----------------------------------------------------------------
+
+func _build_path() -> void:
+	for pts in level["lanes"]:
+		var lane := PackedVector2Array()
+		# Les ennemis partent loin dans la forêt, hors de l'écran, et arrivent par la route.
+		lane.append(tile_center(spawn_tile(pts[0])))
+		for i in pts.size():
+			lane.append(tile_center(pts[i]))
+			if i == 0:
+				continue
+			var a: Vector2i = pts[i - 1]
+			var b: Vector2i = pts[i]
+			var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
+			var t := a
+			while true:
+				path_tiles[t] = true
+				if t != b:
+					_link(t, t + step)
+				if t == b:
+					break
+				t += step
+		lanes.append(lane)
+	path_points = lanes[0]
+	for t in level["water"]:
+		water[t] = true
+		blocked[t] = true
+	var c: Rect2i = level["castle"]
+	for x in range(c.position.x, c.end.x):
+		for y in range(c.position.y, c.end.y):
+			blocked[Vector2i(x, y)] = true
+
+
+func _link(a: Vector2i, b: Vector2i) -> void:
+	if not path_links.has(a):
+		path_links[a] = {}
+	if not path_links.has(b):
+		path_links[b] = {}
+	path_links[a][b] = true
+	path_links[b][a] = true
+
+
+## Direction vers l'extérieur d'une case d'entrée (hors de la carte).
+func entry_dir(entry: Vector2i) -> Vector2i:
+	if entry.x < 0:
+		return Vector2i(-1, 0)
+	if entry.x >= COLS:
+		return Vector2i(1, 0)
+	if entry.y < 0:
+		return Vector2i(0, -1)
+	return Vector2i(0, 1)
+
+
+## Point d'apparition, loin dans la forêt dans le prolongement de l'entrée.
+func spawn_tile(entry: Vector2i) -> Vector2i:
+	var d := entry_dir(entry)
+	var t := entry
+	while t.x >= MapBuilder.RING_MIN.x - 3 and t.x <= MapBuilder.RING_MAX.x + 3 and t.y >= MapBuilder.RING_MIN.y - 3 and t.y <= MapBuilder.RING_MAX.y + 3:
+		t += d
+	return t
+
+
+func _build_indicators() -> void:
+	_cursor = Kit.box(self, Vector3(0.96, 0.03, 0.96), Vector3.ZERO, Color(1, 1, 1, 0.35))
+	_range_disc = MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 1.0
+	disc.bottom_radius = 1.0
+	disc.height = 0.02
+	disc.radial_segments = 48
+	_range_disc.mesh = disc
+	_range_disc.material_override = Kit.mat(Color(1, 1, 0.8, 0.13))
+	_range_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_range_disc)
+	_range_ring = MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.97
+	ring.outer_radius = 1.0
+	ring.rings = 48
+	ring.ring_segments = 4
+	_range_ring.mesh = ring
+	_range_ring.material_override = Kit.mat(Color(1, 1, 0.8, 0.8))
+	_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_range_ring)
+	_update_indicators()
+
+
+func _show_range(center: Vector3, r_world: float) -> void:
+	var r := r_world / TILE
+	_range_disc.visible = true
+	_range_ring.visible = true
+	_range_disc.position = center + Vector3(0, 0.03, 0)
+	_range_disc.scale = Vector3(r, 1, r)
+	_range_ring.position = center + Vector3(0, 0.04, 0)
+	_range_ring.scale = Vector3(r, 1, r)
+
+
+## Repère clignotant sur une case (tutoriel). Une case hors carte le cache.
+func set_hint_tile(t: Vector2i) -> void:
+	if _hint == null:
+		_hint = Kit.box(self, Vector3(0.9, 0.04, 0.9), Vector3.ZERO, Color(1.0, 0.85, 0.2, 0.55))
+		_hint.material_override = _hint.material_override.duplicate()
+	_hint.visible = in_map(t)
+	_hint.position = tile_3d(t, GROUND_Y + 0.03)
+
+
+func _update_indicators() -> void:
+	if _cursor == null:
+		return
+	_range_disc.visible = false
+	_range_ring.visible = false
+	_cursor.visible = false
+	if game_over:
+		return
+	if is_instance_valid(selected_tower):
+		_cursor.visible = true
+		_cursor.position = tile_3d(selected_tower.tile, GROUND_Y + 0.02)
+		_cursor.material_override = Kit.mat(Color(1, 0.85, 0.3, 0.45))
+		_show_range(tile_3d(selected_tower.tile), selected_tower.stats()["range"])
+	elif in_map(hover_tile):
+		_cursor.visible = true
+		_cursor.position = tile_3d(hover_tile, GROUND_Y + 0.02)
+		if build_kind != "":
+			var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
+			_cursor.material_override = Kit.mat(Color(0.3, 1.0, 0.3, 0.45) if ok else Color(1.0, 0.25, 0.2, 0.45))
+			_show_range(tile_3d(hover_tile), GameData.TOWERS[build_kind]["levels"][0]["range"])
+		else:
+			_cursor.material_override = Kit.mat(Color(1, 1, 1, 0.25))
+
+
+# --- Tours -------------------------------------------------------------------
+
+func select_build(kind: String) -> void:
+	if game_over:
+		return
+	build_kind = "" if build_kind == kind else kind
+	selected_tower = null
+	_update_indicators()
+	state_changed.emit()
+
+
+func cancel_actions() -> void:
+	build_kind = ""
+	selected_tower = null
+	_update_indicators()
+	state_changed.emit()
+
+
+func try_build(t: Vector2i, kind: String) -> bool:
+	var cost: int = GameData.TOWERS[kind]["cost"]
+	if not can_build(t):
+		hud.flash("Impossible de construire ici.")
+		return false
+	if gold < cost:
+		hud.flash("Pas assez d'or.")
+		return false
+	gold -= cost
+	for n in tile_decor.get(t, []):
+		n.queue_free()
+	tile_decor.erase(t)
+	var tw = TowerScript.new()
+	tw.setup(kind, self, t)
+	_units.add_child(tw)
+	towers[t] = tw
+	spawn_effect("build", tile_center(t))
+	_update_indicators()
+	state_changed.emit()
+	return true
+
+
+func select_tower(tw) -> void:
+	build_kind = ""
+	selected_tower = tw
+	_update_indicators()
+	state_changed.emit()
+
+
+func upgrade_selected() -> void:
+	var tw = selected_tower
+	if game_over or not is_instance_valid(tw) or not tw.can_upgrade():
+		return
+	var cost: int = tw.upgrade_cost()
+	if gold < cost:
+		hud.flash("Pas assez d'or.")
+		return
+	gold -= cost
+	tw.upgrade(cost)
+	spawn_effect("build", tile_center(tw.tile))
+	_update_indicators()
+	state_changed.emit()
+
+
+func sell_selected() -> void:
+	var tw = selected_tower
+	if game_over or not is_instance_valid(tw):
+		return
+	gold += tw.sell_value()
+	towers.erase(tw.tile)
+	selected_tower = null
+	tw.queue_free()
+	_update_indicators()
+	state_changed.emit()
+
+
+# --- Vagues ------------------------------------------------------------------
+
+func total_waves() -> int:
+	return level["waves"].size()
+
+
+func can_start_wave() -> bool:
+	return not wave_running and not game_over and wave_index < total_waves()
+
+
+func start_next_wave() -> void:
+	if not can_start_wave():
+		return
+	_spawn_queue.clear()
+	for group in level["waves"][wave_index]:
+		for i in int(group["count"]):
+			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"], "lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0))})
+	_spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
+	_wave_time = 0.0
+	wave_index += 1
+	wave_running = true
+	hud.flash("Vague %d en approche !" % wave_index)
+	state_changed.emit()
+
+
+func _process(delta: float) -> void:
+	for s in _spinners:
+		if is_instance_valid(s[0]):
+			s[0].rotate_object_local(s[1], s[2] * delta)
+	_update_hover()
+	if _hint and _hint.visible:
+		_hint_t += delta
+		(_hint.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.4 * absf(sin(_hint_t * 4.0))
+	if not wave_running:
+		return
+	_wave_time += delta
+	while not _spawn_queue.is_empty() and _spawn_queue[0]["time"] <= _wave_time:
+		var next: Dictionary = _spawn_queue.pop_front()
+		_spawn_enemy(next["type"], next["lane"], next["hp"])
+	if _spawn_queue.is_empty() and enemies.is_empty():
+		_end_wave()
+
+
+func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0) -> void:
+	var e = EnemyScript.new()
+	# La résistance gagnée à chaque vague plafonne à la 9e vague.
+	var hp_mult: float = (1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)) * level["hp_mult"]
+	if kind == "warlord":
+		hp_mult = 1.8 * level["hp_mult"]
+	e.setup(kind, hp_mult * hp_scale, lanes[lane % lanes.size()], self)
+	e.died.connect(_on_enemy_died)
+	e.reached_end.connect(_on_enemy_escaped)
+	_units.add_child(e)
+	enemies.append(e)
+
+
+func _end_wave() -> void:
+	wave_running = false
+	if wave_index >= total_waves():
+		_finish(true)
+		return
+	var bonus := 20 + 5 * wave_index
+	gold += bonus
+	hud.flash("Vague %d repoussée ! +%d or" % [wave_index, bonus])
+	state_changed.emit()
+
+
+func _on_enemy_died(e) -> void:
+	enemies.erase(e)
+	gold += e.reward
+	spawn_effect("coin", e.wpos, e.reward)
+	state_changed.emit()
+
+
+func _on_enemy_escaped(e) -> void:
+	enemies.erase(e)
+	if game_over:
+		return
+	lives = max(0, lives - e.lives_cost)
+	hud.flash("Le château est touché ! -%d" % e.lives_cost)
+	state_changed.emit()
+	if lives <= 0:
+		_finish(false)
+
+
+func _finish(won: bool) -> void:
+	game_over = true
+	victory = won
+	if won:
+		Levels.mark_won(level["index"])
+	wave_running = false
+	build_kind = ""
+	selected_tower = null
+	_update_indicators()
+	Engine.time_scale = 1.0
+	get_tree().paused = true
+	hud.show_end(won)
+	state_changed.emit()
+
+
+func restart() -> void:
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+
+# --- Ciblage et projectiles ------------------------------------------------
+
+func enemies_in_range(pos: Vector2, radius: float) -> Array:
+	var out: Array = []
+	var r2 := radius * radius
+	for e in enemies:
+		if is_instance_valid(e) and e.alive and e.wpos.distance_squared_to(pos) <= r2:
+			out.append(e)
+	return out
+
+
+## Renvoie l'ennemi le plus avancé sur le chemin à portée, ou null.
+func first_enemy_in_range(pos: Vector2, radius: float):
+	var best = null
+	for e in enemies_in_range(pos, radius):
+		if best == null or e.progress > best.progress:
+			best = e
+	return best
+
+
+func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float) -> void:
+	var p = ProjectileScript.new()
+	_fx.add_child(p)
+	p.setup(kind, self, from, target, damage, pierce, splash)
+
+
+## Animation de décor (feu de camp…) posée au sol à "pos".
+func add_ambient(kind: String, pos: Vector3) -> void:
+	var a = AmbientScript.new()
+	a.position = pos
+	add_child(a)
+	a.setup(kind)
+
+
+func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
+	var fx = EffectScript.new()
+	fx.kind = kind
+	fx.value = value
+	fx.main = self
+	_fx.add_child(fx)
+	fx.position = to_3d(world_pos, GROUND_Y)
+
+
+# --- Entrées -----------------------------------------------------------------
+
+## Case du terrain sous la souris (rayon de la caméra contre le plan du sol).
+func _mouse_tile() -> Vector2i:
+	var mp := get_viewport().get_mouse_position()
+	var origin := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	if absf(dir.y) < 0.0001:
+		return Vector2i(-100, -100)
+	var t := (GROUND_Y - origin.y) / dir.y
+	if t < 0.0:
+		return Vector2i(-100, -100)
+	var hit := origin + dir * t
+	return Vector2i(floori(hit.x), floori(hit.z))
+
+
+func _update_hover() -> void:
+	if camera == null:
+		return
+	var t := _mouse_tile()
+	if t != hover_tile:
+		hover_tile = t
+		_update_indicators()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if game_over:
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var t := _mouse_tile()
+			if build_kind != "":
+				if not in_map(t):
+					return
+				# Maj enfoncée : on garde le mode construction pour poser plusieurs tours.
+				if try_build(t, build_kind) and not event.shift_pressed:
+					build_kind = ""
+			else:
+				selected_tower = towers.get(t)
+			_update_indicators()
+			state_changed.emit()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			cancel_actions()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_1:
+				select_build("archer")
+			KEY_2:
+				select_build("catapult")
+			KEY_3:
+				select_build("pikemen")
+			KEY_4:
+				select_build("poison")
+			KEY_ESCAPE:
+				cancel_actions()
+			KEY_SPACE:
+				start_next_wave()
+			KEY_U:
+				upgrade_selected()
+			KEY_DELETE, KEY_BACKSPACE:
+				sell_selected()

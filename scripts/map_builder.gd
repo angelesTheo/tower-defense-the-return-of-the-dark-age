@@ -1,0 +1,711 @@
+## Construit le décor 3D de chaque niveau : tuiles de terrain, routes (avec
+## croisements, embranchements et ponts), rivières, lacs, scènes propres au
+## niveau, campement ennemi, forêt environnante et château. Tout vient des packs Kenney
+## (Tower Defense Kit, Castle Kit et Mini Forest).
+extends RefCounted
+
+const Models := preload("res://scripts/models.gd")
+const GameData := preload("res://scripts/game_data.gd")
+const Kit := preload("res://scripts/mesh_kit.gd")
+
+## Directions dans le sens antihoraire vu de dessus (une rotation de +90° décale d'un cran).
+const DIRS := ["E", "N", "W", "S"]
+const OFFSETS := {"E": Vector2i(1, 0), "N": Vector2i(0, -1), "W": Vector2i(-1, 0), "S": Vector2i(0, 1)}
+## Tuiles de chemin et leurs connexions sans rotation.
+const ROAD_MODELS := [["td/tile-straight", ["N", "S"]], ["td/tile-corner-round", ["E", "S"]],
+	["td/tile-end-round", ["S"]], ["td/tile-split", ["E", "S", "W"]], ["td/tile-crossing", ["N", "E", "S", "W"]]]
+
+
+static func _rotate_dirs(dirs: Array, k: int) -> Array:
+	var out := []
+	for d in dirs:
+		out.append(DIRS[(DIRS.find(d) + k) % 4])
+	out.sort()
+	return out
+
+
+## Trouve le modèle et la rotation qui relient exactement les directions voulues.
+static func road_for(dirs: Array) -> Array:
+	var want := dirs.duplicate()
+	want.sort()
+	for rm in ROAD_MODELS:
+		for k in 4:
+			if _rotate_dirs(rm[1], k) == want:
+				return [rm[0], k * PI / 2.0]
+	return ["td/tile-crossing", 0.0]
+
+
+## Étendue du décor autour du plateau de jeu (hors zone constructible).
+const RING_MIN := Vector2i(-6, -7)
+const RING_MAX := Vector2i(27, 14)
+## Petits détails posés sur les cases libres (modèle, échelle min, échelle max).
+const SCATTER := [
+	["forest/plant", 0.5, 0.65], ["td/detail-rocks", 0.8, 1.0], ["forest/patch-grass", 0.35, 0.45],
+	["td/detail-tree", 0.8, 1.0], ["forest/stones", 0.25, 0.3], ["forest/plant", 0.5, 0.65],
+]
+## Arbres de forêt (modèle, échelle min, échelle max).
+const TREES := [
+	["forest/tree", 0.5, 0.68], ["forest/tree-high", 0.42, 0.55], ["castle/tree-large", 0.5, 0.66],
+	["castle/tree-small", 0.55, 0.7], ["td/detail-tree-large", 1.0, 1.3], ["forest/tree", 0.45, 0.6],
+]
+
+
+## Terres de Cendre : souches, troncs couchés, rochers et cristaux.
+const DEAD_TREES := [
+	["castle/tree-trunk", 1.0, 1.4], ["castle/tree-log", 0.8, 1.0], ["forest/rocks-low", 0.4, 0.6],
+	["castle/tree-small", 0.5, 0.62], ["td/detail-crystal", 0.8, 1.1], ["forest/stones", 0.4, 0.55],
+	["td/detail-rocks-large", 0.8, 1.0], ["forest/tree-high", 0.38, 0.5],
+]
+
+## Matériaux et palettes recolorés, partagés entre les parties.
+static var _recolored := {}
+
+
+static func build(main, world: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = main.level["seed"]
+	var outside := _outer_tiles(main)
+	_build_road(main, world)
+	_build_rivers(main, world, outside)
+	_build_lakes(main, world)
+	_build_decor(main, world, rng)
+	_build_ground_and_scatter(main, world, rng)
+	_build_surroundings(main, world, rng, outside)
+	_build_enemy_camp(main, world)
+	_build_castle(main, world)
+	_apply_palette(world, main.level["chapter"])
+
+
+## Cases hors du plateau occupées par les routes d'arrivée, les rivières et le camp ennemi :
+## la forêt environnante les laisse libres.
+static func _outer_tiles(main) -> Dictionary:
+	var out := {}
+	for lane in main.level["lanes"]:
+		for t in _corridor(main, lane[0]):
+			out[t] = "road"
+	for river in main.level["rivers"]:
+		for t in _river_tiles(main, river):
+			if not main.in_map(t):
+				out[t] = "river"
+	var f := _camp_frame(main)
+	if not f.is_empty():
+		for u in range(1, 5):
+			for v in range(-2, 3):
+				var p: Vector2 = f["base"] + f["out"] * (u - 0.5) + f["side"] * v
+				var t := Vector2i(floori(p.x), floori(p.y))
+				if not out.has(t):
+					out[t] = "camp"
+	return out
+
+
+## Route d'arrivée : de la case d'entrée vers l'extérieur, jusqu'au bord de la forêt.
+static func _corridor(main, entry: Vector2i) -> Array:
+	var d: Vector2i = main.entry_dir(entry)
+	var out := []
+	var t := entry
+	while t.x >= RING_MIN.x and t.x < RING_MAX.x and t.y >= RING_MIN.y and t.y < RING_MAX.y:
+		out.append(t)
+		t += d
+	return out
+
+
+static func _build_road(main, world: Node3D) -> void:
+	var water: Dictionary = main.water
+	var rivers := {}
+	for river in main.level["rivers"]:
+		for t in _river_tiles(main, river):
+			rivers[t] = true
+	for t in main.path_tiles:
+		if not main.in_map(t) or main.blocked.has(t):
+			continue
+		var dirs := []
+		for d in DIRS:
+			if main.path_links.get(t, {}).has(t + OFFSETS[d]):
+				dirs.append(d)
+		if rivers.has(t):
+			# Pont : la rivière coule sous la route.
+			Models.spawn(world, "td/tile-river-bridge", _c(t, 0.0), 0.0 if dirs.has("E") else PI / 2.0)
+			continue
+		var r := road_for(dirs)
+		Models.spawn(world, r[0], _c(t, 0.0), r[1])
+	# Les routes continuent dans la forêt jusqu'aux points d'apparition.
+	for lane in main.level["lanes"]:
+		var d: Vector2i = main.entry_dir(lane[0])
+		for t in _corridor(main, lane[0]):
+			Models.spawn(world, "td/tile-straight", _c(t, 0.0), 0.0 if d.x == 0 else PI / 2.0)
+
+
+## Cases d'une rivière, prolongée aux deux bouts jusqu'au bord de la forêt.
+static func _river_tiles(main, pts: Array) -> Array:
+	var tiles: Array = []
+	for k in range(1, pts.size()):
+		var a: Vector2i = pts[k - 1]
+		var b: Vector2i = pts[k]
+		var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
+		var t := a
+		if k == 1:
+			tiles.append(t)
+		while t != b:
+			t += step
+			tiles.append(t)
+	# Prolongements hors de la carte.
+	var head: Array = []
+	var d0: Vector2i = tiles[0] - tiles[1]
+	var t0: Vector2i = tiles[0] + d0
+	while t0.x >= RING_MIN.x and t0.x < RING_MAX.x and t0.y >= RING_MIN.y and t0.y < RING_MAX.y:
+		head.push_front(t0)
+		t0 += d0
+	var d1: Vector2i = tiles[tiles.size() - 1] - tiles[tiles.size() - 2]
+	var t1: Vector2i = tiles[tiles.size() - 1] + d1
+	while t1.x >= RING_MIN.x and t1.x < RING_MAX.x and t1.y >= RING_MIN.y and t1.y < RING_MAX.y:
+		tiles.append(t1)
+		t1 += d1
+	return head + tiles
+
+
+## Rivières : tuiles d'eau droites ou en virage (les ponts sont posés avec la route).
+static func _build_rivers(main, world: Node3D, _outside: Dictionary) -> void:
+	for river in main.level["rivers"]:
+		var tiles := _river_tiles(main, river)
+		for k in tiles.size():
+			var t: Vector2i = tiles[k]
+			if main.path_tiles.has(t):
+				continue
+			var dirs := []
+			for n in [k - 1, k + 1]:
+				var u: Vector2i
+				if n < 0:
+					u = t * 2 - tiles[k + 1]
+				elif n >= tiles.size():
+					u = t * 2 - tiles[k - 1]
+				else:
+					u = tiles[n]
+				for d in DIRS:
+					if t + OFFSETS[d] == u:
+						dirs.append(d)
+			var r := river_for(dirs)
+			Models.spawn(world, r[0], _c(t, 0.0), r[1])
+
+
+static func river_for(dirs: Array) -> Array:
+	var want := dirs.duplicate()
+	want.sort()
+	for rm in [["td/tile-river-straight", ["N", "S"]], ["td/tile-river-corner", ["E", "S"]]]:
+		for k in 4:
+			if _rotate_dirs(rm[1], k) == want:
+				return [rm[0], k * PI / 2.0]
+	return ["td/tile-river-straight", 0.0]
+
+
+## Lacs : grande étendue d'eau bordée de pierres et de joncs.
+static func _build_lakes(main, world: Node3D) -> void:
+	for r in main.level["lakes"]:
+		var center := Vector3(r.position.x + r.size.x / 2.0, 0.2, r.position.y + r.size.y / 2.0)
+		var rx: float = r.size.x / 2.0 - 0.05
+		var rz: float = r.size.y / 2.0 - 0.05
+		var deep := Color(0.25, 0.42, 0.6) if main.level["chapter"] < 2 else Color(0.16, 0.16, 0.22)
+		var shallow := Color(0.42, 0.72, 0.88) if main.level["chapter"] < 2 else Color(0.27, 0.26, 0.34)
+		Kit.cyl(world, 1.0, 1.0, 0.012, center + Vector3(0, 0.002, 0), shallow, 32).scale = Vector3(rx, 1.0, rz)
+		Kit.cyl(world, 1.0, 1.0, 0.014, center + Vector3(0, 0.004, 0), deep, 32).scale = Vector3(rx * 0.8, 1.0, rz * 0.75)
+		var n := int((rx + rz) * 5.0)
+		for a in n:
+			var ang := a * TAU / n
+			var rim := center + Vector3(cos(ang) * rx * 1.02, 0, sin(ang) * rz * 1.02)
+			_put(world, "forest/plant" if a % 3 == 0 else "td/detail-rocks", rim, ang, 0.55)
+
+
+## Change la saison du décor : on recolore uniquement les verts des palettes
+## (colormap) des packs Kenney. Feuillages roux en automne, gris-violet sur les
+## Terres de Cendre ; le chemin, les pierres et le château gardent leurs couleurs.
+static func _apply_palette(world: Node3D, chapter: int) -> void:
+	if chapter == 0:
+		return
+	for mi in world.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		if mesh == null:
+			continue
+		for i in mesh.get_surface_count():
+			var src: Material = mi.get_surface_override_material(i)
+			if src == null:
+				src = mi.material_override if mi.material_override else mesh.surface_get_material(i)
+			if not (src is BaseMaterial3D and src.albedo_texture):
+				continue
+			var key := [src, chapter]
+			if not _recolored.has(key):
+				var m: BaseMaterial3D = src.duplicate()
+				m.albedo_texture = _season_texture(src.albedo_texture, chapter)
+				_recolored[key] = m
+			if mi.material_override:
+				mi.material_override = _recolored[key]
+				break
+			mi.set_surface_override_material(i, _recolored[key])
+
+
+static func _season_texture(tex: Texture2D, chapter: int) -> Texture2D:
+	var key := [tex, chapter]
+	if _recolored.has(key):
+		return _recolored[key]
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	# Le feuillage des arbres change franchement, l'herbe du sol plus doucement.
+	var foliage := tex.resource_path.contains("forest") or tex.resource_path.contains("castle")
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if chapter == 2 and not foliage and c.h < 0.12 and c.s > 0.3:
+				# Terre du chemin plus sombre et plus terne sur les Terres de Cendre.
+				img.set_pixel(x, y, Color.from_hsv(c.h, c.s * 0.65, c.v * 0.72, c.a))
+				continue
+			if c.h < 0.16 or c.h > 0.5 or c.s < 0.15:
+				continue
+			var k := (c.h - 0.16) / 0.34 # 0 = vert-jaune, 1 = vert-bleu
+			if chapter == 1:
+				if foliage:
+					c = Color.from_hsv(lerpf(0.11, 0.015, k), minf(c.s * 1.15, 1.0), c.v * 1.05, c.a)
+				else:
+					c = Color.from_hsv(lerpf(0.2, 0.16, k), c.s * 0.7, c.v * 0.88, c.a)
+			else:
+				if foliage:
+					c = Color.from_hsv(0.78, c.s * 0.35, c.v * 0.62, c.a)
+				else:
+					c = Color.from_hsv(0.72, c.s * 0.14, c.v * 0.58, c.a)
+			img.set_pixel(x, y, c)
+	var out := ImageTexture.create_from_image(img)
+	_recolored[key] = out
+	return out
+
+
+## Centre d'une case, à la hauteur voulue.
+static func _c(t: Vector2i, y := 0.2) -> Vector3:
+	return Vector3(t.x + 0.5, y, t.y + 0.5)
+
+
+static func _put(world: Node3D, model: String, pos: Vector3, rot := 0.0, scale := 1.0) -> Node3D:
+	return Models.spawn(world, model, pos, rot, scale)
+
+
+static func _block(main, t: Vector2i) -> void:
+	main.blocked[t] = true
+
+
+## Réserve des cases pour une petite scène, si aucune n'est sur le chemin,
+## au château ou déjà prise. Sinon la scène n'est pas posée sur cette carte.
+static func _claim(main, tiles: Array) -> bool:
+	var castle: Rect2i = main.level["castle"]
+	for t in tiles:
+		if main.path_tiles.has(t) or main.blocked.has(t) or castle.grow(1).has_point(t) or not main.in_map(t):
+			return false
+	for t in tiles:
+		main.blocked[t] = true
+	return true
+
+
+## Arbres selon le chapitre : forêt verte, automne, ou arbres morts et rochers.
+static func _trees(main) -> Array:
+	if main.level["chapter"] == 2:
+		return DEAD_TREES
+	return TREES
+
+
+## Herbe des cases libres, avec quelques détails qui disparaissent quand on construit.
+static func _build_ground_and_scatter(main, world: Node3D, rng: RandomNumberGenerator) -> void:
+	var castle: Rect2i = main.level["castle"]
+	var rivers := {}
+	for river in main.level["rivers"]:
+		for t in _river_tiles(main, river):
+			rivers[t] = true
+	for x in main.COLS:
+		for y in main.ROWS:
+			var t := Vector2i(x, y)
+			if main.path_tiles.has(t) or rivers.has(t):
+				continue
+			Models.spawn(world, "td/tile", _c(t, 0.0))
+			if main.blocked.has(t) or castle.has_point(t):
+				continue
+			if rng.randf() > 0.3:
+				continue
+			var nodes := []
+			for k in 1:
+				var item: Array = SCATTER[rng.randi() % SCATTER.size()]
+				var ang := rng.randf() * TAU
+				var off := Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.22, 0.38)
+				nodes.append(_put(world, item[0], _c(t) + off, rng.randf() * TAU, rng.randf_range(item[1], item[2])))
+			main.tile_decor[t] = nodes
+
+
+## Repère du camp ennemi, à l'entrée de la première voie : "base" sur le bord du
+## plateau, "out" vers l'extérieur, "side" le long du bord. Vide pour une entrée
+## au sud (premier plan de la caméra) : pas de camp.
+static func _camp_frame(main) -> Dictionary:
+	var entry: Vector2i = main.level["lanes"][0][0]
+	var d: Vector2i = main.entry_dir(entry)
+	if d.y > 0:
+		return {}
+	var base := Vector2(0.0, entry.y + 0.5)
+	if d.y < 0:
+		base = Vector2(entry.x + 0.5, 0.0)
+	return {"base": base, "out": Vector2(d), "side": Vector2(absi(d.y), absi(d.x)),
+		"rot": atan2(float(d.y), float(-d.x))}
+
+
+## Camp des Ténèbres près de l'entrée : engins de siège, tentes et feu.
+static func _build_enemy_camp(main, world: Node3D) -> void:
+	var f := _camp_frame(main)
+	if f.is_empty():
+		return
+	# [modèle, distance au bord, décalage latéral, rotation, échelle]
+	var items := [
+		["castle/siege-tower", 2.3, -1.8, 0.3, 0.45], ["castle/siege-catapult-demolished", 1.6, 1.7, 0.8, 0.5],
+		["castle/siege-trebuchet", 3.6, 1.9, -0.4, 0.4], ["forest/tent", 3.7, -1.6, 0.5, 0.55],
+		["forest/tent", 2.6, 1.5, -0.3, 0.5], ["castle/flag", 1.4, -1.2, 0.0, 0.6], ["castle/flag", 1.4, 1.2, 0.0, 0.6],
+	]
+	for it in items:
+		var p: Vector2 = f["base"] + f["out"] * it[1] + f["side"] * it[2]
+		_put(world, it[0], Vector3(p.x, 0.2, p.y), it[3] + f["rot"], it[4])
+	var fire: Vector2 = f["base"] + f["out"] * 3.0 + f["side"] * 0.8
+	main.add_ambient("fire", Vector3(fire.x, 0.2, fire.y))
+
+
+## Forêt autour du plateau : dense sur les bords, avec des clairières
+## (bruit de Perlin), basse au premier plan pour ne rien masquer.
+static func _build_surroundings(main, world: Node3D, rng: RandomNumberGenerator, outside: Dictionary) -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = main.level["seed"]
+	noise.frequency = 0.18
+	var trees := _trees(main)
+	for x in range(RING_MIN.x, RING_MAX.x):
+		for y in range(RING_MIN.y, RING_MAX.y):
+			var t := Vector2i(x, y)
+			if main.in_map(t):
+				continue
+			var what: String = outside.get(t, "")
+			if what == "road" or what == "river":
+				continue
+			Models.spawn(world, "td/tile", _c(t, 0.0))
+			if what == "camp":
+				continue
+			# Une case d'écart le long des routes et des rivières.
+			var near := false
+			for d in OFFSETS.values():
+				if outside.get(t + d, "") in ["road", "river"]:
+					near = true
+			var dist: int = maxi(maxi(-x, x - (main.COLS - 1)), maxi(-y, y - (main.ROWS - 1)))
+			var density := clampf(0.6 + 0.2 * dist + noise.get_noise_2d(x, y) * 0.7, 0.0, 1.0)
+			if near:
+				density *= 0.35
+			var front: bool = y >= main.ROWS
+			var count := 0
+			if rng.randf() < density:
+				count = 1 if rng.randf() < 0.4 else (2 if rng.randf() < 0.7 else 3)
+			for k in count:
+				var off := Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+				if front and y == main.ROWS:
+					# Premier plan : seulement des buissons bas.
+					_put(world, "td/detail-tree", _c(t) + off, rng.randf() * TAU, rng.randf_range(0.8, 1.0))
+					continue
+				var tree: Array = trees[rng.randi() % trees.size()]
+				var sc := rng.randf_range(tree[1], tree[2]) * (0.85 if front else 1.0)
+				_put(world, tree[0], _c(t) + off, rng.randf() * TAU, sc)
+			if count == 0 and rng.randf() < 0.25:
+				var item: Array = SCATTER[rng.randi() % SCATTER.size()]
+				_put(world, item[0], _c(t) + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3)), rng.randf() * TAU, rng.randf_range(item[1], item[2]))
+
+
+## Château à défendre : donjon, tours d'angle, murailles et porte tournée vers le chemin.
+static func _build_castle(main, world: Node3D) -> void:
+	var c: Rect2i = main.level["castle"]
+	var pivot := Node3D.new()
+	pivot.position = Vector3(c.position.x + c.size.x / 2.0, 0.2, c.position.y + c.size.y / 2.0)
+	# Sens d'arrivée de la première voie : la porte lui fait face.
+	var lane: Array = main.level["lanes"][0]
+	var d: Vector2i = lane[lane.size() - 1] - lane[lane.size() - 2]
+	d = Vector2i(signi(d.x), signi(d.y))
+	pivot.rotation.y = atan2(float(-d.y), float(d.x))
+	world.add_child(pivot)
+	var center := Vector3.ZERO
+	var s := 0.62
+	var half := 0.78
+	# Murailles.
+	for side in [Vector3(0, 0, -half), Vector3(0, 0, half), Vector3(half, 0, 0)]:
+		var rot := 0.0 if side.z != 0.0 else PI / 2.0
+		Models.spawn(pivot, "castle/wall", center + side + Vector3(-0.35 if side.z != 0.0 else 0.0, 0, 0), rot, s)
+		Models.spawn(pivot, "castle/wall", center + side + Vector3(0.35 if side.z != 0.0 else 0.0, 0, 0), rot, s)
+	# Façade avec la porte, face au chemin.
+	Models.spawn(pivot, "castle/wall-doorway", center + Vector3(-half, 0, 0), 0.0, s)
+	Models.spawn(pivot, "castle/gate", center + Vector3(-half - 0.05, 0, 0), 0.0, s)
+	Models.spawn(pivot, "castle/flag-banner-short", center + Vector3(-half - 0.3, 0, -0.55), 0.0, 0.5)
+	Models.spawn(pivot, "castle/flag-banner-short", center + Vector3(-half - 0.3, 0, 0.55), 0.0, 0.5)
+	# Tours d'angle.
+	for corner in [Vector3(-half, 0, -half), Vector3(half, 0, -half), Vector3(-half, 0, half), Vector3(half, 0, half)]:
+		var p: Vector3 = center + corner
+		Models.spawn(pivot, "castle/tower-hexagon-base", p, 0.0, s)
+		Models.spawn(pivot, "castle/tower-hexagon-roof", p + Vector3(0, 1.31 * s, 0), 0.0, s)
+	# Donjon central.
+	Models.spawn(pivot, "castle/tower-square-base", center, 0.0, 0.75)
+	Models.spawn(pivot, "castle/tower-square-mid", center + Vector3(0, 1.01 * 0.75, 0), 0.0, 0.75)
+	Models.spawn(pivot, "castle/tower-square-top-roof-high", center + Vector3(0, 2.02 * 0.75, 0), 0.0, 0.75)
+	Models.spawn(pivot, "castle/flag-pennant", center + Vector3(0, 3.0, 0), 0.0, 0.8)
+	for corner in [Vector3(-half, 0, -half), Vector3(half, 0, half)]:
+		Models.spawn(pivot, "castle/flag", center + corner + Vector3(0, 1.31 * s + 0.5, 0), 0.0, 0.6)
+
+
+## Taille (en cases) de chaque scène du décor.
+const FOOT := {"mill": Vector2i(2, 2), "village": Vector2i(3, 2), "field": Vector2i(2, 2), "orchard": Vector2i(3, 2),
+	"woodcutters": Vector2i(2, 2), "range": Vector2i(2, 1), "watch": Vector2i(1, 1), "rocks": Vector2i(2, 1),
+	"grove": Vector2i(2, 2), "stones": Vector2i(3, 3), "siege": Vector2i(3, 2), "abbey": Vector2i(2, 2),
+	"graves": Vector2i(3, 2), "crystals": Vector2i(2, 2), "fair": Vector2i(3, 2), "ruins": Vector2i(3, 2),
+	"forge": Vector2i(2, 2), "obsidian": Vector2i(2, 2), "pond": Vector2i(2, 1)}
+
+
+## Scènes du décor propres au niveau (voir levels.gd, "decor") : elles racontent
+## l'histoire du niveau et laissent les meilleures cases à tours libres.
+static func _build_decor(main, world: Node3D, rng: RandomNumberGenerator) -> void:
+	for item in main.level["decor"]:
+		var kind: String = item[0]
+		var o: Vector2i = item[1]
+		var tiles := []
+		for i in FOOT[kind].x:
+			for j in FOOT[kind].y:
+				tiles.append(o + Vector2i(i, j))
+		if not _claim(main, tiles):
+			continue
+		match kind:
+			"mill": _piece_mill(main, world, o, rng)
+			"village": _piece_village(main, world, o, rng)
+			"field": _piece_field(main, world, o, rng)
+			"orchard": _piece_orchard(main, world, o, rng)
+			"woodcutters": _piece_woodcutters(main, world, o, rng)
+			"range": _piece_range(main, world, o, rng)
+			"watch": _piece_watch(main, world, o, rng)
+			"rocks": _piece_rocks(main, world, o, rng)
+			"grove": _piece_grove(main, world, o, rng)
+			"stones": _piece_stones(main, world, o, rng)
+			"siege": _piece_siege(main, world, o, rng)
+			"abbey": _piece_abbey(main, world, o, rng)
+			"graves": _piece_graves(main, world, o, rng)
+			"crystals": _piece_crystals(main, world, o, rng)
+			"fair": _piece_fair(main, world, o, rng)
+			"ruins": _piece_ruins(main, world, o, rng)
+			"forge": _piece_forge(main, world, o, rng)
+			"obsidian": _piece_obsidian(main, world, o, rng)
+			"pond": _piece_pond(main, world, o, rng)
+
+
+## Position dans une scène, en cases depuis son coin haut-gauche.
+static func _at(o: Vector2i, fx: float, fz: float) -> Vector3:
+	return Vector3(o.x + fx, 0.2, o.y + fz)
+
+
+static func _piece_mill(main, world: Node3D, o: Vector2i, _rng) -> void:
+	var p := _at(o, 1.0, 0.9)
+	var s := 0.5
+	_put(world, "castle/tower-square-base", p, 0.0, s)
+	_put(world, "castle/tower-square-mid-windows", p + Vector3(0, 1.01 * s, 0), 0.0, s)
+	_put(world, "castle/tower-square-top-roof", p + Vector3(0, 2.02 * s, 0), 0.0, s)
+	# Ailes du moulin, qui tournent face à la caméra.
+	var hub := Node3D.new()
+	hub.position = p + Vector3(0, 1.55 * s * 2.0 * 0.62, 0.3)
+	world.add_child(hub)
+	Kit.sphere(hub, 0.05, Vector3.ZERO, Color(0.4, 0.28, 0.16))
+	for k in 4:
+		var arm := Node3D.new()
+		arm.rotation.z = k * PI / 2.0
+		hub.add_child(arm)
+		Kit.box(arm, Vector3(0.05, 0.6, 0.02), Vector3(0, 0.3, 0), Color(0.45, 0.3, 0.17))
+		Kit.box(arm, Vector3(0.14, 0.45, 0.01), Vector3(0.09, 0.36, 0.01), Color(0.92, 0.88, 0.78))
+	main.add_spinner(hub, Vector3(0, 0, 1), 0.8)
+	_put(world, "forest/fence", _at(o, 0.3, 1.8), 0.0, 0.8)
+	_put(world, "forest/patch-dirt", _at(o, 0.4, 1.6), 0.0, 0.5)
+
+
+static func _house(world: Node3D, p: Vector3, rot: float, s: float) -> void:
+	_put(world, "castle/tower-square-base", p, rot, s)
+	_put(world, "castle/tower-square-top-roof", p + Vector3(0, 1.01 * s, 0), rot, s)
+
+
+static func _piece_village(main, world: Node3D, o: Vector2i, rng) -> void:
+	_house(world, _at(o, 0.5, 0.55), 0.0, 0.42)
+	_house(world, _at(o, 1.55, 0.45), 0.0, 0.38)
+	_house(world, _at(o, 2.5, 1.35), PI / 2.0, 0.42)
+	_put(world, "forest/tent", _at(o, 0.6, 1.5), 0.3, 0.45)
+	main.add_ambient("fire", _at(o, 1.5, 1.4))
+	for k in 3:
+		_put(world, "forest/fence", _at(o, 0.5 + k * 0.9, 1.95), 0.0, 0.8)
+	_put(world, "castle/tree-small", _at(o, 1.6, 1.0) + Vector3(rng.randf_range(-0.1, 0.1), 0, 0), 0.0, 0.45)
+
+
+static func _piece_field(_main, world: Node3D, o: Vector2i, rng) -> void:
+	_put(world, "forest/patch-dirt", _at(o, 1.0, 1.0), 0.0, 0.9)
+	for r in 4:
+		for k in 5:
+			_put(world, "forest/plant", _at(o, 0.3 + k * 0.35, 0.4 + r * 0.38), rng.randf() * TAU, 0.35)
+	for k in 2:
+		_put(world, "forest/fence", _at(o, 0.5 + k, 1.95), 0.0, 0.85)
+
+
+static func _piece_orchard(_main, world: Node3D, o: Vector2i, rng) -> void:
+	for i in 3:
+		for j in 2:
+			_put(world, "castle/tree-small", _at(o, 0.5 + i, 0.5 + j), rng.randf() * TAU, rng.randf_range(0.5, 0.6))
+			_put(world, "forest/patch-grass", _at(o, 0.5 + i, 0.5 + j) + Vector3(0.25, 0, 0.2), 0.0, 0.35)
+
+
+static func _piece_woodcutters(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "forest/tent", _at(o, 0.5, 0.45), 0.35, 0.55)
+	main.add_ambient("fire", _at(o, 0.8, 1.5))
+	for a in 6:
+		var ang := a * TAU / 6.0
+		_put(world, "castle/rocks-small", _at(o, 0.8, 1.5) + Vector3(cos(ang) * 0.17, 0, sin(ang) * 0.17), ang, 0.09)
+	for k in 3:
+		_put(world, "castle/tree-log", _at(o, 1.4 + k * 0.12, 0.6), PI / 2.0, 0.55)
+	_put(world, "castle/tree-log", _at(o, 1.52, 0.6) + Vector3(0, 0.13, 0), PI / 2.0, 0.55)
+	_put(world, "castle/tree-trunk", _at(o, 1.6, 1.4), 0.0, 0.7)
+
+
+static func _piece_range(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "forest/target", _at(o, 0.6, 0.3), 0.0, 0.75)
+	_put(world, "forest/target", _at(o, 1.5, 0.3), 0.0, 0.75)
+	_put(world, "forest/character-archer", _at(o, 1.0, 0.85), PI, 0.6)
+	_put(world, "forest/flag", _at(o, 1.88, 0.7), 0.0, 0.55)
+
+
+static func _piece_watch(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	var p := _at(o, 0.5, 0.45)
+	_put(world, "forest/building-structure", p, 0.0, 0.55)
+	_put(world, "forest/building-platform", p + Vector3(0, 0.3, 0), 0.0, 0.48)
+	_put(world, "forest/building-roof", p + Vector3(0, 0.55, 0), 0.0, 0.48)
+	_put(world, "forest/ladder", p + Vector3(-0.1, 0, 0.32), 0.0, 0.5)
+
+
+static func _piece_rocks(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "forest/rocks-high", _at(o, 0.5, 0.5) + Vector3(0, 0.3, 0), 0.0, 0.7)
+	_put(world, "forest/rocks-low", _at(o, 1.5, 0.5), 0.6, 0.75)
+	_put(world, "castle/rocks-large", _at(o, 1.0, 0.75), 0.4, 0.5)
+	if main.level["chapter"] == 2:
+		_put(world, "td/detail-crystal", _at(o, 1.6, 0.8), 0.0, 0.8)
+	else:
+		_put(world, "forest/tree", _at(o, 0.2, 0.3), 0.0, 0.5)
+
+
+static func _piece_grove(main, world: Node3D, o: Vector2i, rng) -> void:
+	var trees := _trees(main)
+	for i in 2:
+		for j in 2:
+			var tree: Array = trees[rng.randi() % trees.size()]
+			var off := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2))
+			_put(world, tree[0], _at(o, 0.5 + i, 0.5 + j) + off, rng.randf() * TAU, rng.randf_range(tree[1], tree[2]))
+			if rng.randf() < 0.6:
+				_put(world, "forest/plant", _at(o, 0.2 + i, 0.8 + j), rng.randf() * TAU, 0.5)
+
+
+## Cercle de pierres levées autour d'un cristal.
+static func _piece_stones(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	var c := _at(o, 1.5, 1.5)
+	for k in 8:
+		var a := k * TAU / 8.0
+		Kit.box(world, Vector3(0.18, 0.55, 0.12), c + Vector3(cos(a) * 1.05, 0.27, sin(a) * 1.05), Color(0.55, 0.55, 0.6), Vector3(0, -a, 0))
+	Kit.box(world, Vector3(0.7, 0.1, 0.4), c + Vector3(0, 0.12, 0), Color(0.5, 0.5, 0.55))
+	_put(world, "td/detail-crystal-large", c + Vector3(0, 0.15, 0), 0.0, 0.7)
+
+
+static func _piece_siege(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "castle/siege-ram", _at(o, 0.6, 0.6), 0.4, 0.45)
+	_put(world, "castle/siege-catapult", _at(o, 1.6, 0.5), -0.3, 0.45)
+	_put(world, "castle/siege-trebuchet", _at(o, 2.4, 1.2), 0.2, 0.4)
+	_put(world, "forest/tent", _at(o, 1.0, 1.5), 0.6, 0.45)
+	_put(world, "castle/flag-wide", _at(o, 2.7, 0.3), 0.0, 0.5)
+	main.add_ambient("fire", _at(o, 1.8, 1.55))
+
+
+static func _piece_abbey(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	var s := 0.5
+	var p := _at(o, 0.55, 0.6)
+	_put(world, "castle/tower-square-base", p, 0.0, s)
+	_put(world, "castle/tower-square-mid-windows", p + Vector3(0, 1.01 * s, 0), 0.0, s)
+	_put(world, "castle/tower-square-top-roof-high-windows", p + Vector3(0, 2.02 * s, 0), 0.0, s)
+	_put(world, "castle/tower-square-base-color", _at(o, 1.4, 0.6), 0.0, 0.48)
+	_put(world, "castle/tower-square-top-roof", _at(o, 1.4, 0.6) + Vector3(0, 1.01 * 0.48, 0), 0.0, 0.48)
+	_put(world, "castle/wall-half", _at(o, 1.0, 1.55), 0.0, 0.45)
+	_put(world, "castle/stairs-stone", _at(o, 0.55, 1.2), 0.0, 0.35)
+	_put(world, "forest/patch-grass", _at(o, 1.5, 1.6), 0.0, 0.4)
+
+
+## Cimetière : rangées de pierres tombales, croix et arbre mort.
+static func _piece_graves(_main, world: Node3D, o: Vector2i, rng) -> void:
+	for i in 4:
+		for j in 2:
+			var p := _at(o, 0.45 + i * 0.7, 0.55 + j * 0.85) + Vector3(rng.randf_range(-0.05, 0.05), 0, 0)
+			var tilt: float = rng.randf_range(-0.15, 0.15)
+			if (i + j) % 3 == 0:
+				Kit.box(world, Vector3(0.05, 0.34, 0.05), p + Vector3(0, 0.17, 0), Color(0.5, 0.5, 0.52), Vector3(0, 0, tilt))
+				Kit.box(world, Vector3(0.2, 0.05, 0.05), p + Vector3(0, 0.25, 0), Color(0.5, 0.5, 0.52), Vector3(0, 0, tilt))
+			else:
+				Kit.box(world, Vector3(0.2, 0.26, 0.06), p + Vector3(0, 0.13, 0), Color(0.58, 0.58, 0.62), Vector3(tilt, 0, tilt))
+			Kit.box(world, Vector3(0.22, 0.02, 0.36), p + Vector3(0, 0.01, 0.2), Color(0.36, 0.3, 0.24))
+	_put(world, "castle/tree-trunk", _at(o, 2.7, 0.3), 0.0, 0.8)
+	for k in 3:
+		_put(world, "forest/fence", _at(o, 0.5 + k, 1.95), 0.0, 0.85)
+
+
+static func _piece_crystals(_main, world: Node3D, o: Vector2i, rng) -> void:
+	_put(world, "td/detail-crystal-large", _at(o, 0.7, 0.7), rng.randf() * TAU, 1.0)
+	_put(world, "td/detail-crystal-large", _at(o, 1.4, 1.3), rng.randf() * TAU, 0.8)
+	for k in 4:
+		_put(world, "td/detail-crystal", _at(o, 0.3 + k * 0.45, 1.6 - (k % 2) * 1.1), rng.randf() * TAU, 0.9)
+	_put(world, "forest/rocks-low", _at(o, 1.5, 0.4), 0.3, 0.5)
+
+
+## Foire : tentes, étendards et étals.
+static func _piece_fair(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "forest/tent", _at(o, 0.5, 0.5), 0.2, 0.55)
+	_put(world, "forest/tent", _at(o, 1.6, 0.45), -0.2, 0.5)
+	_put(world, "forest/tent", _at(o, 2.5, 1.3), 1.4, 0.55)
+	_put(world, "castle/flag-banner-long", _at(o, 1.1, 1.3), 0.0, 0.5)
+	_put(world, "castle/flag-pennant", _at(o, 2.6, 0.3), 0.0, 0.6)
+	_put(world, "td/wood-structure", _at(o, 0.6, 1.5), 0.0, 0.5)
+	main.add_ambient("fire", _at(o, 1.7, 1.5))
+
+
+static func _piece_ruins(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "castle/tower-base", _at(o, 0.6, 0.6), 0.0, 0.5)
+	_put(world, "castle/wall-half", _at(o, 1.4, 0.5), 0.0, 0.5)
+	_put(world, "castle/wall-corner-half", _at(o, 2.3, 0.5), 0.0, 0.5)
+	_put(world, "castle/wall-half", _at(o, 2.5, 1.3), PI / 2.0, 0.5)
+	_put(world, "castle/rocks-small", _at(o, 1.3, 1.4), 0.4, 0.4)
+	_put(world, "castle/siege-tower-demolished", _at(o, 0.6, 1.5), 0.6, 0.35)
+
+
+## Forge des Ombres : tour à cheminée, feu, boulets et râtelier.
+static func _piece_forge(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "castle/tower-square-base-color", _at(o, 0.6, 0.6), 0.0, 0.55)
+	_put(world, "castle/tower-square-top", _at(o, 0.6, 0.6) + Vector3(0, 1.01 * 0.55, 0), 0.0, 0.55)
+	main.add_ambient("fire", _at(o, 1.5, 0.7))
+	main.add_ambient("fire", _at(o, 0.6, 0.6) + Vector3(0, 1.1, 0))
+	_put(world, "td/weapon-ammo-cannonball", _at(o, 1.3, 1.5), 0.0, 1.0)
+	_put(world, "td/weapon-ammo-cannonball", _at(o, 1.5, 1.6), 0.0, 1.0)
+	_put(world, "td/wood-structure", _at(o, 0.5, 1.5), 0.0, 0.5)
+	Kit.box(world, Vector3(0.3, 0.18, 0.16), _at(o, 1.7, 1.1) + Vector3(0, 0.09, 0), Color(0.25, 0.25, 0.28))
+
+
+## Portes d'Obsidienne : deux piliers sombres et une grille.
+static func _piece_obsidian(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	for x in [0.45, 1.55]:
+		var p := _at(o, x, 0.7)
+		_put(world, "castle/tower-hexagon-base", p, 0.0, 0.5)
+		_put(world, "castle/tower-hexagon-mid", p + Vector3(0, 1.31 * 0.5, 0), 0.0, 0.5)
+		_put(world, "castle/tower-hexagon-top", p + Vector3(0, 2.62 * 0.5, 0), 0.0, 0.5)
+	_put(world, "castle/metal-gate", _at(o, 1.0, 0.7), 0.0, 0.5)
+	_put(world, "td/detail-crystal-large", _at(o, 1.0, 1.5), 0.0, 0.8)
+
+
+static func _piece_pond(main, world: Node3D, o: Vector2i, _rng) -> void:
+	var pond := _at(o, 1.0, 0.5)
+	var c: bool = main.level["chapter"] < 2
+	Kit.cyl(world, 0.72, 0.72, 0.012, pond + Vector3(0, 0.002, 0), Color(0.32, 0.6, 0.78) if c else Color(0.2, 0.2, 0.26), 24).scale = Vector3(1.0, 1.0, 0.55)
+	Kit.cyl(world, 0.6, 0.6, 0.014, pond + Vector3(0, 0.004, 0), Color(0.42, 0.72, 0.88) if c else Color(0.27, 0.26, 0.34), 24).scale = Vector3(1.0, 1.0, 0.45)
+	for a in 9:
+		var ang := a * TAU / 9.0 + 0.3
+		var rim := pond + Vector3(cos(ang) * 0.78, 0, sin(ang) * 0.45)
+		_put(world, "forest/plant" if a % 3 == 0 else "td/detail-rocks", rim, ang, 0.55 if a % 3 == 0 else 0.5)

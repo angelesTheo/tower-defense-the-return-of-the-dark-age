@@ -1,3 +1,175 @@
 # The Return of the Dark Age
 
-Jeu tower defense original sur le thème du Moyen Âge, développé avec Godot 4.
+Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4** (GDScript).
+Les armées du Seigneur des Ténèbres marchent sur votre château : construisez des tours
+le long du chemin et repoussez-les au fil d'une campagne de **3 chapitres et 30 niveaux**,
+chacun avec son histoire, sa carte, ses vagues et sa musique.
+
+![Capture d'écran](docs/capture.png)
+
+## Lancer le jeu
+
+1. Installer [Godot 4.3](https://godotengine.org/download) ou plus récent (version standard, pas .NET).
+2. Ouvrir Godot, cliquer sur **Importer** et choisir le fichier `project.godot` de ce dossier.
+3. Appuyer sur **F5** (ou le bouton ▶) pour jouer.
+
+## Comment jouer
+
+La page d'accueil propose **Jouer** (carte de la campagne), **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
+lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autre.
+
+| Action | Souris | Clavier |
+| --- | --- | --- |
+| Choisir une tour à construire | bouton du panneau de droite | `1`, `2`, `3`, `4` |
+| Poser la tour | clic gauche sur une case d'herbe libre | |
+| Poser plusieurs tours d'affilée | `Maj` + clic gauche | |
+| Sélectionner une tour | clic gauche sur la tour | |
+| Améliorer / vendre la tour sélectionnée | boutons du panneau | `U` / `Suppr` |
+| Annuler | clic droit | `Échap` |
+| Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
+| Vitesse x1 / x2 / x3, pause | boutons en bas du panneau | |
+| Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
+| Couper / remettre le son | | `M` |
+
+### Campagne
+
+| Chapitre | Lieu | Ambiance |
+| --- | --- | --- |
+| 1 | La Forêt de Brumeval | forêt verte, ciel clair |
+| 2 | Les Marches d'Automne | feuillages roux, lumière dorée |
+| 3 | Les Terres de Cendre | arbres morts, ciel violet |
+
+Chaque chapitre compte 10 niveaux et se conclut par un boss (Malgrave le nécromancien, puis le
+Seigneur des Ténèbres). Un court récit précède chaque niveau, et une introduction et une conclusion
+encadrent chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
+sauvegardée (`user://progression.cfg`). Après une victoire : **Niveau suivant**, **Rejouer** ou
+**Carte des niveaux**.
+
+### Level design
+
+Les 30 cartes sont dessinées à la main (`LAYOUTS` dans `scripts/levels.gd`), en s'inspirant des
+principes des grands tower defense (Kingdom Rush, Bloons TD, Defense Grid, Fieldrunners) :
+
+- **une idée nouvelle par niveau** : long serpentin pour apprendre, puis rivière et pont, entrée
+  par le nord, boucle qui se croise, château dans un coin, deux entrées qui se rejoignent,
+  chemin qui se sépare puis se reforme, voies qui se croisent, trois entrées, spirale, lac noir…
+- **des carrefours stratégiques** : les virages en épingle et les points de jonction sont les
+  meilleurs emplacements, une tour bien placée y couvre plusieurs passages ;
+- **une difficulté qui vient de la forme** : le chapitre 1 offre de longs chemins uniques, le
+  chapitre 2 ajoute des fourches et des fusions, le chapitre 3 des chemins courts et plusieurs
+  entrées qu'il faut défendre en même temps ;
+- **des respirations** : après un niveau difficile vient souvent une carte plus simple ;
+- **la longueur et le nombre de chemins règlent les vagues** : un chemin court ou une carte à
+  plusieurs entrées reçoit moins d'ennemis par voie, pour rester jouable.
+
+Chaque carte a aussi **son propre décor**, lié à son récit : moulin à vent dont les ailes tournent,
+village, champs, verger, abbaye, cimetière, foire, forge, ruines, engins de siège, cristaux,
+obsidienne… Le château s'oriente toujours face à l'arrivée du chemin, et le camp ennemi se place
+à l'entrée principale.
+
+Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), `check.py`
+(vérifie chaque carte et l'affiche en ASCII) et `gen.py` (place le décor et écrit le bloc
+`LAYOUTS` à recopier dans `levels.gd`). À lancer depuis ce dossier : `python3 gen.py`.
+
+Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
+Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
+La revente rend 70 % de l'or investi dans la tour.
+
+### Tours (3 niveaux chacune)
+
+- **Tour d'archers** (70 or) : tirs rapides à longue portée, faible contre les armures.
+- **Catapulte** (120 or) : lente, dégâts de zone, perce une grande partie de l'armure.
+- **Piquiers** (90 or) : courte portée, frappent tous les ennemis proches et les ralentissent.
+- **Alchimiste** (100 or) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure.
+
+### Ennemis
+
+Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
+béliers (énormes points de vie) et, à la fin de chaque chapitre, le Seigneur des Ténèbres.
+Les ennemis plus coriaces apparaissent au fil de la campagne (éclaireurs au niveau 3,
+chevaliers noirs au niveau 6, béliers au niveau 8).
+
+L'armée des Ténèbres est animée (course, marche, chute) : squelettes du pack
+[KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) de Kay Lousberg pour les pillards,
+hommes d'armes, éclaireurs et le Seigneur (mage squelette géant), et
+[chevalier animé de Quaternius](https://quaternius.itch.io/lowpoly-animated-knight), assombri,
+pour les chevaliers noirs (tous deux CC0).
+
+## Organisation du code
+
+- `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
+- `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
+  (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
+- `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
+- `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
+- `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
+- `scripts/hud.gd` : interface, page d'accueil, carte des niveaux, récits, volume, musique,
+  écrans de victoire et de défaite.
+- `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
+- `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
+- `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
+- `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
+- `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
+- `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
+- `tests/campaign.gd` : le joueur automatique joue les 30 niveaux (vérifie l'équilibrage).
+
+## Graphismes
+
+Jeu en **3D low-poly** vu de trois quarts, avec les packs gratuits
+[Kenney Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit),
+[Kenney Castle Kit](https://kenney.nl/assets/castle-kit) et
+[Kenney Mini Forest](https://kenney.nl/assets/mini-forest) (licence CC0, domaine public,
+voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, sans texture :
+l'image reste nette quelle que soit la résolution. La caméra plonge assez pour que les tours,
+volontairement basses, ne cachent jamais le chemin.
+
+Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau (avec des
+clairières), le premier plan reste bas, de petites scènes racontent quelque chose (camp des
+Ténèbres, bûcherons, champ de tir, mare, cabane de guet, éperon rocheux) et de larges clairières
+restent libres le long du chemin pour construire. Les petits détails posés sur l'herbe
+disparaissent quand on construit une tour à leur place. Chaque chapitre recolore les feuillages
+et l'herbe (automne, cendre) et change la lumière et le ciel.
+
+## Musique
+
+La musique d'ambiance (`assets/audio/ambiance.ogg`) est une composition originale entièrement
+synthétisée par `tools/compose_music.py` (luth, flûte, cordes, bourdon, tambour), sans échantillon
+externe. Pour la régénérer après avoir modifié la partition :
+
+```
+python3 tools/compose_music.py assets/audio/ambiance.ogg
+```
+
+Chaque niveau a aussi sa propre boucle (`assets/audio/niveau_01.ogg` à `niveau_30.ogg`), composée
+par `tools/compose_levels.py` : tonalité, mode, tempo, accords, mélodie et instrument soliste
+(flûte, vièle, chalumeau, cor) changent d'un niveau à l'autre, avec une couleur par chapitre
+(modes clairs en forêt, tambourin en automne, phrygien et tambours de guerre sur les Terres de
+Cendre). L'accueil et la carte gardent la musique d'ambiance.
+
+```
+python3 tools/compose_levels.py assets/audio
+```
+
+## Bruitages
+
+Les tours sont prêtes à jouer des sons d'attaque (`scripts/sfx.gd`), mais aucun fichier n'est
+fourni pour l'instant. Il suffit de déposer des fichiers `.ogg` ou `.wav` (sous licence libre,
+par exemple CC0) dans `assets/audio/sfx/` avec ces noms : `arc` (tir des archers), `fleche`
+(impact de flèche), `catapulte` (tir), `rocher` (impact du rocher), `piques` (estoc des
+piquiers), `fiole` (lancer de l'alchimiste) et `poison` (impact de la fiole). Le curseur
+« Effets » apparaît dès qu'un son est présent. Chaque son est coupé en fondu après 0,7 s.
+
+## Tests
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/simulate.gd
+```
+
+Le test vérifie la construction, l'amélioration et la revente, le poison, qu'une partie sans tour
+est perdue, et qu'un joueur automatique simple gagne le premier niveau.
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 29 3
+```
+
+Le joueur automatique joue les niveaux 1 à 30 (vitesse x3) et doit tous les gagner.
