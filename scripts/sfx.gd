@@ -1,6 +1,9 @@
 ## Bruitages des tours : un petit groupe de lecteurs partagés, avec une limite
 ## de cadence par son (vingt archers ne doivent pas faire un mur de bruit) et
 ## une légère variation de hauteur pour que deux tirs ne sonnent jamais pareil.
+## Les fichiers (assets/audio/sfx/<nom>.ogg ou .wav) sont facultatifs : sans eux,
+## le jeu reste muet et le curseur « Effets » n'apparaît pas. Chaque son est coupé
+## en fondu après MAX_LEN secondes pour éviter les queues qui traînent.
 extends Node
 
 const DIR := "res://assets/audio/sfx/"
@@ -14,6 +17,8 @@ const BASE_DB := {
 const MIN_GAP := 0.06
 const MAX_SAME := 3
 const POOL := 14
+const MAX_LEN := 0.7
+const FADE := 0.2
 
 var volume := 0.8
 var muted := false
@@ -26,13 +31,19 @@ func _ready() -> void:
 	# Joue aussi en pause, pour l'essai du curseur « Effets ».
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in NAMES:
-		var path: String = DIR + n + ".ogg"
-		if ResourceLoader.exists(path):
-			_streams[n] = load(path)
+		for ext in [".ogg", ".wav"]:
+			var path: String = DIR + n + ext
+			if ResourceLoader.exists(path):
+				_streams[n] = load(path)
+				break
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+
+
+func has_sounds() -> bool:
+	return not _streams.is_empty()
 
 
 func play(sound: String, pitch_spread := 0.08) -> void:
@@ -57,3 +68,13 @@ func play(sound: String, pitch_spread := 0.08) -> void:
 	free_player.volume_db = float(BASE_DB[sound]) + linear_to_db(volume)
 	free_player.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
 	free_player.play()
+	# Fondu de sortie : le son s'éteint proprement au lieu de résonner.
+	if free_player.has_meta("fade"):
+		var old: Tween = free_player.get_meta("fade")
+		if old and old.is_valid():
+			old.kill()
+	var tw := create_tween()
+	tw.tween_interval(MAX_LEN)
+	tw.tween_property(free_player, "volume_db", -60.0, FADE)
+	tw.tween_callback(free_player.stop)
+	free_player.set_meta("fade", tw)

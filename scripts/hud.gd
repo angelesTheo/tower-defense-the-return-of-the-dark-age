@@ -195,7 +195,7 @@ func _build_panel() -> void:
 	hb2.add_child(_speed_button)
 	hb2.add_child(_pause_button)
 	vb.add_child(hb2)
-	for sfx in [false, true]:
+	for sfx in ([false, true] if main.sfx.has_sounds() else [false]):
 		var vol := _volume_row(13, sfx)
 		vol.tooltip_text = "M : couper ou remettre le son"
 		vb.add_child(vol)
@@ -286,7 +286,7 @@ func _build_intro() -> Control:
 		b.add_theme_font_size_override("font_size", entry[3])
 		_style_menu_button(b, entry[0] == "Jouer")
 		vb.add_child(b)
-	for sfx in [false, true]:
+	for sfx in ([false, true] if main.sfx.has_sounds() else [false]):
 		var vol := _volume_row(17, sfx)
 		vol.custom_minimum_size = Vector2(300, 0)
 		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

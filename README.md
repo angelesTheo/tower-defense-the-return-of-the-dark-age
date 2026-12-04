@@ -100,7 +100,7 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
 - `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
-- `scripts/sfx.gd` : bruitages des tours (groupe de lecteurs, limite de cadence, variation de hauteur).
+- `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
 - `scripts/hud.gd` : interface, page d'accueil, carte des niveaux, récits, volume, musique,
@@ -152,15 +152,12 @@ python3 tools/compose_levels.py assets/audio
 
 ## Bruitages
 
-Chaque tour a ses sons d'attaque, eux aussi synthétisés (`tools/compose_sfx.py`, dans
-`assets/audio/sfx/`) : claquement de corde et sifflement pour les archers, choc de la flèche,
-bras de bois et grincement pour la catapulte puis fracas du rocher, estoc et choc métallique pour
-les piquiers, fiole lancée puis verre brisé et bouillonnement pour l'alchimiste. Le volume se
-règle avec le curseur « Effets ».
-
-```
-python3 tools/compose_sfx.py assets/audio/sfx
-```
+Les tours sont prêtes à jouer des sons d'attaque (`scripts/sfx.gd`), mais aucun fichier n'est
+fourni pour l'instant. Il suffit de déposer des fichiers `.ogg` ou `.wav` (sous licence libre,
+par exemple CC0) dans `assets/audio/sfx/` avec ces noms : `arc` (tir des archers), `fleche`
+(impact de flèche), `catapulte` (tir), `rocher` (impact du rocher), `piques` (estoc des
+piquiers), `fiole` (lancer de l'alchimiste) et `poison` (impact de la fiole). Le curseur
+« Effets » apparaît dès qu'un son est présent. Chaque son est coupé en fondu après 0,7 s.
 
 ## Tests
 
