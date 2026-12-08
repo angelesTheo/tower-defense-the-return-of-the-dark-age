@@ -62,6 +62,12 @@ var hover_tile := Vector2i(-100, -100)
 var camera: Camera3D
 var _spawn_queue: Array = []
 var _wave_time := 0.0
+## Lancement automatique des vagues : temps de préparation avant la première,
+## puis pause entre deux vagues. Le joueur peut toujours lancer plus tôt.
+const FIRST_WAVE_WAIT := 30.0
+const NEXT_WAVE_WAIT := 20.0
+var wave_countdown := FIRST_WAVE_WAIT
+var auto_waves := true
 var _units: Node3D
 var _fx: Node3D
 var _cursor: MeshInstance3D
@@ -397,6 +403,11 @@ func total_waves() -> int:
 	return level["waves"].size()
 
 
+## Le décompte s'arrête pendant le tutoriel, qui avance au rythme du joueur.
+func auto_waves_active() -> bool:
+	return auto_waves and not (hud and is_instance_valid(hud._tutorial))
+
+
 func can_start_wave() -> bool:
 	return not wave_running and not game_over and wave_index < total_waves()
 
@@ -425,6 +436,10 @@ func _process(delta: float) -> void:
 		_hint_t += delta
 		(_hint.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.4 * absf(sin(_hint_t * 4.0))
 	if not wave_running:
+		if can_start_wave() and auto_waves_active():
+			wave_countdown -= delta
+			if wave_countdown <= 0.0:
+				start_next_wave()
 		return
 	_wave_time += delta
 	while not _spawn_queue.is_empty() and _spawn_queue[0]["time"] <= _wave_time:
@@ -455,6 +470,7 @@ func _end_wave() -> void:
 	var bonus := 20 + 5 * wave_index
 	gold += bonus
 	hud.flash("Vague %d repoussée ! +%d or" % [wave_index, bonus])
+	wave_countdown = NEXT_WAVE_WAIT
 	state_changed.emit()
 
 

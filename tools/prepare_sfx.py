@@ -19,14 +19,16 @@ import numpy as np
 
 SR = 44100
 B = "Sonniss.com-GDC2026-GameAudioBundle/"
-# nom du jeu : (fichier source, début s, fin s, intensité relative en dB)
+# nom du jeu : (fichier source, début s, fin s, intensité relative en dB[, filtre ffmpeg en plus])
 SOUNDS = {
     # Tir à l'arc fourni par Théo (shoot.ogg, rangé à côté du pack Sonniss).
     "arc": ("shoot.ogg", 0.0, 0.45, -2),
     "fleche": (B + "Cinematic Sound Design - Cartoon Bloopers/Arrow Hit Rattle.wav", 0.30, 0.70, -4),
     "catapulte": (B + "344 Audio - Historical Weapons Vol. 2/WEAPBlnt_Spear And Stick Impact, Wooden MKH 2_344 Audio_Medieval Weapons Vol 2.wav", 1.32, 1.76, 0),
     "rocher": (B + "Cinematic Sound Design - Colossal Impacts/Woosh Debris.wav", 0.30, 1.00, 0),
-    "piques": (B + "344 Audio - Historical Weapons Vol. 2/WEAPSwrd_Sword Slide Cuts, Metallic, Impact CM4 2_344 Audio_Medieval Weapons Vol 2.wav", 4.32, 4.74, -3),
+    "piques": (B + "344 Audio - Historical Weapons Vol. 2/WEAPSwrd_Sword Slide Cuts, Metallic, Impact CM4 2_344 Audio_Medieval Weapons Vol 2.wav", 4.32, 4.74, -5,
+               # Trop aigu tel quel : on le descend d'environ 4 demi-tons et on adoucit les aigus.
+               "aresample=44100,asetrate=44100*0.8,aresample=44100,lowpass=f=3000"),
     "fiole": (B + "Cinematic Sound Design - Ultra Transitions & Impacts/Woosh Sweep Slide Infographics Basic.wav", 0.0, 0.30, -5),
     "poison": (B + "344 Audio - Elemental Palette Designed Vol. 1/WATRMisc_Water, Liquid Impact, Bubble, Sci Fi, Hit 04_344 Audio_Elemental Palette Designed Vol 1.wav", 0.10, 0.85, -2),
 }
@@ -34,10 +36,10 @@ TARGET_RMS_DB = -21.0
 PEAK_DB = -3.0
 
 
-def read(path, start, end):
+def read(path, start, end, extra=""):
     with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-ss", str(start), "-to", str(end),
-                        "-i", path, "-ac", "1", "-ar", str(SR), "-af", "highpass=f=70", tmp.name], check=True)
+                        "-i", path, "-ac", "1", "-ar", str(SR), "-af", "highpass=f=70" + ("," + extra if extra else ""), tmp.name], check=True)
         with wave.open(tmp.name) as w:
             return np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
 
@@ -58,8 +60,11 @@ def process(x, gain_db):
 
 def main(root, out="assets/audio/sfx"):
     os.makedirs(out, exist_ok=True)
-    for name, (src, a, b, g) in SOUNDS.items():
-        x = process(read(os.path.join(root, src), a, b), g)
+    only = set(os.environ.get("ONLY", "").split(",")) - {""}
+    for name, (src, a, b, g, *extra) in SOUNDS.items():
+        if only and name not in only:
+            continue
+        x = process(read(os.path.join(root, src), a, b, *extra), g)
         with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
             with wave.open(tmp.name, "wb") as w:
                 w.setnchannels(1)

@@ -55,6 +55,9 @@ var _end_buttons: HBoxContainer
 var _track := ""
 var _fade: Tween
 var _msg_timer := 0.0
+## Décompte affiché au-dessus de la carte dans les 5 dernières secondes avant une vague.
+var _countdown: Label
+var _countdown_shown := -1
 
 
 func _ready() -> void:
@@ -64,6 +67,7 @@ func _ready() -> void:
 		if n is Control:
 			n.theme = UiSkin.theme())
 	_build_panel()
+	_build_countdown()
 	_end_overlay = _build_overlay()
 	_intro_overlay = _build_intro()
 	_brief_overlay = _build_brief()
@@ -95,10 +99,47 @@ func _process(delta: float) -> void:
 	if _menu_open():
 		_title_time += delta
 		main.camera.h_offset = 1.55 + sin(_title_time * 0.25) * 0.9
+	_update_countdown()
 	if _msg_timer > 0.0:
 		_msg_timer -= delta / max(Engine.time_scale, 0.001)
 		if _msg_timer <= 0.0:
 			_msg_label.text = ""
+
+
+func _build_countdown() -> void:
+	_countdown = _label("", 46, GOLD)
+	_countdown.add_theme_color_override("font_outline_color", Color(0.2, 0.08, 0.02))
+	_countdown.add_theme_constant_override("outline_size", 10)
+	_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown.position = Vector2(0, 40)
+	_countdown.size = Vector2(PANEL_X, 70)
+	_countdown.pivot_offset = Vector2(PANEL_X / 2.0, 35)
+	_countdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_countdown.visible = false
+	add_child(_countdown)
+
+
+func _update_countdown() -> void:
+	var t: float = main.wave_countdown
+	var show: bool = not _menu_open() and not main.game_over and not main.wave_running \
+		and main.can_start_wave() and main.auto_waves_active() and t <= 5.0
+	_countdown.visible = show
+	if _wave_button and not main.wave_running and main.can_start_wave():
+		var label := "Lancer la vague %d (Espace)" % (main.wave_index + 1)
+		if main.auto_waves_active():
+			label += " · %d s" % ceili(t)
+		_wave_button.text = label
+	if not show:
+		_countdown_shown = -1
+		return
+	var n := ceili(t)
+	if n == _countdown_shown:
+		return
+	_countdown_shown = n
+	_countdown.text = "Vague %d dans %d…" % [main.wave_index + 1, n]
+	# Petit battement à chaque seconde.
+	_countdown.scale = Vector2.ONE * 1.25
+	create_tween().tween_property(_countdown, "scale", Vector2.ONE, 0.25)
 
 
 func flash(text: String) -> void:

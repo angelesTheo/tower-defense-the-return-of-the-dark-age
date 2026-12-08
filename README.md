@@ -31,6 +31,9 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
 | Couper / remettre le son | | `M` |
 
+Les vagues partent aussi toutes seules : 30 s de préparation avant la première, puis 20 s entre deux
+vagues, avec un décompte à l'écran pendant les 5 dernières secondes (arrêté pendant le tutoriel).
+
 ### Campagne
 
 | Chapitre | Lieu | Ambiance |
