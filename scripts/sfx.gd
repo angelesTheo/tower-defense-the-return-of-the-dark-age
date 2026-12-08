@@ -8,10 +8,11 @@ extends Node
 
 const DIR := "res://assets/audio/sfx/"
 const NAMES := ["arc", "fleche", "catapulte", "rocher", "piques", "fiole", "poison"]
-## Volume de base de chaque son (dB), avant le réglage « Effets ».
+## Volume de base de chaque son (dB), avant le réglage « Effets ». Les fichiers sont
+## déjà égalisés par tools/prepare_sfx.py ; les sons les plus fréquents sont plus discrets.
 const BASE_DB := {
-	"arc": -9.0, "fleche": -15.0, "catapulte": -7.0, "rocher": -6.0,
-	"piques": -9.0, "fiole": -11.0, "poison": -10.0,
+	"arc": -9.0, "fleche": -10.0, "catapulte": -6.0, "rocher": -6.0,
+	"piques": -7.0, "fiole": -8.0, "poison": -7.0,
 }
 ## Écart minimal entre deux lectures du même son, et nombre de lectures simultanées.
 const MIN_GAP := 0.06

@@ -160,12 +160,17 @@ python3 tools/compose_levels.py assets/audio
 
 ## Bruitages
 
-Les tours sont prêtes à jouer des sons d'attaque (`scripts/sfx.gd`), mais aucun fichier n'est
-fourni pour l'instant. Il suffit de déposer des fichiers `.ogg` ou `.wav` (sous licence libre,
-par exemple CC0) dans `assets/audio/sfx/` avec ces noms : `arc` (tir des archers), `fleche`
-(impact de flèche), `catapulte` (tir), `rocher` (impact du rocher), `piques` (estoc des
-piquiers), `fiole` (lancer de l'alchimiste) et `poison` (impact de la fiole). Le curseur
-« Effets » apparaît dès qu'un son est présent. Chaque son est coupé en fondu après 0,7 s.
+Chaque tour a ses sons d'attaque, tirés du **Sonniss #GameAudioGDC Bundle 2026** (libre de droits,
+usage commercial sans attribution obligatoire) : souffle de la flèche et impact, coup de bois de
+la catapulte et fracas du rocher, estoc métallique des piquiers, fiole lancée puis liquide qui
+éclate pour l'alchimiste. `tools/prepare_sfx.py` extrait le bon passage de chaque fichier source,
+ajoute des fondus, égalise le volume et écrit des `.ogg` mono légers dans `assets/audio/sfx/`.
+En jeu, chaque son est coupé en fondu après 0,7 s, limité en cadence, et réglable avec le curseur
+« Effets ».
+
+```
+python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBundle>
+```
 
 ## Tests
 
