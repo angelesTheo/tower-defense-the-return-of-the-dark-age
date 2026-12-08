@@ -48,7 +48,8 @@ func _ready() -> void:
 	panel.add_child(vb)
 	var top := HBoxContainer.new()
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 20)
+	_title.add_theme_font_size_override("font_size", 24)
+	_title.add_theme_font_override("font", UiSkin.title_font())
 	_title.add_theme_color_override("font_color", Color(0.95, 0.75, 0.35))
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)

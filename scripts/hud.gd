@@ -111,6 +111,9 @@ func flash(text: String) -> void:
 func _label(text: String, size := 16, color := Color(0.95, 0.9, 0.8)) -> Label:
 	var l := Label.new()
 	l.text = text
+	# Les grands titres prennent la police gothique du jeu.
+	if size >= 20 and UiSkin.title_font():
+		l.add_theme_font_override("font", UiSkin.title_font())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l
@@ -139,7 +142,7 @@ func _build_panel() -> void:
 	vb.add_theme_constant_override("separation", 5)
 	panel.add_child(vb)
 
-	var title := _label("The Return of the\nDark Age", 18, Color(0.95, 0.75, 0.35))
+	var title := _label("The Return of the\nDark Age", 24, Color(0.95, 0.75, 0.35))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 	vb.add_child(HSeparator.new())
@@ -294,7 +297,7 @@ func _build_intro() -> Control:
 		vol.custom_minimum_size = Vector2(300, 0)
 		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		vb.add_child(vol)
-	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Musique originale", 12, Color(0.65, 0.6, 0.7))
+	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Polices : Pirata One, Alegreya (OFL) · Musique originale", 12, Color(0.65, 0.6, 0.7))
 	credits.position = Vector2(90, 684)
 	root.add_child(credits)
 	return root

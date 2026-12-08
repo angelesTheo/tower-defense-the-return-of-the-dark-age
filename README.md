@@ -124,7 +124,11 @@ voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, 
 l'image reste nette quelle que soit la résolution. L'interface (panneau, boutons, cartes,
 séparateurs, bulles d'aide) utilise les cadres du pack
 [Kenney Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) (CC0), teintés en code ;
-`tools/prepare_ui.py` copie les cadres retenus dans `assets/ui/`. La caméra plonge assez pour que les tours,
+`tools/prepare_ui.py` copie les cadres retenus dans `assets/ui/`.
+
+Polices (licence SIL Open Font License, dans `assets/fonts/`) : **Pirata One** pour les titres,
+une gothique épaisse dans l'esprit des jeux de fantasy sombre, et **Alegreya** (demi-gras) pour
+le texte, une écriture calligraphique de livre ancien qui reste lisible en petit. La caméra plonge assez pour que les tours,
 volontairement basses, ne cachent jamais le chemin.
 
 Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau (avec des

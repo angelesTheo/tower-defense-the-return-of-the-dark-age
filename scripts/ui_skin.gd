@@ -26,6 +26,8 @@ class Frame extends StyleBox:
 
 
 static var _textures := {}
+static var _body: Font
+static var _title: Font
 static var _theme: Theme
 
 
@@ -59,6 +61,8 @@ static func frame(style: String, bg: Color, edge: Color, pad := 12.0) -> StyleBo
 ## Bouton : fond sombre et liseré brun ; doré au survol ; plus clair quand il est enfoncé.
 static func style_button(b: Button, style := "009", main := false) -> void:
 	var bg := Color(0.4, 0.25, 0.07, 0.96) if main else INK
+	if main and title_font():
+		b.add_theme_font_override("font", title_font())
 	var states := {
 		"normal": [bg, GOLD if main else EDGE],
 		"hover": [bg.lightened(0.18), GOLD],
@@ -79,11 +83,29 @@ static func style_button(b: Button, style := "009", main := false) -> void:
 	b.add_theme_color_override("font_disabled_color", Color(0.45, 0.42, 0.42))
 
 
+## Police du texte : Alegreya (SIL OFL), calligraphique mais très lisible, en demi-gras.
+static func body_font() -> Font:
+	if _body == null and ResourceLoader.exists("res://assets/fonts/Alegreya.ttf"):
+		var v := FontVariation.new()
+		v.base_font = load("res://assets/fonts/Alegreya.ttf")
+		v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 580}
+		_body = v
+	return _body
+
+
+## Police des titres : Pirata One (SIL OFL), une gothique épaisse façon parchemin.
+static func title_font() -> Font:
+	if _title == null and ResourceLoader.exists("res://assets/fonts/PirataOne.ttf"):
+		_title = load("res://assets/fonts/PirataOne.ttf")
+	return _title
+
+
 ## Thème commun : boutons, panneaux, séparateurs et bulles d'aide du pack.
 static func theme() -> Theme:
 	if _theme:
 		return _theme
 	var t := Theme.new()
+	t.default_font = body_font()
 	var probe := Button.new()
 	style_button(probe)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
