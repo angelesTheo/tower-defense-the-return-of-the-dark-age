@@ -5,7 +5,7 @@ inutiles, ajoute un fondu d'entrée et de sortie, égalise le volume (même inte
 perçue, crête plafonnée), puis écrit un .ogg mono léger dans assets/audio/sfx/.
 
 Sources : Sonniss #GameAudioGDC Bundle 2026 (libre de droits, usage commercial sans
-attribution). Usage :
+attribution), et shoot.ogg (tir à l'arc) fourni par Théo. Usage :
   python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBundle>
 (nécessite numpy et ffmpeg)
 """
@@ -21,7 +21,8 @@ SR = 44100
 B = "Sonniss.com-GDC2026-GameAudioBundle/"
 # nom du jeu : (fichier source, début s, fin s, intensité relative en dB)
 SOUNDS = {
-    "arc": (B + "344 Audio - Elemental Palette Designed Vol. 1/WINDDsgn_Wind, Rush, Whoosh, Long x5 01_344 Audio_Elemental Palette Designed Vol 1.wav", 0.03, 0.40, -2),
+    # Tir à l'arc fourni par Théo (shoot.ogg, rangé à côté du pack Sonniss).
+    "arc": ("shoot.ogg", 0.0, 0.45, -2),
     "fleche": (B + "Cinematic Sound Design - Cartoon Bloopers/Arrow Hit Rattle.wav", 0.30, 0.70, -4),
     "catapulte": (B + "344 Audio - Historical Weapons Vol. 2/WEAPBlnt_Spear And Stick Impact, Wooden MKH 2_344 Audio_Medieval Weapons Vol 2.wav", 1.32, 1.76, 0),
     "rocher": (B + "Cinematic Sound Design - Colossal Impacts/Woosh Debris.wav", 0.30, 1.00, 0),
