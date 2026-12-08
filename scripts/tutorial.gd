@@ -3,6 +3,7 @@
 extends Control
 
 const GameData := preload("res://scripts/game_data.gd")
+const UiSkin := preload("res://scripts/ui_skin.gd")
 ## Case conseillée pour la première tour (herbe libre au bord du chemin).
 const FIRST_TILE := Vector2i(3, 3)
 
@@ -39,13 +40,8 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(430, 0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.07, 0.12, 0.9)
-	style.border_color = Color(0.95, 0.75, 0.35)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(14)
-	panel.add_theme_stylebox_override("panel", style)
+	theme = UiSkin.theme()
+	panel.add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.1, 0.07, 0.12, 0.92), UiSkin.GOLD, 18.0))
 	add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)

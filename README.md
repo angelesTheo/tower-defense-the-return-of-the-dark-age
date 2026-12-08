@@ -100,6 +100,7 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
 - `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
+- `scripts/ui_skin.gd` : habillage de l'interface (cadres du pack Kenney Fantasy UI Borders).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
@@ -120,7 +121,10 @@ Jeu en **3D low-poly** vu de trois quarts, avec les packs gratuits
 [Kenney Castle Kit](https://kenney.nl/assets/castle-kit) et
 [Kenney Mini Forest](https://kenney.nl/assets/mini-forest) (licence CC0, domaine public,
 voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, sans texture :
-l'image reste nette quelle que soit la résolution. La caméra plonge assez pour que les tours,
+l'image reste nette quelle que soit la résolution. L'interface (panneau, boutons, cartes,
+séparateurs, bulles d'aide) utilise les cadres du pack
+[Kenney Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) (CC0), teintés en code ;
+`tools/prepare_ui.py` copie les cadres retenus dans `assets/ui/`. La caméra plonge assez pour que les tours,
 volontairement basses, ne cachent jamais le chemin.
 
 Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau (avec des

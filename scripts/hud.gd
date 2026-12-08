@@ -7,6 +7,7 @@ const Levels := preload("res://scripts/levels.gd")
 const PANEL_X := 1040
 const Settings := preload("res://scripts/settings.gd")
 const TutorialScript := preload("res://scripts/tutorial.gd")
+const UiSkin := preload("res://scripts/ui_skin.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
 ## Volume de la musique au maximum du curseur.
 const MUSIC_DB := -6.0
@@ -58,6 +59,10 @@ var _msg_timer := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Chaque écran ajouté à l'interface reçoit les cadres du pack Kenney.
+	child_entered_tree.connect(func(n: Node) -> void:
+		if n is Control:
+			n.theme = UiSkin.theme())
 	_build_panel()
 	_end_overlay = _build_overlay()
 	_intro_overlay = _build_intro()
@@ -125,22 +130,16 @@ func _build_panel() -> void:
 	panel.position = Vector2(PANEL_X, 0)
 	panel.size = Vector2(1280 - PANEL_X, 720)
 	panel.clip_contents = true
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.17, 0.12, 0.08)
-	style.border_color = Color(0.45, 0.32, 0.18)
-	style.border_width_left = 4
+	var style := UiSkin.frame("011", Color(0.17, 0.12, 0.08), Color(0.62, 0.46, 0.26), 10.0)
 	style.content_margin_left = 14
-	style.content_margin_right = 10
-	style.content_margin_top = 10
-	style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
+	vb.add_theme_constant_override("separation", 5)
 	panel.add_child(vb)
 
-	var title := _label("The Return of the\nDark Age", 20, Color(0.95, 0.75, 0.35))
+	var title := _label("The Return of the\nDark Age", 18, Color(0.95, 0.75, 0.35))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 	vb.add_child(HSeparator.new())
@@ -210,9 +209,13 @@ func _overlay_base() -> Array:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
+	# Les écrans de fin s'affichent dans un cadre doré du pack.
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.11, 0.08, 0.07, 0.95), GOLD, 28.0))
+	center.add_child(card)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 16)
-	center.add_child(vb)
+	card.add_child(vb)
 	return [root, vb]
 
 
@@ -291,7 +294,7 @@ func _build_intro() -> Control:
 		vol.custom_minimum_size = Vector2(300, 0)
 		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		vb.add_child(vol)
-	var credits := _label("Modèles 3D : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Musique originale", 12, Color(0.65, 0.6, 0.7))
+	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Musique originale", 12, Color(0.65, 0.6, 0.7))
 	credits.position = Vector2(90, 684)
 	root.add_child(credits)
 	return root
@@ -299,17 +302,7 @@ func _build_intro() -> Control:
 
 ## Boutons de l'accueil : fond sombre, liseré doré, plus clair au survol.
 func _style_menu_button(b: Button, main_button: bool) -> void:
-	for state in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color(0.16, 0.1, 0.06, 0.92), "hover": Color(0.3, 0.19, 0.08, 0.95), "pressed": Color(0.45, 0.3, 0.1, 1.0)}[state]
-		if main_button and state == "normal":
-			sb.bg_color = Color(0.4, 0.25, 0.07, 0.95)
-		sb.border_color = GOLD if main_button or state != "normal" else Color(0.55, 0.42, 0.25)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		b.add_theme_stylebox_override(state, sb)
-	b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.8))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.5))
+	UiSkin.style_button(b, "011" if main_button else "009", main_button)
 
 
 # --- Musique -------------------------------------------------------------
@@ -574,14 +567,8 @@ func _menu_root(alpha := 0.82) -> Control:
 	return root
 
 
-func _card_style(border: Color, bg := Color(0.13, 0.09, 0.07, 0.95)) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
-	sb.set_content_margin_all(16)
-	return sb
+func _card_style(border: Color, bg := Color(0.13, 0.09, 0.07, 0.95)) -> StyleBox:
+	return UiSkin.frame("027", bg, border, 20.0)
 
 
 ## Carte des niveaux : une colonne par chapitre, dix niveaux chacun.
@@ -642,17 +629,13 @@ func _show_map() -> void:
 ## Niveau gagné : liseré doré. Prochain niveau à jouer : fond plus clair. Verrouillé : grisé.
 func _style_level_button(b: Button, won: bool, next: bool) -> void:
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.2, 0.13, 0.08, 0.95)
-		if next:
-			sb.bg_color = Color(0.42, 0.26, 0.08, 0.98)
+		var bg := Color(0.42, 0.26, 0.08, 0.98) if next else Color(0.2, 0.13, 0.08, 0.95)
 		if state == "hover":
-			sb.bg_color = sb.bg_color.lightened(0.15)
+			bg = bg.lightened(0.15)
 		if state == "disabled":
-			sb.bg_color = Color(0.12, 0.11, 0.12, 0.8)
-		sb.border_color = GOLD if won or next else Color(0.4, 0.32, 0.24)
-		sb.set_border_width_all(2 if won or next else 1)
-		sb.set_corner_radius_all(5)
+			bg = Color(0.12, 0.11, 0.12, 0.8)
+		var edge := GOLD if won or next else Color(0.4, 0.32, 0.24)
+		var sb := UiSkin.frame("015", bg, edge, 4.0)
 		sb.content_margin_left = 12
 		b.add_theme_stylebox_override(state, sb)
 	b.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45) if won else Color(1.0, 0.95, 0.85))
