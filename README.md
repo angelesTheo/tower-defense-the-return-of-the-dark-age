@@ -165,7 +165,8 @@ python3 tools/compose_levels.py assets/audio
 
 Chaque tour a ses sons d'attaque, tirés du **Sonniss #GameAudioGDC Bundle 2026** (libre de droits,
 usage commercial sans attribution obligatoire) : tir à l'arc et impact de la flèche, coup de bois de
-la catapulte et fracas du rocher, estoc métallique des piquiers, fiole lancée puis liquide qui
+la catapulte et fracas du rocher, élan puis impact sourd des piquiers (avec un frottement d'étoffe du pack
+[Kenney RPG Audio](https://kenney.nl/assets/rpg-audio), CC0), fiole lancée puis liquide qui
 éclate pour l'alchimiste. `tools/prepare_sfx.py` extrait le bon passage de chaque fichier source,
 ajoute des fondus, égalise le volume et écrit des `.ogg` mono légers dans `assets/audio/sfx/`.
 En jeu, chaque son est coupé en fondu après 0,7 s, limité en cadence, et réglable avec le curseur

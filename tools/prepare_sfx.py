@@ -5,7 +5,8 @@ inutiles, ajoute un fondu d'entrée et de sortie, égalise le volume (même inte
 perçue, crête plafonnée), puis écrit un .ogg mono léger dans assets/audio/sfx/.
 
 Sources : Sonniss #GameAudioGDC Bundle 2026 (libre de droits, usage commercial sans
-attribution), et shoot.ogg (tir à l'arc) fourni par Théo. Usage :
+attribution), shoot.ogg (tir à l'arc) fourni par Théo, et cloth1.ogg du pack Kenney RPG Audio (CC0)
+pour l'élan des piquiers. Usage :
   python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBundle>
 (nécessite numpy et ffmpeg)
 """
@@ -26,12 +27,15 @@ SOUNDS = {
     "fleche": (B + "Cinematic Sound Design - Cartoon Bloopers/Arrow Hit Rattle.wav", 0.30, 0.70, -4),
     "catapulte": (B + "344 Audio - Historical Weapons Vol. 2/WEAPBlnt_Spear And Stick Impact, Wooden MKH 2_344 Audio_Medieval Weapons Vol 2.wav", 1.32, 1.76, 0),
     "rocher": (B + "Cinematic Sound Design - Colossal Impacts/Woosh Debris.wav", 0.30, 1.00, 0),
-    "piques": (B + "344 Audio - Historical Weapons Vol. 2/WEAPSwrd_Sword Slide Cuts, Metallic, Impact CM4 2_344 Audio_Medieval Weapons Vol 2.wav", 4.32, 4.74, -5,
-               # Trop aigu tel quel : on le descend d'environ 4 demi-tons et on adoucit les aigus.
-               "aresample=44100,asetrate=44100*0.8,aresample=44100,lowpass=f=3000"),
     "fiole": (B + "Cinematic Sound Design - Ultra Transitions & Impacts/Woosh Sweep Slide Infographics Basic.wav", 0.0, 0.30, -5),
     "poison": (B + "344 Audio - Elemental Palette Designed Vol. 1/WATRMisc_Water, Liquid Impact, Bubble, Sci Fi, Hit 04_344 Audio_Elemental Palette Designed Vol 1.wav", 0.10, 0.85, -2),
 }
+# Piquiers : élan (frottement d'étoffe, Kenney RPG Audio, CC0, dézippé à côté du pack Sonniss)
+# puis impact sourd, les deux assombris et l'impact descendu d'environ 3 demi-tons.
+PIQUES_SWING = ("Audio/cloth1.ogg", 0.0, 0.18, "lowpass=f=2200")
+PIQUES_HIT = (B + "Epic Stock Media - Tower Defense Game/WOODImpt_Hit Blood Spill Splat Wood Impact Light Hit Squelch Small Thump 03_ESM_TDG.wav",
+              0.0, 0.33, "aresample=44100,asetrate=44100*0.84,aresample=44100,lowpass=f=2200")
+PIQUES_GAIN = -2
 TARGET_RMS_DB = -21.0
 PEAK_DB = -3.0
 
@@ -58,6 +62,27 @@ def process(x, gain_db):
     return x
 
 
+def piques(root):
+    sw = read(os.path.join(root, PIQUES_SWING[0]), *PIQUES_SWING[1:])
+    hit = read(os.path.join(root, PIQUES_HIT[0]), *PIQUES_HIT[1:])
+    gap = int(0.12 * SR)
+    x = np.zeros(gap + len(hit))
+    x[:len(sw)] += sw * 0.6
+    x[gap:] += hit
+    return process(x, PIQUES_GAIN)
+
+
+def write(x, path):
+    with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
+        with wave.open(tmp.name, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes((x * 32767).astype(np.int16).tobytes())
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", tmp.name,
+                        "-c:a", "libvorbis", "-q:a", "4", path], check=True)
+
+
 def main(root, out="assets/audio/sfx"):
     os.makedirs(out, exist_ok=True)
     only = set(os.environ.get("ONLY", "").split(",")) - {""}
@@ -65,15 +90,12 @@ def main(root, out="assets/audio/sfx"):
         if only and name not in only:
             continue
         x = process(read(os.path.join(root, src), a, b, *extra), g)
-        with tempfile.NamedTemporaryFile(suffix=".wav") as tmp:
-            with wave.open(tmp.name, "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(SR)
-                w.writeframes((x * 32767).astype(np.int16).tobytes())
-            subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", tmp.name,
-                            "-c:a", "libvorbis", "-q:a", "4", os.path.join(out, name + ".ogg")], check=True)
+        write(x, os.path.join(out, name + ".ogg"))
         print(f"ok {name}: {len(x) / SR:.2f} s, crête {20 * np.log10(np.abs(x).max()):.1f} dB")
+    if not only or "piques" in only:
+        x = piques(root)
+        write(x, os.path.join(out, "piques.ogg"))
+        print(f"ok piques: {len(x) / SR:.2f} s, crête {20 * np.log10(np.abs(x).max()):.1f} dB")
 
 
 if __name__ == "__main__":
