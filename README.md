@@ -9,7 +9,7 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ## Lancer le jeu
 
-1. Installer [Godot 4.3](https://godotengine.org/download) ou plus récent (version standard, pas .NET).
+1. Installer [Godot 4.7](https://godotengine.org/download) ou plus récent (version standard, pas .NET).
 2. Ouvrir Godot, cliquer sur **Importer** et choisir le fichier `project.godot` de ce dossier.
 3. Appuyer sur **F5** (ou le bouton ▶) pour jouer.
 
