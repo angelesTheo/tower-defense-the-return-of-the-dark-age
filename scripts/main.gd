@@ -75,6 +75,10 @@ var _range_disc: MeshInstance3D
 var _range_ring: MeshInstance3D
 var _spinners: Array = []
 var _hint: MeshInstance3D
+## Aperçu translucide de la tour à construire, sous le curseur.
+var _ghost: Node3D
+var _ghost_kind := ""
+var _ghost_ok := true
 var _hint_t := 0.0
 var hud
 ## Bruitages des tours (voir sfx.gd).
@@ -307,6 +311,7 @@ func _update_indicators() -> void:
 	_cursor.visible = false
 	if game_over:
 		return
+	_update_ghost()
 	if is_instance_valid(selected_tower):
 		_cursor.visible = true
 		_cursor.position = tile_3d(selected_tower.tile, GROUND_Y + 0.02)
@@ -321,6 +326,50 @@ func _update_indicators() -> void:
 			_show_range(tile_3d(hover_tile), GameData.TOWERS[build_kind]["levels"][0]["range"])
 		else:
 			_cursor.material_override = Kit.mat(Color(1, 1, 1, 0.25))
+
+
+## Aperçu de la tour pendant le placement : le vrai modèle, translucide,
+## teinté de vert si l'emplacement est libre et l'or suffisant, de rouge sinon.
+func _update_ghost() -> void:
+	var show := build_kind != "" and not game_over and in_map(hover_tile) and not is_instance_valid(selected_tower)
+	if not show:
+		if _ghost:
+			_ghost.visible = false
+		return
+	if _ghost == null or _ghost_kind != build_kind:
+		if _ghost:
+			_ghost.queue_free()
+		_ghost = TowerScript.new()
+		_ghost.setup(build_kind, self, hover_tile)
+		_ghost.set_process(false)
+		add_child(_ghost)
+		_ghost_kind = build_kind
+		_ghost_ok = not _ghost_ok
+	var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
+	if ok != _ghost_ok:
+		_ghost_ok = ok
+		_tint_ghost(_ghost, Color(0.75, 1.0, 0.75, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55))
+	_ghost.position = tile_3d(hover_tile)
+	_ghost.visible = true
+
+
+func _tint_ghost(node: Node, tint: Color) -> void:
+	for c in node.get_children():
+		_tint_ghost(c, tint)
+	var mi := node as MeshInstance3D
+	if mi == null or mi.mesh == null:
+		return
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in mi.mesh.get_surface_count():
+		var base: Material = mi.get_meta("ghost_base_%d" % i) if mi.has_meta("ghost_base_%d" % i) else mi.get_active_material(i)
+		mi.set_meta("ghost_base_%d" % i, base)
+		var m := base.duplicate() as BaseMaterial3D
+		if m == null:
+			continue
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(m.albedo_color.r * tint.r, m.albedo_color.g * tint.g, m.albedo_color.b * tint.b, m.albedo_color.a * tint.a)
+		mi.set_surface_override_material(i, m)
+	mi.material_override = null
 
 
 # --- Tours -------------------------------------------------------------------
