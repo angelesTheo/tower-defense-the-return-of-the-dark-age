@@ -176,6 +176,21 @@ En jeu, chaque son est coupé en fondu après 0,7 s, limité en cadence, et rég
 python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBundle>
 ```
 
+## Mettre en ligne (itch.io)
+
+Le projet contient un préréglage d'export **Web** (`export_presets.cfg`, sans threads, donc
+compatible avec itch.io sans réglage serveur). Dans Godot : *Éditeur > Gérer les modèles
+d'exportation* (une fois), puis *Projet > Exporter… > Web > Exporter le projet* vers
+`export/web/index.html`. En ligne de commande :
+
+```
+godot --headless --path . --export-release "Web" export/web/index.html
+```
+
+Compresser le contenu de `export/web/` en `.zip`, puis sur itch.io : *Upload new project*, type
+**HTML**, cocher *This file will be played in the browser*, taille **1280 × 720**, bouton plein
+écran. Dans un navigateur, le bouton « Quitter » de l'accueil est masqué.
+
 ## Tests
 
 ```

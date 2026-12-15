@@ -326,7 +326,11 @@ func _build_intro() -> Control:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
-	for entry in [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19], ["Quitter", get_tree().quit.bind(0), 40, 17]]:
+	var entries := [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19]]
+	# Dans un navigateur, quitter ne ferait rien : on ferme simplement l'onglet.
+	if not OS.has_feature("web"):
+		entries.append(["Quitter", get_tree().quit.bind(0), 40, 17])
+	for entry in entries:
 		var b := _button(entry[0], entry[1])
 		b.custom_minimum_size = Vector2(300, entry[2])
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
