@@ -8,6 +8,8 @@ const PANEL_X := 1040
 const Settings := preload("res://scripts/settings.gd")
 const TutorialScript := preload("res://scripts/tutorial.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
+const Achievements := preload("res://scripts/achievements.gd")
+const StarRow := preload("res://scripts/star_row.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
 ## Volume de la musique au maximum du curseur.
 const MUSIC_DB := -6.0
@@ -58,6 +60,13 @@ var _msg_timer := 0.0
 ## Décompte affiché au-dessus de la carte dans les 5 dernières secondes avant une vague.
 var _countdown: Label
 var _countdown_shown := -1
+## Bandeau « Succès obtenu » et sa file d'attente.
+var _ach_banner: PanelContainer
+var _ach_title: Label
+var _ach_queue: Array = []
+var _ach_timer := 0.0
+var _ach_overlay: Control
+var _end_stars: CenterContainer
 
 
 func _ready() -> void:
@@ -68,6 +77,7 @@ func _ready() -> void:
 			n.theme = UiSkin.theme())
 	_build_panel()
 	_build_countdown()
+	_build_achievement_banner()
 	_end_overlay = _build_overlay()
 	_intro_overlay = _build_intro()
 	_brief_overlay = _build_brief()
@@ -100,6 +110,7 @@ func _process(delta: float) -> void:
 		_title_time += delta
 		main.camera.h_offset = 1.55 + sin(_title_time * 0.25) * 0.9
 	_update_countdown()
+	_update_achievement_banner(delta)
 	if _msg_timer > 0.0:
 		_msg_timer -= delta / max(Engine.time_scale, 0.001)
 		if _msg_timer <= 0.0:
@@ -117,6 +128,113 @@ func _build_countdown() -> void:
 	_countdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_countdown.visible = false
 	add_child(_countdown)
+
+
+# --- Succès ---------------------------------------------------------------
+
+func _build_achievement_banner() -> void:
+	_ach_banner = PanelContainer.new()
+	_ach_banner.add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.13, 0.09, 0.05, 0.96), GOLD, 14.0))
+	_ach_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ach_banner.visible = false
+	add_child(_ach_banner)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	_ach_banner.add_child(vb)
+	var head := _label("Succès obtenu", 14, Color(0.85, 0.8, 0.7))
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(head)
+	_ach_title = _label("", 24, GOLD)
+	_ach_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_ach_title)
+
+
+func show_achievement(a: Array) -> void:
+	_ach_queue.append(a)
+
+
+## Un succès à la fois, 3 secondes chacun, en haut de l'écran (y compris en pause).
+func _update_achievement_banner(delta: float) -> void:
+	if _ach_timer > 0.0:
+		_ach_timer -= delta / maxf(Engine.time_scale, 0.001)
+		if _ach_timer <= 0.0:
+			_ach_banner.visible = false
+		return
+	if _ach_queue.is_empty():
+		return
+	var a: Array = _ach_queue.pop_front()
+	_ach_title.text = a[1]
+	_ach_banner.reset_size()
+	var w := maxf(_ach_banner.get_combined_minimum_size().x, 320.0)
+	_ach_banner.size = Vector2(w, 0)
+	_ach_banner.position = Vector2((get_viewport().get_visible_rect().size.x - w) / 2.0, 22)
+	move_child(_ach_banner, -1)
+	_ach_banner.visible = true
+	_ach_timer = 3.0
+
+
+## Écran des succès : liste en deux colonnes, obtenus en or, les autres avec leur avancement.
+func _show_achievements() -> void:
+	if _ach_overlay:
+		_ach_overlay.queue_free()
+	_ach_overlay = _menu_root(0.97)
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(60, 30)
+	vb.custom_minimum_size = Vector2(1160, 0)
+	vb.add_theme_constant_override("separation", 12)
+	_ach_overlay.add_child(vb)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 16)
+	var t := _label("Succès", 34, GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	head.add_child(_label("Obtenus : %d / %d" % [Achievements.unlocked_count(), Achievements.LIST.size()], 17, Color(0.85, 0.8, 0.7)))
+	head.add_child(StarRow.new().setup(1, 1, 18))
+	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17, Color(0.85, 0.8, 0.7)))
+	vb.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(1160, 560)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 8)
+	scroll.add_child(grid)
+	for a in Achievements.LIST:
+		var got := Achievements.is_unlocked(a[0])
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(566, 0)
+		var bg := Color(0.24, 0.16, 0.06, 0.96) if got else Color(0.12, 0.1, 0.1, 0.9)
+		var sb := UiSkin.frame("015", bg, GOLD if got else Color(0.4, 0.33, 0.26), 4.0)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		card.add_theme_stylebox_override("panel", sb)
+		grid.add_child(card)
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(_label(a[1], 18, Color(1.0, 0.86, 0.45) if got else Color(0.85, 0.8, 0.75)))
+		col.add_child(_label(a[2], 14, Color(0.85, 0.8, 0.72) if got else Color(0.6, 0.57, 0.55)))
+		var p := Achievements.progress(a)
+		var state := _label("Obtenu" if got else "%d / %d" % [p[0], p[1]], 15, GOLD if got else Color(0.6, 0.57, 0.55))
+		state.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(state)
+	var back := _button("Retour", _close_achievements)
+	back.custom_minimum_size = Vector2(200, 40)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_style_menu_button(back, false)
+	vb.add_child(back)
+	_ach_overlay.visible = true
+
+
+func _close_achievements() -> void:
+	_ach_overlay.visible = false
 
 
 func _update_countdown() -> void:
@@ -271,6 +389,8 @@ func _build_overlay() -> Control:
 	_end_text = _label("", 18)
 	_end_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_end_title)
+	_end_stars = CenterContainer.new()
+	vb.add_child(_end_stars)
 	vb.add_child(_end_text)
 	_end_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_end_text.custom_minimum_size = Vector2(720, 0)
@@ -326,7 +446,7 @@ func _build_intro() -> Control:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
-	var entries := [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19]]
+	var entries := [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19], ["Succès", _show_achievements, 40, 17]]
 	# Dans un navigateur, quitter ne ferait rien : on ferme simplement l'onglet.
 	if not OS.has_feature("web"):
 		entries.append(["Quitter", get_tree().quit.bind(0), 40, 17])
@@ -517,7 +637,11 @@ func show_end(won: bool) -> void:
 	for c in _end_buttons.get_children():
 		c.queue_free()
 	var buttons := []
+	for c in _end_stars.get_children():
+		c.queue_free()
+	_end_stars.visible = won
 	if won:
+		_end_stars.add_child(StarRow.new().setup(Achievements.stars_for(main.lives, lv["lives"]), 3, 46))
 		_end_title.text = "Victoire !"
 		_end_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		var txt := "Niveau %d, %s : le château tient bon.\nVies restantes : %d / %d" % [i + 1, lv["title"], main.lives, lv["lives"]]
@@ -526,14 +650,14 @@ func show_end(won: bool) -> void:
 			txt += "\n\nFin du chapitre %d · %s\n%s" % [ch + 1, Levels.CHAPTERS[ch]["title"], Levels.CHAPTERS[ch]["outro"]]
 			if i == Levels.count() - 1:
 				_end_title.text = "L'Âge Sombre est vaincu !"
-		_end_text.text = txt
+		_end_text.text = txt + _achievements_text()
 		if i + 1 < Levels.count():
 			buttons.append(["Niveau suivant", _next_level, true])
 		buttons.append(["Rejouer", _replay, false])
 	else:
 		_end_title.text = "Défaite"
 		_end_title.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25))
-		_end_text.text = "Le château est tombé à la vague %d sur %d." % [main.wave_index, main.total_waves()]
+		_end_text.text = "Le château est tombé à la vague %d sur %d." % [main.wave_index, main.total_waves()] + _achievements_text()
 		buttons.append(["Réessayer", _replay, true])
 	buttons.append(["Carte des niveaux", _goto_map, false])
 	for e in buttons:
@@ -542,6 +666,15 @@ func show_end(won: bool) -> void:
 		b.add_theme_font_size_override("font_size", 19)
 		_style_menu_button(b, e[2])
 		_end_buttons.add_child(b)
+
+
+func _achievements_text() -> String:
+	if main.new_achievements.is_empty():
+		return ""
+	var names := []
+	for a in main.new_achievements:
+		names.append(a[1])
+	return "\n\nSuccès obtenus : " + ", ".join(names)
 
 
 func refresh() -> void:
@@ -602,7 +735,8 @@ func _stats_text(_kind: String, s: Dictionary) -> String:
 # --- Campagne : carte des niveaux et récit avant chaque niveau ------------
 
 func _menu_open() -> bool:
-	return _intro_overlay.visible or _map_overlay.visible or _brief_overlay.visible
+	return _intro_overlay.visible or _map_overlay.visible or _brief_overlay.visible \
+		or (_ach_overlay != null and _ach_overlay.visible)
 
 
 ## Fond sombre plein écran pour la carte des niveaux et le récit.
@@ -640,7 +774,14 @@ func _show_map() -> void:
 	var t := _label("Carte de la campagne", 34, GOLD)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
+	head.add_theme_constant_override("separation", 14)
 	head.add_child(_label("Niveaux gagnés : %d / %d" % [mini(done, Levels.count()), Levels.count()], 17, Color(0.85, 0.8, 0.7)))
+	head.add_child(StarRow.new().setup(1, 1, 18))
+	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17, Color(0.85, 0.8, 0.7)))
+	var ach := _button("Succès", _show_achievements)
+	ach.custom_minimum_size = Vector2(120, 34)
+	_style_menu_button(ach, false)
+	head.add_child(ach)
 	vb.add_child(head)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
@@ -665,6 +806,18 @@ func _show_map() -> void:
 			_style_level_button(b, i < done, i == done)
 			if i > done:
 				b.tooltip_text = "Gagnez le niveau précédent pour ouvrir celui-ci."
+			elif i < done:
+				var stars: Control = StarRow.new().setup(Achievements.best_stars(i), 3, 16)
+				b.add_child(stars)
+				var sw: float = stars.custom_minimum_size.x
+				stars.anchor_left = 1.0
+				stars.anchor_right = 1.0
+				stars.anchor_top = 0.5
+				stars.anchor_bottom = 0.5
+				stars.offset_left = -sw - 12
+				stars.offset_right = -12
+				stars.offset_top = -8
+				stars.offset_bottom = 8
 			cv.add_child(b)
 	var back := _button("Retour", _back_to_title)
 	back.custom_minimum_size = Vector2(200, 40)

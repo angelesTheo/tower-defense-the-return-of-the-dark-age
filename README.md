@@ -176,6 +176,17 @@ En jeu, chaque son est coupé en fondu après 0,7 s, limité en cadence, et rég
 python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBundle>
 ```
 
+## Étoiles et succès
+
+Chaque niveau gagné rapporte des étoiles : **3** sans perdre une seule vie, **2** en gardant au
+moins la moitié des vies, **1** sinon. La meilleure note est gardée et affichée sur la carte de
+la campagne (90 étoiles en tout). 27 **succès** récompensent les étoiles, l'avancée dans la
+campagne, les ennemis abattus (dont béliers et Seigneur des Ténèbres), les tours construites,
+améliorées ou revendues, l'or gagné, et quelques défis (gagner avec 4 tours au plus, avec un seul
+type de tour, avec une seule vie, lancer les vagues en avance…). Un bandeau annonce chaque succès
+obtenu, et l'écran « Succès » (accueil et carte) montre l'avancement de chacun. Le tout est
+sauvegardé avec la progression (`scripts/achievements.gd`, `user://progression.cfg`).
+
 ## Mettre en ligne (itch.io)
 
 Le projet contient un préréglage d'export **Web** (`export_presets.cfg`, sans threads, donc

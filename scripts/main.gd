@@ -18,6 +18,7 @@ const TowerScript := preload("res://scripts/tower.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const Achievements := preload("res://scripts/achievements.gd")
 const AmbientScript := preload("res://scripts/ambient.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 
@@ -79,6 +80,11 @@ var _hint: MeshInstance3D
 var _ghost: Node3D
 var _ghost_kind := ""
 var _ghost_ok := true
+## Pour les succès : tours construites pendant la partie, et leurs types.
+var _built_count := 0
+var _kinds_built := {}
+## Succès obtenus pendant la partie, rappelés sur l'écran de fin.
+var new_achievements: Array = []
 var _hint_t := 0.0
 var hud
 ## Bruitages des tours (voir sfx.gd).
@@ -407,6 +413,12 @@ func try_build(t: Vector2i, kind: String) -> bool:
 	_units.add_child(tw)
 	towers[t] = tw
 	spawn_effect("build", tile_center(t))
+	_built_count += 1
+	_kinds_built[kind] = true
+	var kinds_now := {}
+	for other in towers.values():
+		kinds_now[other.kind] = true
+	_notify(Achievements.add("built") + Achievements.add("built_" + kind) + Achievements.best("best_kinds", kinds_now.size()))
 	_update_indicators()
 	state_changed.emit()
 	return true
@@ -430,6 +442,7 @@ func upgrade_selected() -> void:
 	gold -= cost
 	tw.upgrade(cost)
 	spawn_effect("build", tile_center(tw.tile))
+	_notify(Achievements.add("upgrades") + (Achievements.add("max_level") if not tw.can_upgrade() else []))
 	_update_indicators()
 	state_changed.emit()
 
@@ -439,6 +452,7 @@ func sell_selected() -> void:
 	if game_over or not is_instance_valid(tw):
 		return
 	gold += tw.sell_value()
+	_notify(Achievements.add("sold"))
 	towers.erase(tw.tile)
 	selected_tower = null
 	tw.queue_free()
@@ -464,6 +478,8 @@ func can_start_wave() -> bool:
 func start_next_wave() -> void:
 	if not can_start_wave():
 		return
+	if auto_waves_active() and wave_countdown > 0.5:
+		_notify(Achievements.add("early_waves"))
 	_spawn_queue.clear()
 	for group in level["waves"][wave_index]:
 		for i in int(group["count"]):
@@ -518,6 +534,7 @@ func _end_wave() -> void:
 		return
 	var bonus := 20 + 5 * wave_index
 	gold += bonus
+	_notify(Achievements.add("gold", bonus))
 	hud.flash("Vague %d repoussée ! +%d or" % [wave_index, bonus])
 	wave_countdown = NEXT_WAVE_WAIT
 	state_changed.emit()
@@ -526,6 +543,7 @@ func _end_wave() -> void:
 func _on_enemy_died(e) -> void:
 	enemies.erase(e)
 	gold += e.reward
+	_notify(Achievements.add("kills") + Achievements.add("kills_" + e.kind) + Achievements.add("gold", e.reward))
 	spawn_effect("coin", e.wpos, e.reward)
 	state_changed.emit()
 
@@ -546,6 +564,12 @@ func _finish(won: bool) -> void:
 	victory = won
 	if won:
 		Levels.mark_won(level["index"])
+		_notify(Achievements.level_won({"lives": lives, "max_lives": int(level["lives"]), "level": int(level["index"]),
+			"chapter": int(level["chapter"]), "chapter_end": Levels.is_chapter_end(level["index"]),
+			"built": _built_count, "kinds_used": _kinds_built.size()}))
+	else:
+		_notify(Achievements.add("defeats"))
+	Achievements.save()
 	wave_running = false
 	build_kind = ""
 	selected_tower = null
@@ -554,6 +578,14 @@ func _finish(won: bool) -> void:
 	get_tree().paused = true
 	hud.show_end(won)
 	state_changed.emit()
+
+
+## Succès obtenus : bandeau à l'écran et rappel en fin de niveau.
+func _notify(got: Array) -> void:
+	for a in got:
+		new_achievements.append(a)
+		if hud:
+			hud.show_achievement(a)
 
 
 func restart() -> void:
