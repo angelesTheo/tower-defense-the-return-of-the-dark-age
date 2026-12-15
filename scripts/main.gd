@@ -331,8 +331,8 @@ func _update_indicators() -> void:
 ## Aperçu de la tour pendant le placement : le vrai modèle, translucide,
 ## teinté de vert si l'emplacement est libre et l'or suffisant, de rouge sinon.
 func _update_ghost() -> void:
-	var show := build_kind != "" and not game_over and in_map(hover_tile) and not is_instance_valid(selected_tower)
-	if not show:
+	var wanted := build_kind != "" and not game_over and in_map(hover_tile) and not is_instance_valid(selected_tower)
+	if not wanted:
 		if _ghost:
 			_ghost.visible = false
 		return

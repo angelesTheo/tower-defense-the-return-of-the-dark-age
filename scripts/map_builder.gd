@@ -110,7 +110,6 @@ static func _corridor(main, entry: Vector2i) -> Array:
 
 
 static func _build_road(main, world: Node3D) -> void:
-	var water: Dictionary = main.water
 	var rivers := {}
 	for river in main.level["rivers"]:
 		for t in _river_tiles(main, river):
@@ -136,7 +135,7 @@ static func _build_road(main, world: Node3D) -> void:
 
 
 ## Cases d'une rivière, prolongée aux deux bouts jusqu'au bord de la forêt.
-static func _river_tiles(main, pts: Array) -> Array:
+static func _river_tiles(_main, pts: Array) -> Array:
 	var tiles: Array = []
 	for k in range(1, pts.size()):
 		var a: Vector2i = pts[k - 1]

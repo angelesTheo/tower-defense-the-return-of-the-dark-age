@@ -121,15 +121,15 @@ func _build_countdown() -> void:
 
 func _update_countdown() -> void:
 	var t: float = main.wave_countdown
-	var show: bool = not _menu_open() and not main.game_over and not main.wave_running \
+	var shown: bool = not _menu_open() and not main.game_over and not main.wave_running \
 		and main.can_start_wave() and main.auto_waves_active() and t <= 5.0
-	_countdown.visible = show
+	_countdown.visible = shown
 	if _wave_button and not main.wave_running and main.can_start_wave():
 		var label := "Lancer la vague %d (Espace)" % (main.wave_index + 1)
 		if main.auto_waves_active():
 			label += " · %d s" % ceili(t)
 		_wave_button.text = label
-	if not show:
+	if not shown:
 		_countdown_shown = -1
 		return
 	var n := ceili(t)
