@@ -12,6 +12,8 @@ var target
 var damage := 0.0
 var pierce := 0.0
 var splash := 0.0
+## Effets en plus des compétences (étourdissement des rochers).
+var extra := {}
 
 var _start := Vector3.ZERO
 var _dest_w := Vector2.ZERO
@@ -70,7 +72,10 @@ func _impact() -> void:
 		main.spawn_effect("poison", _dest_w, int(splash))
 		main.sfx.play("poison")
 	elif kind == "boulder":
+		var stun: float = extra.get("stun", 0.0)
 		for e in main.enemies_in_range(_dest_w, splash):
+			if stun > 0.0 and randf() < stun:
+				e.apply_stun(extra.get("stun_time", 0.5))
 			e.take_damage(damage, pierce)
 		main.spawn_effect("blast", _dest_w, int(splash))
 		main.sfx.play("rocher", 0.1)

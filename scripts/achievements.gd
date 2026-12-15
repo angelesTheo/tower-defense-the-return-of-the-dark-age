@@ -40,20 +40,44 @@ const LIST := [
 ]
 
 static var _cfg: ConfigFile
+## Mode admin (mot de passe 12345) : tous les niveaux et toutes les tours ouverts,
+## étoiles illimitées pour l'arbre de compétences, raccourcis de test en partie.
+static var admin := false
+## Bac à sable des tests automatiques : rien n'est lu ni écrit sur le disque.
+static var sandbox := false
+const ADMIN_PASSWORD := "12345"
+const ADMIN_STARS := 99
 
 
 static func _data() -> ConfigFile:
 	if _cfg == null:
 		_cfg = ConfigFile.new()
-		_cfg.load(SAVE_PATH)
+		if not sandbox:
+			_cfg.load(SAVE_PATH)
+		admin = bool(_cfg.get_value("admin", "actif", false))
 	return _cfg
 
 
+static func is_admin() -> bool:
+	_data()
+	return admin
+
+
+static func set_admin(on: bool) -> void:
+	admin = on
+	_data().set_value("admin", "actif", on)
+	save()
+
+
 static func save() -> void:
+	if sandbox:
+		return
 	# Relit la progression écrite par levels.gd avant d'écrire, pour ne pas l'écraser.
 	var disk := ConfigFile.new()
 	disk.load(SAVE_PATH)
-	for section in ["etoiles", "stats", "succes"]:
+	for section in ["etoiles", "stats", "succes", "competences", "admin"]:
+		if disk.has_section(section) and not _data().has_section(section):
+			disk.erase_section(section)
 		if _data().has_section(section):
 			for key in _data().get_section_keys(section):
 				disk.set_value(section, key, _data().get_value(section, key))

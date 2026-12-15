@@ -6,6 +6,7 @@ signal died(enemy)
 signal reached_end(enemy)
 
 const GameData := preload("res://scripts/game_data.gd")
+const Skills := preload("res://scripts/skills.gd")
 const Kit := preload("res://scripts/mesh_kit.gd")
 const Models := preload("res://scripts/models.gd")
 
@@ -26,6 +27,10 @@ var _path := PackedVector2Array()
 var _next := 1
 var _slow_factor := 1.0
 var _slow_timer := 0.0
+## Étourdissement (compétences) : immobile, puis un temps d'immunité pour ne pas
+## rester bloqué indéfiniment.
+var _stun_timer := 0.0
+var _stun_immune := 0.0
 var _hit_flash := 0.0
 var _anim := 0.0
 var _body: Node3D
@@ -262,6 +267,10 @@ func _process(delta: float) -> void:
 		_slow_timer -= delta
 	else:
 		_slow_factor = 1.0
+	if _stun_timer > 0.0:
+		_stun_timer -= delta
+	elif _stun_immune > 0.0:
+		_stun_immune -= delta
 	if _poison_timer > 0.0:
 		_poison_timer -= delta
 		_poison_fx.rotation.y += delta * 2.0
@@ -271,7 +280,7 @@ func _process(delta: float) -> void:
 		if _poison_timer <= 0.0:
 			_poison_dps = 0.0
 			_poison_fx.visible = false
-	var move := speed * _slow_factor * delta
+	var move := speed * _slow_factor * delta * (0.0 if _stun_timer > 0.0 else 1.0)
 	var before := wpos
 	while move > 0.0 and _next < _path.size():
 		var target := _path[_next]
@@ -314,7 +323,11 @@ func take_damage(amount: float, pierce: float) -> void:
 	# Petit sursaut visuel quand l'ennemi est touché.
 	_hit_flash = 0.08
 	_body.scale = Vector3.ONE * _base_scale() * 1.12
-	_lose_hp(max(1.0, amount - armor * (1.0 - pierce)))
+	var dmg: float = max(1.0, amount - armor * (1.0 - pierce))
+	# Corrosion (arbre de l'alchimiste) : l'ennemi empoisonné encaisse plus.
+	if is_poisoned():
+		dmg *= 1.0 + Skills.corrode()
+	_lose_hp(dmg)
 
 
 ## Empoisonne l'ennemi : dégâts continus qui ignorent l'armure.
@@ -348,6 +361,11 @@ func _lose_hp(amount: float) -> void:
 ## Mort : animation de chute, puis l'ennemi s'enfonce dans le sol et disparaît.
 func _die() -> void:
 	alive = false
+	# Contagion (arbre de l'alchimiste) : le poison passe aux ennemis voisins.
+	if is_poisoned() and Skills.contagion() > 0.0:
+		for other in _main.enemies_in_range(wpos, Skills.contagion()):
+			if other != self:
+				other.apply_poison(_poison_dps * 0.7, 2.5)
 	died.emit(self)
 	_bar_fg.visible = false
 	get_node("BarBg").visible = false
@@ -365,6 +383,13 @@ func _die() -> void:
 		t.tween_interval(1.1)
 	t.tween_property(_body, "position:y", -0.35, 0.6)
 	t.tween_callback(queue_free)
+
+
+func apply_stun(duration: float) -> void:
+	if not alive or _stun_timer > 0.0 or _stun_immune > 0.0:
+		return
+	_stun_timer = duration
+	_stun_immune = 1.5
 
 
 func apply_slow(factor: float, duration: float) -> void:

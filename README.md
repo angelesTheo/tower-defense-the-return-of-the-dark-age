@@ -80,10 +80,31 @@ La revente rend 70 % de l'or investi dans la tour.
 
 ### Tours (3 niveaux chacune)
 
-- **Tour d'archers** (70 or) : tirs rapides à longue portée, faible contre les armures.
-- **Catapulte** (120 or) : lente, dégâts de zone, perce une grande partie de l'armure.
-- **Piquiers** (90 or) : courte portée, frappent tous les ennemis proches et les ralentissent.
-- **Alchimiste** (100 or) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure.
+On commence avec les seuls piquiers ; chaque nouvelle tour arrive avec l'ennemi qui la rend
+nécessaire, et le récit du niveau la présente.
+
+- **Piquiers** (90 or, dès le niveau 1) : courte portée, frappent tous les ennemis proches et les ralentissent.
+- **Tour d'archers** (70 or, niveau 3, avec les éclaireurs rapides) : tirs rapides à longue portée, faible contre les armures.
+- **Catapulte** (125 or, niveau 6, avec les chevaliers noirs) : lente, dégâts de zone, perce une grande partie de l'armure.
+- **Alchimiste** (100 or, niveau 8, avec les béliers) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure.
+
+### Arbre de compétences
+
+L'écran **Compétences** (carte de la campagne) propose 10 compétences passives par tour, sur
+4 paliers (portée, dégâts, cadence, prix, ralentissement, critiques, double tir, étourdissement,
+corrosion, contagion du poison…). Elles s'achètent avec les étoiles gagnées : chaque arbre coûte
+22 étoiles, soit 88 pour les quatre, sur 90 possibles. Certaines demandent une compétence
+précédente. **Réinitialiser** rend toutes les étoiles, gratuitement, pour essayer un autre
+assortiment. Les compétences d'une tour restent visibles mais verrouillées tant qu'elle n'est
+pas débloquée. Liste et effets : `scripts/skills.gd`.
+
+### Mode admin (pour tester)
+
+Bouton **Admin** en bas à droite de l'accueil, mot de passe `12345`. Il ouvre les 30 niveaux et
+les quatre tours, ajoute 99 étoiles pour les compétences, et donne deux raccourcis en partie :
+`G` pour +1000 pièces d'or, `V` pour gagner le niveau tout de suite. Il reste actif d'une
+partie à l'autre jusqu'à ce qu'on le désactive au même endroit ; la vraie progression n'est pas
+modifiée.
 
 ### Ennemis
 
@@ -100,6 +121,8 @@ pour les chevaliers noirs (tous deux CC0).
 
 ## Organisation du code
 
+- `scripts/skills.gd` : arbre de compétences (40 compétences) et niveau de déblocage des tours.
+- `scripts/achievements.gd` : étoiles, succès, statistiques et mode admin.
 - `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
 - `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
@@ -232,3 +255,9 @@ Les points de vie de chaque niveau sont dans `HP_SCALE` (`scripts/levels.gd`) : 
 valeur rend le niveau plus dur. Les tours ont chacune un rôle (archers : rapides et longue
 portée mais faibles contre l'armure ; catapulte : zone et perce-armure ; piquiers : mêlée qui
 ralentit ; alchimiste : poison qui ignore l'armure) et aucune ne gagne seule toute la campagne.
+
+Depuis l'arbre de compétences, le joueur de référence ne joue qu'avec les tours débloquées au
+niveau mesuré, et achète des compétences avec les étoiles qu'un bon joueur aurait à ce moment
+(2,5 par niveau terminé). Avec ces réglages il gagne les 30 niveaux, souvent en perdant des vies
+dans les chapitres 2 et 3, et perd une partie des niveaux dès que les ennemis ont +10 à +50 %
+de points de vie : un joueur qui n'investit pas ses étoiles devra recommencer certains niveaux.

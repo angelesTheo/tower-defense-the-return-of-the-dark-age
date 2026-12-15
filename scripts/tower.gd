@@ -5,6 +5,7 @@ extends Node3D
 const GameData := preload("res://scripts/game_data.gd")
 const Models := preload("res://scripts/models.gd")
 const Kit := preload("res://scripts/mesh_kit.gd")
+const Skills := preload("res://scripts/skills.gd")
 
 ## Échelle des tours : assez basses pour ne pas masquer le chemin.
 const SCALE := 0.72
@@ -48,6 +49,8 @@ var _weapon_y := 0.0
 var _pikes: Array = []
 var _bubbles: Array = []
 var _t := 0.0
+var _stats := {}
+var _stats_level := -1
 
 
 func setup(tower_kind: String, main_node, t: Vector2i) -> void:
@@ -57,7 +60,7 @@ func setup(tower_kind: String, main_node, t: Vector2i) -> void:
 	wpos = main.tile_center(t)
 	position = main.tile_3d(t)
 	_data = GameData.TOWERS[kind]
-	spent = _data["cost"]
+	spent = Skills.cost(kind)
 	Kit.blob(self, 0.46, Vector3(0.06, 0, 0.06))
 	_rebuild()
 
@@ -126,8 +129,12 @@ func _build_pikemen() -> void:
 		_pikes.append(pike)
 
 
+## Statistiques du niveau actuel, compétences de l'arbre comprises.
 func stats() -> Dictionary:
-	return _data["levels"][level]
+	if _stats.is_empty() or _stats_level != level:
+		_stats = Skills.stats(kind, level)
+		_stats_level = level
+	return _stats
 
 
 func display_name() -> String:
@@ -143,7 +150,7 @@ func can_upgrade() -> bool:
 
 
 func upgrade_cost() -> int:
-	return _data["levels"][level + 1]["upgrade"] if can_upgrade() else 0
+	return Skills.upgrade_cost(kind, level + 1) if can_upgrade() else 0
 
 
 func upgrade(cost: int) -> void:
@@ -181,7 +188,7 @@ func _process(delta: float) -> void:
 	if _cooldown > 0.0:
 		return
 	var s := stats()
-	var pierce: float = _data["pierce"]
+	var pierce: float = s["pierce"]
 	if kind == "pikemen":
 		var targets: Array = main.enemies_in_range(wpos, s["range"])
 		if targets.is_empty():
@@ -190,7 +197,9 @@ func _process(delta: float) -> void:
 		var shown := 0
 		for e in targets:
 			e.apply_slow(s["slow"], s["slow_time"])
-			e.take_damage(s["damage"], pierce)
+			if s["stun"] > 0.0 and randf() < s["stun"]:
+				e.apply_stun(s["stun_time"])
+			e.take_damage(s["damage"] * (2.0 if randf() < s["crit"] else 1.0), pierce)
 			# Éclair d'impact sur les ennemis touchés (limité pour rester lisible).
 			if shown < 4:
 				main.spawn_effect("strike", e.wpos)
@@ -206,13 +215,19 @@ func _process(delta: float) -> void:
 	_cooldown = s["rate"]
 	_attack_anim = 0.3
 	if kind == "archer":
-		main.spawn_projectile("arrow", muzzle(), target, s["damage"], pierce, 0.0)
+		main.spawn_projectile("arrow", muzzle(), target, s["damage"] * (2.0 if randf() < s["crit"] else 1.0), pierce, 0.0)
+		# Volée : une seconde flèche sur un autre ennemi à portée.
+		if s["double"] > 0.0 and randf() < s["double"]:
+			for other in main.enemies_in_range(wpos, s["range"]):
+				if other != target:
+					main.spawn_projectile("arrow", muzzle(), other, s["damage"], pierce, 0.0)
+					break
 		main.sfx.play("arc", 0.12)
 	elif kind == "poison":
 		main.spawn_projectile("flask", muzzle(), target, s["damage"], s["poison_time"], s["splash"])
 		main.sfx.play("fiole")
 	else:
-		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"])
+		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"], {"stun": s["stun"], "stun_time": s["stun_time"]})
 		main.sfx.play("catapulte", 0.06)
 
 

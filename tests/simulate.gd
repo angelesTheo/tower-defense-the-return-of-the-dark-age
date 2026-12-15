@@ -9,6 +9,8 @@ var failures := 0
 
 
 func _initialize() -> void:
+	# Les tests ne touchent pas à la sauvegarde du joueur.
+	load("res://scripts/achievements.gd").sandbox = true
 	_run.call_deferred()
 
 
@@ -35,7 +37,9 @@ func _play(m, bot: bool) -> void:
 
 ## Stratégie simple : suivre un plan de construction, sinon améliorer la tour la moins chère.
 func _spend(m) -> void:
-	var plan := ["archer", "archer", "archer", "pikemen", "catapult", "poison", "archer", "pikemen", "catapult", "poison", "archer", "catapult", "pikemen", "poison"]
+	var plan := ["pikemen", "archer", "archer", "pikemen", "catapult", "poison", "archer", "pikemen", "catapult", "poison", "archer", "catapult", "pikemen", "poison"]
+	# On saute les tours pas encore débloquées à ce niveau.
+	plan = plan.filter(func(k): return m.tower_available(k))
 	var spots := _best_spots(m)
 	while true:
 		var n: int = m.towers.size()
@@ -127,14 +131,15 @@ func _run() -> void:
 	var m = await _new_game()
 	_check(m.gold == GameData.START_GOLD and m.lives == GameData.START_LIVES, "état initial")
 	_check(not m.can_build(Vector2i(2, 3)), "impossible de construire sur le chemin")
-	_check(m.try_build(Vector2i(3, 3), "archer"), "construction d'une tour d'archers")
-	_check(m.gold == GameData.START_GOLD - 70, "l'or est débité")
+	_check(not m.try_build(Vector2i(3, 3), "archer"), "pas d'archers au niveau 1 (ils arrivent au niveau 3)")
+	_check(m.try_build(Vector2i(3, 3), "pikemen"), "construction de piquiers")
+	_check(m.gold == GameData.START_GOLD - 90, "l'or est débité")
 	m.select_tower(m.towers[Vector2i(3, 3)])
 	m.upgrade_selected()
-	_check(m.towers[Vector2i(3, 3)].level == 1 and m.gold == GameData.START_GOLD - 135, "amélioration de la tour")
+	_check(m.towers[Vector2i(3, 3)].level == 1 and m.gold == GameData.START_GOLD - 170, "amélioration de la tour")
 	m.sell_selected()
 	await process_frame
-	_check(m.towers.is_empty() and m.gold == GameData.START_GOLD - 135 + int(135 * 0.7), "revente de la tour")
+	_check(m.towers.is_empty() and m.gold == GameData.START_GOLD - 170 + int(170 * 0.7), "revente de la tour")
 	# Le poison de l'alchimiste ignore l'armure : 10 dégâts/s pendant 1 s sur un chevalier (armure 7).
 	var knight = load("res://scripts/enemy.gd").new()
 	knight.setup("knight", 1.0, m.path_points, m)

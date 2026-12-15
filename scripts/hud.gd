@@ -10,6 +10,7 @@ const TutorialScript := preload("res://scripts/tutorial.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const StarRow := preload("res://scripts/star_row.gd")
+const Skills := preload("res://scripts/skills.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
 ## Volume de la musique au maximum du curseur.
 const MUSIC_DB := -6.0
@@ -67,6 +68,9 @@ var _ach_queue: Array = []
 var _ach_timer := 0.0
 var _ach_overlay: Control
 var _end_stars: CenterContainer
+var _skills_overlay: Control
+var _skills_tab := "pikemen"
+var _admin_overlay: Control
 
 
 func _ready() -> void:
@@ -237,6 +241,184 @@ func _close_achievements() -> void:
 	_ach_overlay.visible = false
 
 
+# --- Arbre de compétences ------------------------------------------------------
+
+const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 0.8, 0.45), "catapult": Color(0.95, 0.65, 0.3), "poison": Color(0.7, 0.9, 0.35)}
+
+
+## Arbre de compétences : un onglet par tour, compétences rangées par palier (prix en
+## étoiles). Un clic achète la compétence si les étoiles et les prérequis le permettent.
+func _show_skills() -> void:
+	if _skills_overlay:
+		_skills_overlay.queue_free()
+	_skills_overlay = _menu_root(0.97)
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(60, 26)
+	vb.custom_minimum_size = Vector2(1160, 0)
+	vb.add_theme_constant_override("separation", 12)
+	_skills_overlay.add_child(vb)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	var t := _label("Compétences", 34, GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	head.add_child(StarRow.new().setup(1, 1, 20))
+	head.add_child(_label("%d étoiles disponibles" % Skills.stars_left(), 18, Color(1.0, 0.9, 0.6)))
+	var reset := _button("Réinitialiser", func() -> void:
+		Skills.reset()
+		_show_skills())
+	reset.custom_minimum_size = Vector2(150, 34)
+	reset.tooltip_text = "Rend toutes les étoiles dépensées, gratuitement."
+	_style_menu_button(reset, false)
+	head.add_child(reset)
+	vb.add_child(head)
+	# Onglets : une tour par onglet ; les tours pas encore rencontrées sont verrouillées.
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	vb.add_child(tabs)
+	for kind in GameData.TOWER_ORDER:
+		var known := Skills.tower_known(kind)
+		var label: String = GameData.TOWERS[kind]["name"] if known else "%s (niveau %d)" % [GameData.TOWERS[kind]["name"], Skills.TOWER_UNLOCK[kind] + 1]
+		var b := _button(label, func() -> void:
+			_skills_tab = kind
+			_show_skills())
+		b.custom_minimum_size = Vector2(278, 40)
+		b.disabled = not known
+		_style_menu_button(b, kind == _skills_tab)
+		tabs.add_child(b)
+	if not Skills.tower_known(_skills_tab):
+		_skills_tab = "pikemen"
+	vb.add_child(_label(GameData.TOWERS[_skills_tab]["desc"], 15, Color(0.85, 0.8, 0.72)))
+	for tier in [1, 2, 3, 4]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var tl := _label("Palier %d" % tier, 14, Color(0.7, 0.65, 0.6))
+		tl.custom_minimum_size = Vector2(70, 0)
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(tl)
+		for s in Skills.LIST:
+			if s[1] == _skills_tab and int(s[4]) == tier:
+				row.add_child(_skill_card(s))
+		vb.add_child(row)
+	var back := _button("Retour", func() -> void: _skills_overlay.visible = false)
+	back.custom_minimum_size = Vector2(200, 40)
+	_style_menu_button(back, false)
+	vb.add_child(back)
+	_skills_overlay.visible = true
+
+
+func _skill_card(s: Array) -> Control:
+	var got := Skills.owned(s[0])
+	var ok := Skills.can_buy(s)
+	var reqs := Skills.requirements_met(s)
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(266, 100)
+	var bg := Color(0.3, 0.2, 0.06, 0.98) if got else (Color(0.2, 0.14, 0.08, 0.96) if ok else Color(0.11, 0.1, 0.1, 0.92))
+	var edge: Color = GOLD if got else (TOWER_COLORS[s[1]] if ok else Color(0.35, 0.3, 0.26))
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := UiSkin.frame("015", bg.lightened(0.12) if state == "hover" and ok else bg, edge, 4.0)
+		b.add_theme_stylebox_override(state, sb)
+	b.pressed.connect(func() -> void:
+		if Skills.buy(s[0]):
+			_show_skills())
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	b.add_child(vb)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(top)
+	var name := _label(s[2], 17, Color(1.0, 0.86, 0.45) if got else (Color(1.0, 0.95, 0.85) if reqs else Color(0.6, 0.57, 0.55)))
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(name)
+	var price := StarRow.new().setup(int(s[4]) if not got else int(s[4]), int(s[4]), 13)
+	top.add_child(price)
+	var desc := _label(s[3], 13, Color(0.85, 0.8, 0.72) if reqs or got else Color(0.55, 0.52, 0.5))
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.custom_minimum_size = Vector2(244, 0)
+	desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(desc)
+	var state := "Acquise" if got else ""
+	if not got and not reqs:
+		var names := []
+		for r in s[5]:
+			names.append(Skills.get_skill(r)[2])
+		state = "Requiert : " + ", ".join(names)
+	elif not got and not ok:
+		state = "Pas assez d'étoiles"
+	if state != "":
+		var st := _label(state, 12, GOLD if got else Color(0.75, 0.55, 0.45))
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(st)
+	return b
+
+
+# --- Mode admin -----------------------------------------------------------------
+
+## Mode admin : mot de passe 12345. Ouvre tous les niveaux et toutes les tours, donne
+## 99 étoiles de plus pour l'arbre ; en partie, G = +1000 or et V = victoire immédiate.
+func _show_admin() -> void:
+	if _admin_overlay:
+		_admin_overlay.queue_free()
+	_admin_overlay = _menu_root(0.85)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_admin_overlay.add_child(center)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _card_style(GOLD))
+	center.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	vb.custom_minimum_size = Vector2(420, 0)
+	card.add_child(vb)
+	vb.add_child(_label("Mode admin", 30, GOLD))
+	var info := _label("", 15)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(400, 0)
+	vb.add_child(info)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 10)
+	if Achievements.is_admin():
+		info.text = "Le mode admin est actif : tous les niveaux et toutes les tours sont ouverts, 99 étoiles de plus pour les compétences.\nEn partie : G = +1000 or, V = victoire immédiate."
+		var off := _button("Désactiver", func() -> void:
+			Achievements.set_admin(false)
+			Skills.clear_cache()
+			_admin_overlay.visible = false)
+		off.custom_minimum_size = Vector2(160, 40)
+		_style_menu_button(off, true)
+		hb.add_child(off)
+	else:
+		info.text = "Mot de passe :"
+		var pw := LineEdit.new()
+		pw.secret = true
+		pw.custom_minimum_size = Vector2(400, 38)
+		vb.add_child(pw)
+		var err := _label("", 14, Color(1.0, 0.45, 0.35))
+		vb.add_child(err)
+		var check := func(_t = "") -> void:
+			if pw.text == Achievements.ADMIN_PASSWORD:
+				Achievements.set_admin(true)
+				Skills.clear_cache()
+				_admin_overlay.visible = false
+			else:
+				err.text = "Mot de passe incorrect."
+		pw.text_submitted.connect(check)
+		var ok := _button("Valider", check)
+		ok.custom_minimum_size = Vector2(160, 40)
+		_style_menu_button(ok, true)
+		hb.add_child(ok)
+		pw.call_deferred("grab_focus")
+	var close := _button("Fermer", func() -> void: _admin_overlay.visible = false)
+	close.custom_minimum_size = Vector2(160, 40)
+	_style_menu_button(close, false)
+	hb.add_child(close)
+	vb.add_child(hb)
+	_admin_overlay.visible = true
+
+
 func _update_countdown() -> void:
 	var t: float = main.wave_countdown
 	var shown: bool = not _menu_open() and not main.game_over and not main.wave_running \
@@ -317,7 +499,9 @@ func _build_panel() -> void:
 	var i := 1
 	for kind in GameData.TOWER_ORDER:
 		var d: Dictionary = GameData.TOWERS[kind]
-		var b := _button("%d. %s (%d or)" % [i, d["name"], d["cost"]], main.select_build.bind(kind))
+		var b := _button("%d. %s (%d or)" % [i, d["name"], Skills.cost(kind)], main.select_build.bind(kind))
+		# Les tours pas encore débloquées dans la campagne n'apparaissent pas.
+		b.visible = main.tower_available(kind)
 		b.toggle_mode = true
 		b.tooltip_text = d["desc"]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -428,9 +612,9 @@ func _build_intro() -> Control:
 	root.add_child(veil)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(90, 60)
+	vb.position = Vector2(90, 50)
 	vb.custom_minimum_size = Vector2(520, 0)
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 10)
 	root.add_child(vb)
 	vb.add_child(_label("TOWER DEFENSE MÉDIÉVAL", 16, Color(0.75, 0.68, 0.85)))
 	var t := _label("The Return of\nthe Dark Age", 60, GOLD)
@@ -465,6 +649,13 @@ func _build_intro() -> Control:
 	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Musique originale", 12, Color(0.65, 0.6, 0.7))
 	credits.position = Vector2(90, 684)
 	root.add_child(credits)
+	# Accès discret au mode admin, en bas à droite (pour tester les niveaux).
+	var admin := _button("Admin", _show_admin)
+	admin.custom_minimum_size = Vector2(90, 28)
+	admin.add_theme_font_size_override("font_size", 13)
+	_style_menu_button(admin, false)
+	admin.position = Vector2(1280 - 90 - 24, 720 - 28 - 16)
+	root.add_child(admin)
 	return root
 
 
@@ -684,7 +875,7 @@ func refresh() -> void:
 	for kind in _tower_buttons:
 		var b: Button = _tower_buttons[kind]
 		b.set_pressed_no_signal(main.build_kind == kind)
-		b.disabled = main.game_over or main.gold < int(GameData.TOWERS[kind]["cost"])
+		b.disabled = main.game_over or main.gold < Skills.cost(kind)
 	var tw = main.selected_tower
 	if is_instance_valid(tw):
 		var s: Dictionary = tw.stats()
@@ -702,7 +893,7 @@ func refresh() -> void:
 	elif main.build_kind != "":
 		var d: Dictionary = GameData.TOWERS[main.build_kind]
 		_info_title.text = d["name"]
-		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind, d["levels"][0]) + "\nCliquez sur une case libre."
+		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind, Skills.stats(main.build_kind, 0)) + "\nCliquez sur une case libre."
 		_upgrade_button.visible = false
 		_sell_button.visible = false
 	else:
@@ -729,6 +920,10 @@ func _stats_text(_kind: String, s: Dictionary) -> String:
 		t += "\nZone : %d" % s["splash"]
 	if s.has("slow"):
 		t += "\nRalentit à %d %%" % int(s["slow"] * 100)
+	if s.get("crit", 0.0) > 0.0:
+		t += "\nCritique : %d %%" % int(s["crit"] * 100)
+	if s.get("stun", 0.0) > 0.0:
+		t += "\nÉtourdit : %d %%" % int(s["stun"] * 100)
 	return t
 
 
@@ -736,7 +931,9 @@ func _stats_text(_kind: String, s: Dictionary) -> String:
 
 func _menu_open() -> bool:
 	return _intro_overlay.visible or _map_overlay.visible or _brief_overlay.visible \
-		or (_ach_overlay != null and _ach_overlay.visible)
+		or (_ach_overlay != null and _ach_overlay.visible) \
+		or (_skills_overlay != null and _skills_overlay.visible) \
+		or (_admin_overlay != null and _admin_overlay.visible)
 
 
 ## Fond sombre plein écran pour la carte des niveaux et le récit.
@@ -765,6 +962,7 @@ func _show_map() -> void:
 	get_tree().paused = true
 	_play_track(MUSIC_PATH)
 	var done := Levels.unlocked()
+	var open := Levels.open_count()
 	var vb := VBoxContainer.new()
 	vb.position = Vector2(60, 34)
 	vb.custom_minimum_size = Vector2(1160, 0)
@@ -778,10 +976,16 @@ func _show_map() -> void:
 	head.add_child(_label("Niveaux gagnés : %d / %d" % [mini(done, Levels.count()), Levels.count()], 17, Color(0.85, 0.8, 0.7)))
 	head.add_child(StarRow.new().setup(1, 1, 18))
 	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17, Color(0.85, 0.8, 0.7)))
+	var sk := _button("Compétences", _show_skills)
+	sk.custom_minimum_size = Vector2(150, 34)
+	_style_menu_button(sk, true)
+	head.add_child(sk)
 	var ach := _button("Succès", _show_achievements)
 	ach.custom_minimum_size = Vector2(120, 34)
 	_style_menu_button(ach, false)
 	head.add_child(ach)
+	if Achievements.is_admin():
+		head.add_child(_label("Mode admin", 15, Color(1.0, 0.45, 0.35)))
 	vb.add_child(head)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
@@ -802,9 +1006,9 @@ func _show_map() -> void:
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.custom_minimum_size = Vector2(0, 38)
 			b.add_theme_font_size_override("font_size", 16)
-			b.disabled = i > done
+			b.disabled = i > open
 			_style_level_button(b, i < done, i == done)
-			if i > done:
+			if i > open:
 				b.tooltip_text = "Gagnez le niveau précédent pour ouvrir celui-ci."
 			elif i < done:
 				var stars: Control = StarRow.new().setup(Achievements.best_stars(i), 3, 16)
@@ -890,6 +1094,12 @@ func _build_brief() -> Control:
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size = Vector2(640, 0)
 	vb.add_child(story)
+	for kind in Skills.TOWER_INTRO:
+		if Skills.TOWER_UNLOCK[kind] == lv["index"]:
+			var news := _label(Skills.TOWER_INTRO[kind], 17, GOLD)
+			news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			news.custom_minimum_size = Vector2(640, 0)
+			vb.add_child(news)
 	vb.add_child(_label("%d vagues   ·   %d pièces d'or   ·   %d vies" % [main.total_waves(), lv["gold"], lv["lives"]], 15, Color(0.75, 0.7, 0.65)))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)

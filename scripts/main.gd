@@ -19,6 +19,7 @@ const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const Skills := preload("res://scripts/skills.gd")
 const AmbientScript := preload("res://scripts/ambient.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 
@@ -327,9 +328,9 @@ func _update_indicators() -> void:
 		_cursor.visible = true
 		_cursor.position = tile_3d(hover_tile, GROUND_Y + 0.02)
 		if build_kind != "":
-			var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
+			var ok := can_build(hover_tile) and gold >= Skills.cost(build_kind)
 			_cursor.material_override = Kit.mat(Color(0.3, 1.0, 0.3, 0.45) if ok else Color(1.0, 0.25, 0.2, 0.45))
-			_show_range(tile_3d(hover_tile), GameData.TOWERS[build_kind]["levels"][0]["range"])
+			_show_range(tile_3d(hover_tile), Skills.stats(build_kind, 0)["range"])
 		else:
 			_cursor.material_override = Kit.mat(Color(1, 1, 1, 0.25))
 
@@ -351,7 +352,7 @@ func _update_ghost() -> void:
 		add_child(_ghost)
 		_ghost_kind = build_kind
 		_ghost_ok = not _ghost_ok
-	var ok := can_build(hover_tile) and gold >= int(GameData.TOWERS[build_kind]["cost"])
+	var ok := can_build(hover_tile) and gold >= Skills.cost(build_kind)
 	if ok != _ghost_ok:
 		_ghost_ok = ok
 		_tint_ghost(_ghost, Color(0.75, 1.0, 0.75, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55))
@@ -380,8 +381,15 @@ func _tint_ghost(node: Node, tint: Color) -> void:
 
 # --- Tours -------------------------------------------------------------------
 
+## Une tour est disponible à partir du niveau où elle se débloque (ou si on a déjà
+## dépassé ce niveau dans la campagne, ou en mode admin).
+func tower_available(kind: String) -> bool:
+	var u: int = Skills.TOWER_UNLOCK[kind]
+	return level["index"] >= u or Levels.unlocked() > u or Achievements.is_admin()
+
+
 func select_build(kind: String) -> void:
-	if game_over:
+	if game_over or not tower_available(kind):
 		return
 	build_kind = "" if build_kind == kind else kind
 	selected_tower = null
@@ -397,7 +405,9 @@ func cancel_actions() -> void:
 
 
 func try_build(t: Vector2i, kind: String) -> bool:
-	var cost: int = GameData.TOWERS[kind]["cost"]
+	var cost: int = Skills.cost(kind)
+	if not tower_available(kind):
+		return false
 	if not can_build(t):
 		hud.flash("Impossible de construire ici.")
 		return false
@@ -614,10 +624,11 @@ func first_enemy_in_range(pos: Vector2, radius: float):
 	return best
 
 
-func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float) -> void:
+func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float, extra := {}) -> void:
 	var p = ProjectileScript.new()
 	_fx.add_child(p)
 	p.setup(kind, self, from, target, damage, pierce, splash)
+	p.extra = extra
 
 
 ## Animation de décor (feu de camp…) posée au sol à "pos".
@@ -682,14 +693,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			cancel_actions()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_1:
-				select_build("archer")
-			KEY_2:
-				select_build("catapult")
-			KEY_3:
-				select_build("pikemen")
-			KEY_4:
-				select_build("poison")
+			KEY_1, KEY_2, KEY_3, KEY_4:
+				select_build(GameData.TOWER_ORDER[event.keycode - KEY_1])
+			# Raccourcis du mode admin : G = +1000 or, V = victoire immédiate.
+			KEY_G:
+				if Achievements.is_admin() and not game_over:
+					gold += 1000
+					state_changed.emit()
+			KEY_V:
+				if Achievements.is_admin() and not game_over:
+					_finish(true)
 			KEY_ESCAPE:
 				cancel_actions()
 			KEY_SPACE:

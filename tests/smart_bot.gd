@@ -7,6 +7,7 @@
 extends RefCounted
 
 const GameData := preload("res://scripts/game_data.gd")
+const Skills := preload("res://scripts/skills.gd")
 const TILE := 40.0
 ## Effet de zone moyen : nombre d'ennemis touchés par coup en moyenne.
 const AOE := {"archer": 1.0, "catapult": 2.2, "pikemen": 2.4, "poison": 2.0}
@@ -19,8 +20,7 @@ static var allowed: Array = GameData.TOWER_ORDER
 ## Dégâts utiles par seconde d'une tour d'un type et d'un niveau, contre un mélange
 ## d'ennemis { type: part des points de vie }.
 static func eff_dps(kind: String, lvl: int, mix: Dictionary) -> float:
-	var t: Dictionary = GameData.TOWERS[kind]
-	var s: Dictionary = t["levels"][lvl]
+	var s: Dictionary = Skills.stats(kind, lvl)
 	var total := 0.0
 	for ek in mix:
 		var armor: float = GameData.ENEMIES[ek]["armor"]
@@ -28,9 +28,9 @@ static func eff_dps(kind: String, lvl: int, mix: Dictionary) -> float:
 		if kind == "poison":
 			per_s = s["damage"]
 		else:
-			per_s = maxf(1.0, s["damage"] - armor * (1.0 - t["pierce"])) / s["rate"]
+			per_s = maxf(1.0, s["damage"] - armor * (1.0 - s["pierce"])) / s["rate"] * (1.0 + s["crit"] + s["double"])
 		total += mix[ek] * per_s
-	var v: float = total * AOE[kind]
+	var v: float = total * AOE[kind] * (1.0 + s["stun"])
 	if kind == "pikemen":
 		v *= SLOW_BONUS
 	return v
@@ -131,23 +131,26 @@ static func step(m) -> bool:
 	var best := []
 	var best_score := 0.0
 	for kind in allowed:
-		var t: Dictionary = GameData.TOWERS[kind]
+		if not m.tower_available(kind):
+			continue
 		var dps := eff_dps(kind, 0, mix)
+		var price := Skills.cost(kind)
+		var rng: float = Skills.stats(kind, 0)["range"]
 		for x in m.COLS:
 			for y in m.ROWS:
 				var tile := Vector2i(x, y)
 				if not m.can_build(tile):
 					continue
-				var cov := coverage(tile, t["levels"][0]["range"], lanes)
-				var score := dps * cov_value(cov, lane_w, dfd) / float(t["cost"])
+				var cov := coverage(tile, rng, lanes)
+				var score := dps * cov_value(cov, lane_w, dfd) / float(price)
 				if score > best_score:
 					best_score = score
-					best = ["build", kind, tile, int(t["cost"])]
+					best = ["build", kind, tile, price]
 	for tw in m.towers.values():
 		if not tw.can_upgrade():
 			continue
 		var gain := eff_dps(tw.kind, tw.level + 1, mix) - eff_dps(tw.kind, tw.level, mix)
-		var cov := coverage(tw.tile, GameData.TOWERS[tw.kind]["levels"][tw.level + 1]["range"], lanes)
+		var cov := coverage(tw.tile, Skills.stats(tw.kind, tw.level + 1)["range"], lanes)
 		var score := gain * cov_value(cov, lane_w, dfd) / float(tw.upgrade_cost())
 		if score > best_score:
 			best_score = score
@@ -160,6 +163,31 @@ static func step(m) -> bool:
 	m.upgrade_selected()
 	m.select_tower(null)
 	return true
+
+
+## Achète des compétences avec « budget » étoiles, comme le ferait un joueur : la
+## moins chère d'abord, en répartissant entre les tours déjà rencontrées.
+static func buy_skills(budget: int) -> void:
+	Skills.reset()
+	var ach = load("res://scripts/achievements.gd")
+	ach._data().set_value("etoiles", "n0", budget)
+	while true:
+		var pick := []
+		var pick_key := 1e9
+		for s in Skills.LIST:
+			if not Skills.can_buy(s) or not allowed.has(s[1]):
+				continue
+			var owned_n := 0
+			for o in Skills.LIST:
+				if o[1] == s[1] and Skills.owned(o[0]):
+					owned_n += 1
+			var key: float = s[4] * 100 + owned_n
+			if key < pick_key:
+				pick_key = key
+				pick = s
+		if pick.is_empty():
+			break
+		Skills.buy(pick[0])
 
 
 static func spend(m) -> void:

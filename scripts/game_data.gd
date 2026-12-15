@@ -10,7 +10,7 @@ const SELL_RATIO := 0.7
 ## Points de vie supplémentaires par vague (0.2 = +20 % par vague).
 const HP_GROWTH_PER_WAVE := 0.2
 
-const TOWER_ORDER := ["archer", "catapult", "pikemen", "poison"]
+const TOWER_ORDER := ["pikemen", "archer", "catapult", "poison"]
 
 ## "rate" = secondes entre deux attaques. "pierce" = part de l'armure ignorée.
 const TOWERS := {

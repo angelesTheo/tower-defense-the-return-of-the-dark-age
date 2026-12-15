@@ -204,15 +204,17 @@ const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0
 ## resserre au fil de la campagne (il gagnerait encore avec des ennemis 50 % plus
 ## résistants au niveau 1, environ 25 % à la fin du chapitre 1, 15 % au chapitre 2,
 ## 10 % au chapitre 3), avec un niveau de répit tous les trois niveaux.
-const HP_SCALE := [1.15, 1.54, 1.2, 1.59, 1.2, 1.47, 0.88, 1.5, 1.59, 1.3,
-	1.4, 1.43, 2.2, 1.69, 2.04, 1.35, 1.75, 2.29, 0.7, 2.3,
-	1.7, 1.87, 2.43, 1.44, 1.3, 2.55, 2.2, 1.91, 1.62, 2.61]
+const HP_SCALE := [1.36, 2.5, 1.42, 2.9, 1.54, 1.65, 1.66, 1.55, 4.31, 1.6,
+	1.7, 1.91, 5.6, 3.45, 2.93, 2.37, 3.12, 4.4, 2.18, 3.7,
+	3.45, 2.8, 4.5, 1.83, 2.6, 4.74, 3.15, 4.64, 5.6, 9.5]
 ## Niveau global (0-29) à partir duquel chaque ennemi apparaît.
 const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7}
 ## Intervalle entre deux apparitions, par type.
 const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0, "warlord": 1.0}
 
 static var _cache := {}
+## Tests automatiques : niveaux considérés comme terminés (voir Achievements.sandbox).
+static var sandbox_unlocked := 0
 
 
 static func count() -> int:
@@ -376,13 +378,22 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 
 ## Nombre de niveaux terminés (le niveau suivant est débloqué).
 static func unlocked() -> int:
+	if load("res://scripts/achievements.gd").sandbox:
+		return sandbox_unlocked
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return 0
 	return int(cfg.get_value("campagne", "termines", 0))
 
 
+## Niveaux ouverts sur la carte : tous en mode admin.
+static func open_count() -> int:
+	return count() if load("res://scripts/achievements.gd").is_admin() else unlocked()
+
+
 static func mark_won(i: int) -> void:
+	if load("res://scripts/achievements.gd").sandbox:
+		return
 	if i + 1 <= unlocked():
 		return
 	var cfg := ConfigFile.new()

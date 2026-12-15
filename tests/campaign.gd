@@ -7,6 +7,7 @@ extends "res://tests/simulate.gd"
 
 const Levels := preload("res://scripts/levels.gd")
 const SmartBot := preload("res://tests/smart_bot.gd")
+const STARS_PER_LEVEL := 2.5
 
 
 ## Le joueur de référence (smart_bot.gd) dépense son or à tout moment, même pendant
@@ -33,8 +34,13 @@ func _run() -> void:
 	# 5e argument : types de tours autorisés, séparés par des virgules (ex. "archer").
 	if args.size() > 4:
 		SmartBot.allowed = Array(args[4].split(","))
+	load("res://scripts/achievements.gd").sandbox = true
 	for i in range(first, last + 1):
 		Levels.current = i
+		# Le bot joue avec les tours et les compétences qu'aurait un bon joueur arrivé ici :
+		# niveaux précédents terminés, environ 2,5 étoiles par niveau dépensées en compétences.
+		Levels.sandbox_unlocked = i
+		SmartBot.buy_skills(int(STARS_PER_LEVEL * i))
 		var base_mult: float = Levels.get_level(i)["hp_mult"]
 		if args.size() > 3:
 			Levels.get_level(i)["hp_mult"] = base_mult * float(args[3])
