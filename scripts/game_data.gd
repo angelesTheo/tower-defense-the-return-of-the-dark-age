@@ -20,20 +20,20 @@ const TOWERS := {
 		"cost": 70,
 		"pierce": 0.0,
 		"levels": [
-			{"damage": 11.0, "range": 160.0, "rate": 0.7, "upgrade": 0},
-			{"damage": 17.0, "range": 175.0, "rate": 0.55, "upgrade": 65},
-			{"damage": 26.0, "range": 195.0, "rate": 0.45, "upgrade": 120},
+			{"damage": 11.0, "range": 125.0, "rate": 0.7, "upgrade": 0},
+			{"damage": 17.0, "range": 135.0, "rate": 0.55, "upgrade": 65},
+			{"damage": 26.0, "range": 150.0, "rate": 0.45, "upgrade": 120},
 		],
 	},
 	"catapult": {
 		"name": "Catapulte",
 		"desc": "Lente, mais ses rochers écrasent les groupes et percent les armures.",
-		"cost": 120,
+		"cost": 125,
 		"pierce": 0.6,
 		"levels": [
-			{"damage": 30.0, "range": 190.0, "rate": 2.4, "splash": 55.0, "upgrade": 0},
-			{"damage": 48.0, "range": 205.0, "rate": 2.1, "splash": 65.0, "upgrade": 100},
-			{"damage": 75.0, "range": 225.0, "rate": 1.8, "splash": 75.0, "upgrade": 170},
+			{"damage": 26.0, "range": 145.0, "rate": 2.4, "splash": 48.0, "upgrade": 0},
+			{"damage": 40.0, "range": 155.0, "rate": 2.1, "splash": 54.0, "upgrade": 105},
+			{"damage": 60.0, "range": 170.0, "rate": 1.8, "splash": 60.0, "upgrade": 180},
 		],
 	},
 	"pikemen": {
@@ -42,9 +42,9 @@ const TOWERS := {
 		"cost": 90,
 		"pierce": 0.5,
 		"levels": [
-			{"damage": 10.0, "range": 70.0, "rate": 1.0, "slow": 0.55, "slow_time": 1.2, "upgrade": 0},
-			{"damage": 16.0, "range": 78.0, "rate": 0.9, "slow": 0.45, "slow_time": 1.4, "upgrade": 80},
-			{"damage": 25.0, "range": 86.0, "rate": 0.8, "slow": 0.35, "slow_time": 1.6, "upgrade": 140},
+			{"damage": 12.0, "range": 70.0, "rate": 1.0, "slow": 0.55, "slow_time": 1.2, "upgrade": 0},
+			{"damage": 19.0, "range": 78.0, "rate": 0.9, "slow": 0.45, "slow_time": 1.4, "upgrade": 80},
+			{"damage": 29.0, "range": 86.0, "rate": 0.8, "slow": 0.35, "slow_time": 1.6, "upgrade": 140},
 		],
 	},
 	# "damage" = dégâts de poison par seconde, pendant "poison_time" secondes,
@@ -55,9 +55,9 @@ const TOWERS := {
 		"cost": 100,
 		"pierce": 1.0,
 		"levels": [
-			{"damage": 7.0, "range": 150.0, "rate": 1.6, "splash": 40.0, "poison_time": 4.0, "upgrade": 0},
-			{"damage": 11.0, "range": 160.0, "rate": 1.4, "splash": 45.0, "poison_time": 4.5, "upgrade": 85},
-			{"damage": 17.0, "range": 175.0, "rate": 1.2, "splash": 50.0, "poison_time": 5.0, "upgrade": 150},
+			{"damage": 10.0, "range": 120.0, "rate": 1.6, "splash": 45.0, "poison_time": 4.0, "upgrade": 0},
+			{"damage": 15.0, "range": 130.0, "rate": 1.4, "splash": 50.0, "poison_time": 4.5, "upgrade": 85},
+			{"damage": 22.0, "range": 140.0, "rate": 1.2, "splash": 55.0, "poison_time": 5.0, "upgrade": 150},
 		],
 	},
 }

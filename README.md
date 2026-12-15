@@ -215,4 +215,20 @@ est perdue, et qu'un joueur automatique simple gagne le premier niveau.
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 29 3
 ```
 
-Le joueur automatique joue les niveaux 1 à 30 (vitesse x3) et doit tous les gagner.
+Le joueur de référence (`tests/smart_bot.gd`) joue les niveaux 1 à 30 (vitesse x3) et doit tous
+les gagner. À chaque instant il compare toutes les constructions et améliorations possibles et
+choisit la plus rentable (dégâts utiles contre les prochaines vagues × part du chemin couverte ÷
+prix), ou économise. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
+les points de vie des ennemis et `types` limite les tours (`archer`, `catapult,poison`…, ou
+`simple` pour l'ancien joueur à plan fixe).
+
+## Équilibrage
+
+La difficulté se règle par mesure, comme dans la plupart des tower defense : on cherche la
+**marge** de chaque niveau, c'est-à-dire de combien on peut renforcer les ennemis avant que le
+joueur de référence perde. Cible : environ +50 % au niveau 1, +25 % à la fin du chapitre 1,
++15 % au chapitre 2, +10 % au chapitre 3, avec un niveau de répit tous les trois niveaux.
+Les points de vie de chaque niveau sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une
+valeur rend le niveau plus dur. Les tours ont chacune un rôle (archers : rapides et longue
+portée mais faibles contre l'armure ; catapulte : zone et perce-armure ; piquiers : mêlée qui
+ralentit ; alchimiste : poison qui ignore l'armure) et aucune ne gagne seule toute la campagne.

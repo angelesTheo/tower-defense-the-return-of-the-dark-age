@@ -199,6 +199,14 @@ const LAYOUTS := [
 
 ## Coût relatif de chaque ennemi pour composer les vagues.
 const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0}
+## Points de vie des ennemis, niveau par niveau. Réglés par mesure : le joueur de
+## référence (tests/smart_bot.gd) doit gagner chaque niveau, avec une marge qui se
+## resserre au fil de la campagne (il gagnerait encore avec des ennemis 50 % plus
+## résistants au niveau 1, environ 25 % à la fin du chapitre 1, 15 % au chapitre 2,
+## 10 % au chapitre 3), avec un niveau de répit tous les trois niveaux.
+const HP_SCALE := [1.15, 1.54, 1.2, 1.59, 1.2, 1.47, 0.88, 1.5, 1.59, 1.3,
+	1.4, 1.43, 2.2, 1.69, 2.04, 1.35, 1.75, 2.29, 0.7, 2.3,
+	1.7, 1.87, 2.43, 1.44, 1.3, 2.55, 2.2, 1.91, 1.62, 2.61]
 ## Niveau global (0-29) à partir duquel chaque ennemi apparaît.
 const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7}
 ## Intervalle entre deux apparitions, par type.
@@ -257,7 +265,7 @@ static func get_level(i: int) -> Dictionary:
 		# Chaque entrée de plus demande des tours de plus : un peu d'or en renfort.
 		"gold": GameData.START_GOLD + 30 * chapter_of(i) + 25 * (lanes.size() - 1) + ((60 + 40 * chapter_of(i)) if is_chapter_end(i) else 0),
 		"lives": GameData.START_LIVES,
-		"hp_mult": 1.0 + 0.015 * i,
+		"hp_mult": HP_SCALE[i],
 		"music": "res://assets/audio/niveau_%02d.ogg" % (i + 1),
 		"seed": 1347 + i * 31,
 	}
