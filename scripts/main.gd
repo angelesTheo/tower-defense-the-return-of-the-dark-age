@@ -385,7 +385,9 @@ func _tint_ghost(node: Node, tint: Color) -> void:
 ## dépassé ce niveau dans la campagne, ou en mode admin).
 func tower_available(kind: String) -> bool:
 	var u: int = Skills.TOWER_UNLOCK[kind]
-	return level["index"] >= u or Levels.unlocked() > u or Achievements.is_admin()
+	# Seul le niveau joué compte (même en rejouant un ancien niveau), pour que
+	# chaque tour arrive avec l'ennemi qui la rend nécessaire.
+	return level["index"] >= u or Achievements.is_admin()
 
 
 func select_build(kind: String) -> void:

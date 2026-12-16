@@ -82,7 +82,9 @@ La revente rend 70 % de l'or investi dans la tour.
 ### Tours (3 niveaux chacune)
 
 On commence avec les seuls piquiers ; chaque nouvelle tour arrive avec l'ennemi qui la rend
-nécessaire, et le récit du niveau la présente.
+nécessaire. Le récit du niveau l'annonce, une fiche l'explique avant la première vague, et son
+bouton est encadré d'or dans le panneau. Seul le niveau joué compte : rejouer le niveau 2 se
+fait toujours avec les seuls piquiers (sauf en mode admin).
 
 - **Piquiers** (90 or, dès le niveau 1) : courte portée, frappent tous les ennemis proches et les ralentissent.
 - **Tour d'archers** (70 or, niveau 3, avec les éclaireurs rapides) : tirs rapides à longue portée, faible contre les armures.

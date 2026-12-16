@@ -72,6 +72,7 @@ var _skills_overlay: Control
 var _skills_tab := "pikemen"
 var _admin_overlay: Control
 var _pause_overlay: Control
+var _new_tower_overlay: Control
 var _pause_info: Label
 
 
@@ -498,15 +499,23 @@ func _build_panel() -> void:
 	vb.add_child(_wave_label)
 	vb.add_child(HSeparator.new())
 
-	vb.add_child(_label("Construire", 16, Color(0.95, 0.75, 0.35)))
+	var new_here := false
+	for k in Skills.TOWER_INTRO:
+		new_here = new_here or Skills.TOWER_UNLOCK[k] == main.level["index"]
+	vb.add_child(_label("Construire  ·  nouvelle tour !" if new_here else "Construire", 16, Color(0.95, 0.75, 0.35)))
 	var i := 1
 	for kind in GameData.TOWER_ORDER:
 		var d: Dictionary = GameData.TOWERS[kind]
 		var b := _button("%d. %s (%d or)" % [i, d["name"], Skills.cost(kind)], main.select_build.bind(kind))
+		# La tour qui arrive dans ce niveau est signalée dans le panneau.
+		if Skills.TOWER_UNLOCK[kind] == main.level["index"] and kind != "pikemen":
+			UiSkin.style_button(b, "011", true)
+			b.tooltip_text = "Nouvelle tour ! " + d["desc"]
 		# Les tours pas encore débloquées dans la campagne n'apparaissent pas.
 		b.visible = main.tower_available(kind)
 		b.toggle_mode = true
-		b.tooltip_text = d["desc"]
+		if b.tooltip_text == "":
+			b.tooltip_text = d["desc"]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		vb.add_child(b)
 		_tower_buttons[kind] = b
@@ -617,6 +626,44 @@ func _build_pause() -> Control:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(hint)
 	return parts[0]
+
+
+## À l'arrivée d'une nouvelle tour, une fiche l'explique avant la première vague.
+func _show_new_tower() -> bool:
+	var kind := ""
+	for k in Skills.TOWER_INTRO:
+		if Skills.TOWER_UNLOCK[k] == main.level["index"]:
+			kind = k
+	if kind == "" or main.wave_index > 0:
+		return false
+	var d: Dictionary = GameData.TOWERS[kind]
+	var parts := _overlay_base()
+	_new_tower_overlay = parts[0]
+	var vb: VBoxContainer = parts[1]
+	vb.custom_minimum_size = Vector2(560, 0)
+	var t := _label("Nouvelle tour : %s" % d["name"], 40, GOLD)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	var why: String = Skills.TOWER_INTRO[kind].split(". ", true, 1)[1]
+	for txt in [why, d["desc"], "Touche %d ou bouton « %s » du panneau. Ses compétences sont maintenant dans l'écran Compétences." % [GameData.TOWER_ORDER.find(kind) + 1, d["name"]]]:
+		var l := _label(txt, 18 if txt == why else 16, Color(0.95, 0.91, 0.84) if txt == why else Color(0.8, 0.76, 0.7))
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.custom_minimum_size = Vector2(560, 0)
+		vb.add_child(l)
+	var ok := _button("Compris !", func() -> void:
+		_new_tower_overlay.queue_free()
+		_new_tower_overlay = null
+		get_tree().paused = false
+		refresh())
+	ok.custom_minimum_size = Vector2(240, 48)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.add_theme_font_size_override("font_size", 22)
+	_style_menu_button(ok, true)
+	vb.add_child(ok)
+	_new_tower_overlay.visible = true
+	get_tree().paused = true
+	return true
 
 
 func _goto_home() -> void:
@@ -851,6 +898,8 @@ func _start_game(tutorial := false) -> void:
 	_play_track(main.level["music"])
 	main.camera.h_offset = 1.55
 	get_tree().paused = false
+	if not tutorial:
+		_show_new_tower()
 	if tutorial:
 		_tutorial = TutorialScript.new()
 		_tutorial.main = main
@@ -990,7 +1039,8 @@ func _menu_open() -> bool:
 	return _intro_overlay.visible or _map_overlay.visible or _brief_overlay.visible \
 		or (_ach_overlay != null and _ach_overlay.visible) \
 		or (_skills_overlay != null and _skills_overlay.visible) \
-		or (_admin_overlay != null and _admin_overlay.visible)
+		or (_admin_overlay != null and _admin_overlay.visible) \
+		or (_new_tower_overlay != null and is_instance_valid(_new_tower_overlay))
 
 
 ## Fond sombre plein écran pour la carte des niveaux et le récit.
