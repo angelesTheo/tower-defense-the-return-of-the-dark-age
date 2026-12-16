@@ -71,6 +71,8 @@ var _end_stars: CenterContainer
 var _skills_overlay: Control
 var _skills_tab := "pikemen"
 var _admin_overlay: Control
+var _pause_overlay: Control
+var _pause_info: Label
 
 
 func _ready() -> void:
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_build_countdown()
 	_build_achievement_banner()
 	_end_overlay = _build_overlay()
+	_pause_overlay = _build_pause()
 	_intro_overlay = _build_intro()
 	_brief_overlay = _build_brief()
 	_map_overlay = _menu_root()
@@ -585,6 +588,42 @@ func _build_overlay() -> Control:
 	return parts[0]
 
 
+## Menu pause : bien visible, avec retour à la carte ou au menu principal.
+func _build_pause() -> Control:
+	var parts := _overlay_base()
+	var vb: VBoxContainer = parts[1]
+	vb.custom_minimum_size = Vector2(380, 0)
+	var t := _label("Pause", 52, GOLD)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	_pause_info = _label("", 16, Color(0.85, 0.8, 0.72))
+	_pause_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_pause_info)
+	var entries := [["Reprendre", _toggle_pause, true], ["Recommencer le niveau", _replay, false],
+		["Carte des niveaux", _goto_map, false], ["Menu principal", _goto_home, false]]
+	for e in entries:
+		var b := _button(e[0], e[1])
+		b.custom_minimum_size = Vector2(340, 48 if e[2] else 42)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 22 if e[2] else 17)
+		_style_menu_button(b, e[2])
+		vb.add_child(b)
+	for sfx in ([false, true] if main.sfx.has_sounds() else [false]):
+		var vol := _volume_row(16, sfx)
+		vol.custom_minimum_size = Vector2(340, 0)
+		vol.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		vb.add_child(vol)
+	var hint := _label("Échap : reprendre", 13, Color(0.6, 0.57, 0.6))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(hint)
+	return parts[0]
+
+
+func _goto_home() -> void:
+	start_mode = ""
+	main.restart()
+
+
 func _replay() -> void:
 	start_mode = "play"
 	main.restart()
@@ -776,8 +815,20 @@ func toggle_music() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_M:
 		toggle_music()
+		get_viewport().set_input_as_handled()
+	elif event.keycode in [KEY_ESCAPE, KEY_P]:
+		# Échap annule d'abord une construction ou une sélection en cours,
+		# sinon ouvre (ou ferme) le menu pause.
+		if event.keycode == KEY_ESCAPE and not get_tree().paused \
+				and (main.build_kind != "" or main.selected_tower != null):
+			return
+		if main.game_over or _menu_open() or _end_overlay.visible:
+			return
+		_toggle_pause()
 		get_viewport().set_input_as_handled()
 
 
@@ -818,10 +869,16 @@ func _toggle_pause() -> void:
 	if main.game_over or _menu_open():
 		return
 	get_tree().paused = not get_tree().paused
+	_pause_overlay.visible = get_tree().paused
+	if _pause_overlay.visible:
+		var lv: Dictionary = main.level
+		_pause_info.text = "Niveau %d · %s\nVague %d / %d · %d vies" % [lv["index"] + 1, lv["title"],
+			main.wave_index, main.total_waves(), main.lives]
 	refresh()
 
 
 func show_end(won: bool) -> void:
+	_pause_overlay.visible = false
 	_end_overlay.visible = true
 	var lv: Dictionary = main.level
 	var i: int = lv["index"]

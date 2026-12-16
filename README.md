@@ -26,8 +26,9 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Sélectionner une tour | clic gauche sur la tour | |
 | Améliorer / vendre la tour sélectionnée | boutons du panneau | `U` / `Suppr` |
 | Annuler | clic droit | `Échap` |
+| Pause : reprendre, recommencer, carte des niveaux, menu principal | bouton « Pause » | `Échap` ou `P` |
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
-| Vitesse x1 / x2 / x3, pause | boutons en bas du panneau | |
+| Vitesse x1 / x2 / x3 | bouton en bas du panneau | |
 | Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
 | Couper / remettre le son | | `M` |
 
