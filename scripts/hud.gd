@@ -330,10 +330,10 @@ func _skill_card(s: Array) -> Control:
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(top)
-	var name := _label(s[2], 17, Color(1.0, 0.86, 0.45) if got else (Color(1.0, 0.95, 0.85) if reqs else Color(0.6, 0.57, 0.55)))
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(name)
+	var title_label := _label(s[2], 17, Color(1.0, 0.86, 0.45) if got else (Color(1.0, 0.95, 0.85) if reqs else Color(0.6, 0.57, 0.55)))
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(title_label)
 	var price := StarRow.new().setup(int(s[4]) if not got else int(s[4]), int(s[4]), 13)
 	top.add_child(price)
 	var desc := _label(s[3], 13, Color(0.85, 0.8, 0.72) if reqs or got else Color(0.55, 0.52, 0.5))
