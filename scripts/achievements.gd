@@ -76,7 +76,9 @@ static func save() -> void:
 	var disk := ConfigFile.new()
 	disk.load(SAVE_PATH)
 	for section in ["etoiles", "stats", "succes", "competences", "admin"]:
-		if disk.has_section(section) and not _data().has_section(section):
+		# La section du disque est remplacée telle quelle par celle en mémoire
+		# (une compétence rendue ou une étoile retirée disparaît aussi du fichier).
+		if disk.has_section(section):
 			disk.erase_section(section)
 		if _data().has_section(section):
 			for key in _data().get_section_keys(section):

@@ -255,6 +255,7 @@ const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 
 func _show_skills() -> void:
 	if _skills_overlay:
 		_skills_overlay.queue_free()
+	Skills.fit_to_stars()
 	_skills_overlay = _menu_root(0.97)
 	var vb := VBoxContainer.new()
 	vb.position = Vector2(60, 26)
@@ -304,7 +305,9 @@ func _show_skills() -> void:
 			if s[1] == _skills_tab and int(s[4]) == tier:
 				row.add_child(_skill_card(s))
 		vb.add_child(row)
-	var back := _button("Retour", func() -> void: _skills_overlay.visible = false)
+	var back := _button("Retour", func() -> void:
+		_skills_overlay.visible = false
+		refresh())
 	back.custom_minimum_size = Vector2(200, 40)
 	_style_menu_button(back, false)
 	vb.add_child(back)
@@ -390,7 +393,9 @@ func _show_admin() -> void:
 		var off := _button("Désactiver", func() -> void:
 			Achievements.set_admin(false)
 			Skills.clear_cache()
-			_admin_overlay.visible = false)
+			Skills.fit_to_stars()
+			_admin_overlay.visible = false
+			refresh())
 		off.custom_minimum_size = Vector2(160, 40)
 		_style_menu_button(off, true)
 		hb.add_child(off)
@@ -407,6 +412,7 @@ func _show_admin() -> void:
 				Achievements.set_admin(true)
 				Skills.clear_cache()
 				_admin_overlay.visible = false
+				refresh()
 			else:
 				err.text = "Mot de passe incorrect."
 		pw.text_submitted.connect(check)
@@ -978,8 +984,13 @@ func refresh() -> void:
 	_gold_label.text = "Or : %d" % main.gold
 	_lives_label.text = "Vies : %d" % main.lives
 	_wave_label.text = "Niveau %d · Vague %d/%d" % [main.level["index"] + 1, main.wave_index, main.total_waves()]
+	var n := 1
 	for kind in _tower_buttons:
 		var b: Button = _tower_buttons[kind]
+		# Prix et disponibilité suivent les compétences achetées et le mode admin.
+		b.text = "%d. %s (%d or)" % [n, GameData.TOWERS[kind]["name"], Skills.cost(kind)]
+		b.visible = main.tower_available(kind)
+		n += 1
 		b.set_pressed_no_signal(main.build_kind == kind)
 		b.disabled = main.game_over or main.gold < Skills.cost(kind)
 	var tw = main.selected_tower

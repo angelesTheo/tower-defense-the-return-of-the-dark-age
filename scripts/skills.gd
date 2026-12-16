@@ -59,7 +59,7 @@ const LIST := [
 	["po_portee", "poison", "Fioles légères", "+10 % de portée.", 1, [], {"range": 0.1}],
 	["po_duree", "poison", "Venin tenace", "Le poison dure 1,5 s de plus.", 1, ["po_degats"], {"poison_time": 1.5}],
 	["po_zone", "poison", "Grandes fioles", "+20 % de zone d'éclaboussure.", 2, ["po_portee"], {"splash": 0.2}],
-	["po_corrosion", "poison", "Corrosion", "Les ennemis empoisonnés subissent 15 % de dégâts en plus de toutes les tours.", 2, ["po_degats"], {"corrode": 0.15}],
+	["po_corrosion", "poison", "Corrosion", "Les ennemis empoisonnés subissent 15 % de dégâts en plus des autres tours.", 2, ["po_degats"], {"corrode": 0.15}],
 	["po_prix", "poison", "Apothicaires", "Construction 15 % moins chère.", 2, [], {"cost": 0.15}],
 	["po_contagion", "poison", "Contagion", "Un ennemi empoisonné qui meurt transmet le poison à ses voisins.", 2, ["po_duree"], {"contagion": 60.0}],
 	["po_acide", "poison", "Acide", "Corrosion renforcée : +15 % de dégâts subis en plus.", 3, ["po_corrosion"], {"corrode": 0.15}],
@@ -118,6 +118,15 @@ static func buy(id: String) -> bool:
 	Achievements._data().set_value("competences", id, true)
 	_mods_cache.clear()
 	Achievements.save()
+	return true
+
+
+## Si les étoiles dépensées dépassent celles disponibles (mode admin désactivé
+## après des achats), toutes les compétences sont rendues.
+static func fit_to_stars() -> bool:
+	if stars_left() >= 0:
+		return false
+	reset()
 	return true
 
 

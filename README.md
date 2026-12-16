@@ -241,6 +241,16 @@ est perdue, et qu'un joueur automatique simple gagne le premier niveau.
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 29 3
 ```
 
+```
+godot --headless --fixed-fps 60 --path . -s tests/skills_test.gd
+```
+
+Vérifie l'arbre de compétences (environ 330 contrôles) : données (10 compétences par tour,
+prérequis valides, descriptions conformes aux effets, chaque compétence a un effet réel),
+règles d'achat (étoiles, prérequis, tours verrouillées, réinitialisation, mode admin),
+sauvegarde sur disque, et effets en partie (prix, portée, ralentissement, critique,
+étourdissement et immunité, volée, poison, corrosion, contagion, onde de choc).
+
 Le joueur de référence (`tests/smart_bot.gd`) joue les niveaux 1 à 30 (vitesse x3) et doit tous
 les gagner. À chaque instant il compare toutes les constructions et améliorations possibles et
 choisit la plus rentable (dégâts utiles contre les prochaines vagues × part du chemin couverte ÷
