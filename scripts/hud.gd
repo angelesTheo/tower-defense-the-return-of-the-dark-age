@@ -138,6 +138,28 @@ func _build_countdown() -> void:
 	add_child(_countdown)
 
 
+## Bandeau « Victoire ! » ou « Le château est tombé » juste avant l'écran de fin.
+func show_end_banner(won: bool) -> void:
+	_countdown.visible = false
+	var l := _label("Victoire !" if won else "Le château est tombé…", 64 if won else 52,
+		GOLD if won else Color(0.9, 0.35, 0.3))
+	l.add_theme_color_override("font_outline_color", Color(0.15, 0.06, 0.02))
+	l.add_theme_constant_override("outline_size", 12)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.position = Vector2(0, 250)
+	l.size = Vector2(PANEL_X, 100)
+	l.pivot_offset = Vector2(PANEL_X / 2.0, 50)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.modulate.a = 0.0
+	l.scale = Vector2.ONE * 0.7
+	add_child(l)
+	var t := create_tween().set_parallel()
+	t.tween_property(l, "modulate:a", 1.0, 0.5).set_delay(0.4)
+	t.tween_property(l, "scale", Vector2.ONE, 0.6).set_delay(0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.chain().tween_interval(1.1)
+	t.chain().tween_callback(l.queue_free)
+
+
 # --- Succès ---------------------------------------------------------------
 
 func _build_achievement_banner() -> void:

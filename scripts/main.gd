@@ -32,6 +32,8 @@ const PATH_Y := 0.2
 
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
+## Secondes entre la fin du combat et l'écran de victoire ou de défaite.
+const END_SCREEN_DELAY := 2.2
 
 ## Données du niveau en cours (chemin, château, vagues, chapitre…), voir levels.gd.
 var level: Dictionary = {}
@@ -587,9 +589,17 @@ func _finish(won: bool) -> void:
 	selected_tower = null
 	_update_indicators()
 	Engine.time_scale = 1.0
-	get_tree().paused = true
-	hud.show_end(won)
 	state_changed.emit()
+	# Courte pause avant l'écran de fin : on voit tomber le dernier ennemi
+	# (ou le château céder) et un bandeau annonce le résultat.
+	if hud:
+		hud.show_end_banner(won)
+	get_tree().create_timer(END_SCREEN_DELAY, true, false, true).timeout.connect(_show_end_screen)
+
+
+func _show_end_screen() -> void:
+	get_tree().paused = true
+	hud.show_end(victory)
 
 
 ## Succès obtenus : bandeau à l'écran et rappel en fin de niveau.
