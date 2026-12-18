@@ -249,9 +249,28 @@ func _build_path() -> void:
 		water[t] = true
 		blocked[t] = true
 	var c: Rect2i = level["castle"]
+	# Le château est recentré sur l'arrivée du chemin (voir castle_shift) : il déborde
+	# alors d'une demi-case, et ces cases ne peuvent plus recevoir de tour.
+	var shift := castle_shift()
+	var over := Vector2i(int(signf(shift.x)), int(signf(shift.y)))
 	for x in range(c.position.x, c.end.x):
 		for y in range(c.position.y, c.end.y):
 			blocked[Vector2i(x, y)] = true
+			var t := Vector2i(x, y) + over
+			if not c.has_point(t) and in_map(t) and not path_tiles.has(t):
+				blocked[t] = true
+
+
+## Décalage (en cases) du château par rapport au centre de ses 2x2 cases, pour que
+## sa porte soit dans l'axe de la case où arrive la première voie.
+func castle_shift() -> Vector2:
+	var c: Rect2i = level["castle"]
+	var lane: Array = level["lanes"][0]
+	var e: Vector2i = lane[lane.size() - 1]
+	var p: Vector2i = lane[lane.size() - 2]
+	var diff := Vector2(e) + Vector2(0.5, 0.5) - (Vector2(c.position) + Vector2(c.size) / 2.0)
+	diff = diff.clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
+	return Vector2(0.0, diff.y) if e.x != p.x else Vector2(diff.x, 0.0)
 
 
 func _link(a: Vector2i, b: Vector2i) -> void:

@@ -261,18 +261,19 @@ func _process(delta: float) -> void:
 					break
 		main.sfx.play("arc", 0.12)
 	elif kind == "poison":
-		main.spawn_projectile("flask", muzzle(), target, s["damage"] * boost, s["poison_time"], s["splash"])
+		main.spawn_projectile("flask", muzzle(), target, s["damage"] * boost, s["poison_time"], s["splash"],
+			{"origin": wpos, "reach": s["range"]})
 		main.sfx.play("fiole")
 	elif kind == "mage":
 		_lightning(target, s, boost)
 	elif kind == "bombard":
 		var dmg: float = s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0)
-		main.spawn_projectile("cannonball", muzzle(), target, dmg, pierce, s["splash"], {"stun": s["stun"], "stun_time": s["stun_time"]})
+		main.spawn_projectile("cannonball", muzzle(), target, dmg, pierce, s["splash"], {"stun": s["stun"], "stun_time": s["stun_time"], "origin": wpos, "reach": s["range"]})
 		main.sfx.play("catapulte", 0.06)
 	else:
 		# Catapulte et trébuchet : rocher en cloche, dégâts de zone.
 		main.spawn_projectile("boulder", muzzle(), target, s["damage"] * boost, pierce, s["splash"],
-			{"stun": s["stun"], "stun_time": s["stun_time"]})
+			{"stun": s["stun"], "stun_time": s["stun_time"], "origin": wpos, "reach": s["range"]})
 		main.sfx.play("catapulte", 0.06)
 
 

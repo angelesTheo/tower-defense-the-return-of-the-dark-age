@@ -12,7 +12,8 @@ var target
 var damage := 0.0
 var pierce := 0.0
 var splash := 0.0
-## Effets en plus des compétences (étourdissement des rochers).
+## Effets en plus des compétences (étourdissement des rochers), et pour les tirs
+## en cloche "origin" et "reach" : position et portée de la tour qui a tiré.
 var extra := {}
 
 var _start := Vector3.ZERO
@@ -58,6 +59,13 @@ func _process(delta: float) -> void:
 	# Les deux projectiles suivent leur cible tant qu'elle est en vie.
 	if is_instance_valid(target) and target.alive:
 		_dest_w = target.wpos
+	# Tirs en cloche : la cible peut s'enfuir pendant le vol, mais le projectile
+	# ne retombe jamais au-delà de la portée de sa tour.
+	if extra.has("reach"):
+		var origin: Vector2 = extra["origin"]
+		var reach: float = extra["reach"]
+		if _dest_w.distance_squared_to(origin) > reach * reach:
+			_dest_w = origin + (_dest_w - origin).normalized() * reach
 	_t += delta / _duration
 	if _t >= 1.0:
 		_impact()

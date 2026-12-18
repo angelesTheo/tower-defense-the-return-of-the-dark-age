@@ -85,7 +85,7 @@ l'autre (une ou deux dans les marais, trois dans la citadelle).
 Chaque carte a aussi **son propre décor**, lié à son récit : moulin à vent dont les ailes tournent,
 village, champs, verger, abbaye, cimetière, foire, forge, ruines, engins de siège, cristaux,
 obsidienne, maisons sur pilotis, roseaux, bois mort, campements, barques et pontons, phares,
-colonnades, statues, mausolées, camps de guerre et machines brisées… Le château s'oriente toujours face à l'arrivée du chemin, et le camp ennemi se place
+colonnades, statues, mausolées, camps de guerre et machines brisées… Le château s'oriente toujours face à l'arrivée du chemin, sa porte dans l'axe de la route (il déborde alors d'une demi-case, où l'on ne peut pas bâtir), et le camp ennemi se place
 à l'entrée principale.
 
 Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), `check.py`

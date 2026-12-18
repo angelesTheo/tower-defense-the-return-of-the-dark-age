@@ -335,6 +335,20 @@ func _test_effects() -> void:
 	check(not a.alive, "ennemi empoisonné tué")
 	check(b.is_poisoned(), "Contagion : le voisin est empoisonné")
 	check(not c.is_poisoned(), "Contagion : un ennemi éloigné ne l'est pas")
+	# La contagion ne saute qu'une fois : le voisin contaminé ne la transmet pas.
+	var f = _enemy_near(m, po)
+	f.wpos = b.wpos + Vector2(20, 0)
+	b.take_damage(b.hp + 10.0, 1.0)
+	check(not f.is_poisoned(), "Contagion : le poison transmis ne se transmet pas à nouveau")
+	# Une fiole qui poursuit un ennemi en fuite retombe au plus à la portée de la tour.
+	var g = _enemy_near(m, po)
+	var reach: float = Skills.stats("poison", 0)["range"]
+	m.spawn_projectile("flask", Vector3.ZERO, g, 1.0, 1.0, 10.0, {"origin": po.wpos, "reach": reach})
+	var flask = m._fx.get_child(m._fx.get_child_count() - 1)
+	g.wpos = po.wpos + Vector2(reach * 3.0, 0)
+	flask._process(0.01)
+	check(flask._dest_w.distance_to(po.wpos) <= reach + 0.01, "Fiole : ne retombe pas hors de portée (%.0f px)" % flask._dest_w.distance_to(po.wpos))
+	flask.queue_free()
 
 	# Onde de choc de la catapulte (rocher).
 	var cat = _build(m, "catapult")

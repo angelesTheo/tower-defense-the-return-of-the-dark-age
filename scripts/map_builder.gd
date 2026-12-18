@@ -498,7 +498,8 @@ static func _build_surroundings(main, world: Node3D, rng: RandomNumberGenerator,
 static func _build_castle(main, world: Node3D) -> void:
 	var c: Rect2i = main.level["castle"]
 	var pivot := Node3D.new()
-	pivot.position = Vector3(c.position.x + c.size.x / 2.0, 0.2, c.position.y + c.size.y / 2.0)
+	var shift: Vector2 = main.castle_shift()
+	pivot.position = Vector3(c.position.x + c.size.x / 2.0 + shift.x, 0.2, c.position.y + c.size.y / 2.0 + shift.y)
 	# Sens d'arrivée de la première voie : la porte lui fait face.
 	var lane: Array = main.level["lanes"][0]
 	var d: Vector2i = lane[lane.size() - 1] - lane[lane.size() - 2]

@@ -69,7 +69,7 @@ const LIST := [
 	["po_zone", "poison", "Grandes fioles", "+20 % de zone d'éclaboussure.", 2, ["po_portee"], {"splash": 0.2}],
 	["po_corrosion", "poison", "Corrosion", "Les ennemis empoisonnés subissent 15 % de dégâts en plus des autres tours.", 2, ["po_degats"], {"corrode": 0.15}],
 	["po_prix", "poison", "Apothicaires", "Construction 15 % moins chère.", 2, [], {"cost": 0.15}],
-	["po_contagion", "poison", "Contagion", "Un ennemi empoisonné qui meurt transmet le poison à ses voisins.", 2, ["po_duree"], {"contagion": 60.0}],
+	["po_contagion", "poison", "Contagion", "Un ennemi empoisonné par une fiole qui meurt transmet le poison à ses voisins (une seule fois).", 2, ["po_duree"], {"contagion": 60.0}],
 	["po_acide", "poison", "Acide", "Corrosion renforcée : +15 % de dégâts subis en plus.", 3, ["po_corrosion"], {"corrode": 0.15}],
 	["po_peste", "poison", "Peste noire", "+25 % de dégâts du poison et +15 % de zone.", 4, ["po_contagion", "po_zone"], {"dmg": 0.25, "splash": 0.15}],
 	["po_maitre", "poison", "Grand alchimiste", "Améliorations 20 % moins chères, lancent 10 % plus vite.", 4, ["po_prix"], {"upgrade": 0.2, "rate": 0.1}],

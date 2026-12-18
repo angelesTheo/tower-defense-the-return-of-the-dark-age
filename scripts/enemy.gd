@@ -137,6 +137,8 @@ var _walk_name := ""
 var _anim_speed := 1.0
 var _poison_dps := 0.0
 var _poison_timer := 0.0
+## Vrai si le poison vient d'une fiole (il peut alors se transmettre par contagion).
+var _poison_spreads := false
 var _poison_fx: MeshInstance3D
 
 
@@ -407,9 +409,13 @@ func take_damage(amount: float, pierce: float, magic := false) -> void:
 
 
 ## Empoisonne l'ennemi : dégâts continus qui ignorent l'armure.
-func apply_poison(dps: float, duration: float) -> void:
+func apply_poison(dps: float, duration: float, spreads := true) -> void:
 	if not alive:
 		return
+	# Seul le poison d'une fiole se transmet : celui reçu par contagion s'arrête là,
+	# sinon il ferait le tour de la vague, loin de toute tour.
+	if spreads or _poison_timer <= 0.0:
+		_poison_spreads = spreads
 	if ethereal:
 		dps *= GameData.ETHEREAL_FACTOR
 	_poison_dps = maxf(_poison_dps, dps)
@@ -440,10 +446,10 @@ func _lose_hp(amount: float) -> void:
 func _die() -> void:
 	alive = false
 	# Contagion (arbre de l'alchimiste) : le poison passe aux ennemis voisins.
-	if is_poisoned() and Skills.contagion() > 0.0:
+	if is_poisoned() and _poison_spreads and Skills.contagion() > 0.0:
 		for other in _main.enemies_in_range(wpos, Skills.contagion()):
 			if other != self:
-				other.apply_poison(_poison_dps * 0.7, 2.5)
+				other.apply_poison(_poison_dps * 0.7, 2.5, false)
 	died.emit(self)
 	# Tour de siège : les soldats cachés à l'intérieur sautent à terre.
 	var d: Dictionary = GameData.ENEMIES[kind]
