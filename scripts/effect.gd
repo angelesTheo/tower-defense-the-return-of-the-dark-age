@@ -6,6 +6,8 @@ const Kit := preload("res://scripts/mesh_kit.gd")
 var kind := "blast"
 var value := 0
 var main
+## Éclair : points 3D (dans le repère de la scène) à relier.
+var points: Array = []
 var _t := 0.0
 var _duration := 0.6
 var _node: Node3D
@@ -14,6 +16,37 @@ var _mat: StandardMaterial3D
 
 func _ready() -> void:
 	match kind:
+		"bolt":
+			_duration = 0.22
+			var im := ImmediateMesh.new()
+			_mat = StandardMaterial3D.new()
+			_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_mat.albedo_color = Color(0.7, 0.9, 1.0, 1.0)
+			_mat.emission_enabled = true
+			_mat.emission = Color(0.5, 0.8, 1.0)
+			# Ligne brisée qui zigzague entre chaque point, tracée deux fois
+			# (légèrement décalée) pour paraître plus épaisse.
+			im.surface_begin(Mesh.PRIMITIVE_LINES, _mat)
+			for pass_i in 2:
+				for k in range(1, points.size()):
+					var a: Vector3 = points[k - 1]
+					var b: Vector3 = points[k]
+					var prev := a
+					for j in range(1, 6):
+						var p := a.lerp(b, j / 5.0)
+						if j < 5:
+							p += Vector3(randf_range(-0.08, 0.08), randf_range(-0.06, 0.06), randf_range(-0.08, 0.08))
+						var off := Vector3(0, 0.015 * pass_i, 0)
+						im.surface_add_vertex(prev + off)
+						im.surface_add_vertex(p + off)
+						prev = p
+			im.surface_end()
+			var mi := MeshInstance3D.new()
+			mi.mesh = im
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			_node = mi
 		"coin":
 			var l := Label3D.new()
 			l.text = "+%d" % value
@@ -56,6 +89,9 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 	var a := 1.0 - _t
+	if kind == "bolt":
+		_mat.albedo_color.a = a
+		return
 	if kind == "coin":
 		_node.position.y = 0.7 + _t * 0.6
 		(_node as Label3D).modulate.a = a

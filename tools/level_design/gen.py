@@ -2,7 +2,9 @@
 import random, maps, check
 FOOT = {"mill":(2,2),"village":(3,2),"field":(2,2),"orchard":(3,2),"woodcutters":(2,2),"range":(2,1),
         "watch":(1,1),"rocks":(2,1),"grove":(2,2),"stones":(3,3),"siege":(3,2),"abbey":(2,2),"graves":(3,2),
-        "crystals":(2,2),"fair":(3,2),"ruins":(3,2),"forge":(2,2),"obsidian":(2,2),"pond":(2,1)}
+        "crystals":(2,2),"fair":(3,2),"ruins":(3,2),"forge":(2,2),"obsidian":(2,2),"pond":(2,1),
+        "stilts":(3,2),"reeds":(2,1),"deadwood":(2,2),"camp":(2,2),"warcamp":(3,2),"wreck":(3,2),"boat":(3,2),
+        "lighthouse":(1,1),"columns":(3,2),"statue":(1,1),"mausoleum":(2,2)}
 DECOR = {
  1:["woodcutters","range","watch","rocks"], 2:[("mill",(8,4)),"field","pond","woodcutters"], 3:["watch","rocks","grove","pond"],
  4:["village","village","field","grove"], 5:["stones","grove","rocks"], 6:["siege","range","grove"],
@@ -14,6 +16,41 @@ DECOR = {
  22:["ruins","watch","rocks"], 23:["graves","rocks","crystals"], 24:["forge","ruins","crystals"],
  25:["graves","graves","ruins"], 26:["graves","crystals","rocks"], 27:["crystals","crystals","rocks"],
  28:["stones","crystals","ruins"], 29:["obsidian","crystals","ruins"], 30:["obsidian","crystals","graves"],
+ # Chapitre 4 : Marais de Morteval
+ 31:["reeds","deadwood","reeds","grove"], 32:["stilts","reeds","deadwood"], 33:["reeds","graves","deadwood"],
+ 34:["crystals","stilts","reeds"], 35:["graves","reeds","pond","deadwood"], 36:["stones","reeds","deadwood"],
+ 37:["camp","grove","reeds"], 38:["mill","pond","reeds"], 39:["reeds","reeds","stilts","deadwood"],
+ 40:["ruins","graves","deadwood","reeds"],
+ # Chapitre 5 : Cols de Givre
+ 41:["grove","rocks","camp"], 42:["field","camp","grove"], 43:["siege","rocks","grove"],
+ 44:["forge","camp","rocks"], 45:["rocks","grove","siege"], 46:["rocks","rocks","watch"],
+ 47:["rocks","rocks","grove","rocks"], 48:["abbey","grove","stones"], 49:["siege","rocks","grove"],
+ 50:["siege","forge","rocks"],
+ # Chapitre 6 : Côte des Naufrageurs
+ 51:["rocks","lighthouse","grove"], 52:["boat","village","field"], 53:["boat","graves","woodcutters"],
+ 54:["lighthouse","rocks","boat"], 55:["boat","rocks","camp"], 56:["boat","woodcutters","siege"],
+ 57:["graves","lighthouse","rocks"], 58:["rocks","rocks","boat"], 59:["boat","lighthouse","wreck"],
+ 60:["boat","graves","wreck"],
+ # Chapitre 7 : Ruines de l'Ancien Royaume
+ 61:["columns","statue","ruins"], 62:["columns","columns","rocks"], 63:["ruins","statue","columns"],
+ 64:["stones","columns","statue"], 65:["columns","pond","ruins"], 66:["abbey","columns","orchard"],
+ 67:["statue","statue","statue","orchard"], 68:["ruins","graves","columns"], 69:["columns","statue","obsidian"],
+ 70:["ruins","columns","statue","statue"],
+ # Chapitre 8 : Cimetière des Rois
+ 71:["graves","mausoleum","deadwood"], 72:["statue","statue","graves"], 73:["abbey","graves","deadwood"],
+ 74:["mausoleum","graves","ruins"], 75:["mausoleum","statue","graves"], 76:["graves","pond","deadwood"],
+ 77:["graves","graves","statue"], 78:["graves","woodcutters","mausoleum"], 79:["mausoleum","graves","deadwood"],
+ 80:["mausoleum","graves","deadwood","statue"],
+ # Chapitre 9 : Plaines Brûlées
+ 81:["warcamp","wreck","rocks"], 82:["wreck","warcamp","rocks"], 83:["ruins","wreck","deadwood"],
+ 84:["mill","field","wreck"], 85:["warcamp","wreck","statue"], 86:["warcamp","camp","fair"],
+ 87:["wreck","wreck","forge"], 88:["deadwood","wreck","graves"], 89:["warcamp","wreck","siege"],
+ 90:["warcamp","wreck","obsidian"],
+ # Chapitre 10 : Citadelle des Ténèbres
+ 91:["obsidian","crystals","rocks"], 92:["ruins","crystals","obsidian"], 93:["camp","obsidian","crystals"],
+ 94:["forge","forge","crystals"], 95:["obsidian","wreck","crystals"], 96:["crystals","crystals","deadwood"],
+ 97:["statue","statue","statue","obsidian"], 98:["stones","crystals","columns"], 99:["crystals","stones","obsidian"],
+ 100:["obsidian","crystals","statue","statue"],
 }
 def place(n, d):
     errs, tiles, river, castle, lens = check.check(n, d)
@@ -55,7 +92,7 @@ lines = ["## Tracés, décor et château de chaque niveau, dessinés à la main 
          "## rivers : rivières (polylignes) ; lakes : lacs (x, y, largeur, hauteur) ;",
          "## decor : scènes du décor [type, case en haut à gauche] (voir map_builder.gd).",
          "const LAYOUTS := ["]
-for n in range(1, 31):
+for n in range(1, 101):
     d = maps.L[n]
     decor, water = place(n, d)
     lanes = ", ".join("[" + ", ".join(v(t) for t in lane) + "]" for lane in d["lanes"])
@@ -69,7 +106,7 @@ for n in range(1, 31):
 lines.append("]")
 open("layouts.gd.txt","w").write("\n".join(lines)+"\n")
 # Aperçu avec décor
-for n in range(1, 31):
+for n in range(1, 101):
     d = maps.L[n]; decor, water = place(n, d)
     errs, tiles, river, castle, lens = check.check(n, d)
     grid = {}

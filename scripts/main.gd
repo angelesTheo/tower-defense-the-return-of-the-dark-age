@@ -120,19 +120,34 @@ func _ready() -> void:
 # --- Scène : caméra, lumière, environnement -------------------------------
 
 ## Ambiance lumineuse de chaque chapitre : forêt claire, automne doré, terres de cendre.
-const MOODS := [
-	{"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9), "sky_bottom": Color(0.3, 0.38, 0.45),
+## Ciel et lumière de chaque paysage.
+const MOODS := {
+	"forest": {"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9), "sky_bottom": Color(0.3, 0.38, 0.45),
 		"ambient": Color(0.62, 0.66, 0.75), "ambient_energy": 0.55, "sun": Color(1.0, 0.96, 0.88), "sun_energy": 1.0},
-	{"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58), "sky_bottom": Color(0.4, 0.33, 0.3),
+	"autumn": {"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58), "sky_bottom": Color(0.4, 0.33, 0.3),
 		"ambient": Color(0.68, 0.64, 0.62), "ambient_energy": 0.55, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 1.0},
-	{"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
+	"ash": {"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
 		"ambient": Color(0.56, 0.52, 0.66), "ambient_energy": 0.6, "sun": Color(0.95, 0.82, 0.86), "sun_energy": 0.9},
-]
+	"swamp": {"sky_top": Color(0.32, 0.4, 0.36), "horizon": Color(0.62, 0.68, 0.58), "sky_bottom": Color(0.25, 0.3, 0.26),
+		"ambient": Color(0.6, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(0.92, 0.95, 0.85), "sun_energy": 0.85},
+	"snow": {"sky_top": Color(0.5, 0.62, 0.82), "horizon": Color(0.88, 0.92, 0.98), "sky_bottom": Color(0.6, 0.65, 0.72),
+		"ambient": Color(0.7, 0.74, 0.82), "ambient_energy": 0.6, "sun": Color(1.0, 0.98, 0.95), "sun_energy": 0.95},
+	"coast": {"sky_top": Color(0.3, 0.58, 0.88), "horizon": Color(0.78, 0.88, 0.94), "sky_bottom": Color(0.3, 0.45, 0.55),
+		"ambient": Color(0.64, 0.68, 0.74), "ambient_energy": 0.55, "sun": Color(1.0, 0.97, 0.9), "sun_energy": 1.05},
+	"ruins": {"sky_top": Color(0.4, 0.6, 0.85), "horizon": Color(0.98, 0.88, 0.7), "sky_bottom": Color(0.45, 0.4, 0.32),
+		"ambient": Color(0.7, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(1.0, 0.93, 0.8), "sun_energy": 1.05},
+	"graveyard": {"sky_top": Color(0.1, 0.12, 0.22), "horizon": Color(0.36, 0.4, 0.55), "sky_bottom": Color(0.1, 0.1, 0.14),
+		"ambient": Color(0.5, 0.55, 0.7), "ambient_energy": 0.65, "sun": Color(0.75, 0.82, 1.0), "sun_energy": 0.75},
+	"burnt": {"sky_top": Color(0.25, 0.16, 0.14), "horizon": Color(0.85, 0.42, 0.2), "sky_bottom": Color(0.2, 0.12, 0.1),
+		"ambient": Color(0.66, 0.56, 0.5), "ambient_energy": 0.6, "sun": Color(1.0, 0.78, 0.6), "sun_energy": 0.95},
+	"citadel": {"sky_top": Color(0.08, 0.05, 0.12), "horizon": Color(0.45, 0.15, 0.3), "sky_bottom": Color(0.06, 0.04, 0.08),
+		"ambient": Color(0.55, 0.48, 0.66), "ambient_energy": 0.65, "sun": Color(0.9, 0.75, 0.9), "sun_energy": 0.85},
+}
 
 func _setup_scene() -> void:
 	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	var mood: Dictionary = MOODS[level["chapter"]]
+	var mood: Dictionary = MOODS.get(level["theme"], MOODS["forest"])
 	sky_mat.sky_top_color = mood["sky_top"]
 	sky_mat.sky_horizon_color = mood["horizon"]
 	sky_mat.ground_horizon_color = mood["horizon"]
@@ -528,7 +543,7 @@ func _process(delta: float) -> void:
 		_end_wave()
 
 
-func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0) -> void:
+func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0):
 	var e = EnemyScript.new()
 	# La résistance gagnée à chaque vague plafonne à la 9e vague.
 	var hp_mult: float = (1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)) * level["hp_mult"]
@@ -539,6 +554,16 @@ func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0) -> void:
 	e.reached_end.connect(_on_enemy_escaped)
 	_units.add_child(e)
 	enemies.append(e)
+	return e
+
+
+## Ennemi qui apparaît là où se trouve un autre : morts relevés par un nécromancien,
+## soldats qui sortent d'une tour de siège détruite.
+func spawn_follower(kind: String, source, back := 0.0) -> void:
+	if game_over:
+		return
+	var e = _spawn_enemy(kind, 0, 0.7)
+	e.follow(source, back)
 
 
 func _end_wave() -> void:
@@ -636,6 +661,40 @@ func first_enemy_in_range(pos: Vector2, radius: float):
 	return best
 
 
+## Cible du trébuchet : un nécromancien d'abord, sinon l'ennemi le plus résistant.
+func priority_target(pos: Vector2, radius: float):
+	var best = null
+	var best_score := -1.0
+	for e in enemies_in_range(pos, radius):
+		var score: float = e.hp + (1.0e6 if e.kind == "necromancer" else 0.0)
+		if score > best_score:
+			best_score = score
+			best = e
+	return best
+
+
+## Bonus d'étendard pour une tour : [dégâts en plus, armure ignorée en plus].
+## Seul le meilleur étendard à portée compte.
+func aura_for(tw) -> Array:
+	var best := [0.0, 0.0]
+	for other in towers.values():
+		if other.kind != "banner" or other == tw:
+			continue
+		var s: Dictionary = other.stats()
+		if other.wpos.distance_to(tw.wpos) <= s["range"] and s["aura_dmg"] > best[0]:
+			best = [s["aura_dmg"], s["aura_pierce"]]
+	return best
+
+
+## Éclair de la tour de mage, de point en point.
+func spawn_bolt(points: Array) -> void:
+	var fx = EffectScript.new()
+	fx.kind = "bolt"
+	fx.points = points
+	fx.main = self
+	_fx.add_child(fx)
+
+
 func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float, extra := {}) -> void:
 	var p = ProjectileScript.new()
 	_fx.add_child(p)
@@ -705,7 +764,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			cancel_actions()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 				select_build(GameData.TOWER_ORDER[event.keycode - KEY_1])
 			# Raccourcis du mode admin : G = +1000 or, V = victoire immédiate.
 			KEY_G:

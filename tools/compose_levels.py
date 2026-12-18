@@ -1,4 +1,4 @@
-"""Compose une musique originale différente pour chacun des 30 niveaux.
+"""Compose une musique originale différente pour chacun des 100 niveaux.
 
 Chaque niveau reçoit une boucle de 16 mesures tirée d'une graine fixe : tonalité,
 mode, tempo, suite d'accords, mélodie, instrument soliste et rythme changent
@@ -6,7 +6,11 @@ d'un niveau à l'autre, avec une couleur propre à chaque chapitre :
   - chapitre 1 (Forêt de Brumeval) : modes clairs, flûte, tempo allant ;
   - chapitre 2 (Marches d'Automne) : modes mineurs, vièle, tambourin ;
   - chapitre 3 (Terres de Cendre) : phrygien et mineur harmonique, chalumeau
-    et cor graves, tambours de guerre, tempo lent.
+    et cor graves, tambours de guerre, tempo lent ;
+  - chapitres 4 à 10 : marais (dorien, cor et flûte, lent), cols de givre (éolien,
+    cor), côte (mixolydien, vièle, allant), ruines (mineur harmonique, chalumeau),
+    cimetière (phrygien, très lent), plaines brûlées (rapide et martial) et
+    citadelle (phrygien, cor grave).
 Le dernier niveau de chaque chapitre (boss) est plus rapide et plus percussif.
 
 Les instruments de base (luth, flûte, nappe, tambour, réverbération) viennent de
@@ -28,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compose_music as cm  # noqa: E402
 
 SR = cm.SR
-LEVELS = 30
+LEVELS = 100
 PER_CHAPTER = 10
 
 MODES = {
@@ -47,6 +51,20 @@ CHAPTERS = [
      "leads": ["fiddle", "fiddle", "flute", "shawm"], "roots": [45, 47, 50, 52, 48]},
     {"modes": ["phrygien", "harmonique", "éolien", "phrygien"], "tempo": (64, 78),
      "leads": ["shawm", "horn", "fiddle"], "roots": [45, 43, 46, 48, 50]},
+    {"modes": ["dorien", "éolien", "phrygien", "éolien"], "tempo": (70, 84),
+     "leads": ["flute", "horn", "fiddle"], "roots": [43, 45, 47, 50]},
+    {"modes": ["éolien", "dorien", "ionien", "éolien"], "tempo": (72, 86),
+     "leads": ["horn", "flute", "horn"], "roots": [48, 50, 52, 45]},
+    {"modes": ["mixolydien", "dorien", "ionien", "éolien"], "tempo": (84, 98),
+     "leads": ["fiddle", "flute", "shawm"], "roots": [50, 52, 55, 48]},
+    {"modes": ["harmonique", "dorien", "éolien", "mixolydien"], "tempo": (78, 92),
+     "leads": ["shawm", "fiddle", "horn"], "roots": [47, 45, 52, 50]},
+    {"modes": ["phrygien", "éolien", "harmonique"], "tempo": (60, 72),
+     "leads": ["horn", "fiddle", "shawm"], "roots": [43, 45, 41, 46]},
+    {"modes": ["harmonique", "phrygien", "éolien"], "tempo": (82, 96),
+     "leads": ["shawm", "horn", "fiddle"], "roots": [45, 47, 43, 48]},
+    {"modes": ["phrygien", "harmonique", "phrygien", "éolien"], "tempo": (66, 80),
+     "leads": ["horn", "shawm", "horn"], "roots": [41, 43, 45, 46]},
 ]
 
 # Suites d'accords en degrés de la gamme (0 = tonique), une par phrase de 4 mesures.
@@ -147,7 +165,7 @@ def compose(level):
     length = int(16 * bar * SR)
     lead_name = "shawm" if boss and ch < 2 else spec["leads"][local % len(spec["leads"])]
     lead = LEADS[lead_name]
-    dark = ch == 2 or boss
+    dark = ch in (2, 7, 8, 9) or boss
 
     def note(degree, octave=0):
         o, d = divmod(degree, 7)

@@ -37,6 +37,10 @@ var _body: Node3D
 var _bar_fg: MeshInstance3D
 var _bar_mesh: QuadMesh
 var _bar_w := 0.5
+## Spectre : seuls les dégâts magiques portent pleinement.
+var ethereal := false
+## Nécromancien : temps avant de relever les prochains morts.
+var _raise_timer := 0.0
 
 
 func setup(enemy_kind: String, hp_mult: float, path: PackedVector2Array, main_node) -> void:
@@ -49,13 +53,16 @@ func setup(enemy_kind: String, hp_mult: float, path: PackedVector2Array, main_no
 	armor = d["armor"]
 	reward = d["reward"]
 	lives_cost = d["lives"]
+	ethereal = d.get("ethereal", false)
+	if d.has("raise"):
+		_raise_timer = d["raise"]["every"] * 0.6
 	_path = path
 	wpos = path[0]
 	position = _main.to_3d(wpos)
 	_anim = randf() * 10.0
 	_body = Node3D.new()
 	add_child(_body)
-	var blob_r: float = {"ram": 0.42, "knight": 0.26, "warlord": 0.38, "rider": 0.22}.get(kind, 0.2)
+	var blob_r: float = {"ram": 0.42, "knight": 0.26, "warlord": 0.38, "rider": 0.22, "siege_tower": 0.46, "champion": 0.26, "necromancer": 0.24}.get(kind, 0.2)
 	Kit.blob(self, blob_r)
 	_build_look()
 	if path.size() > 1:
@@ -70,7 +77,28 @@ func head_height() -> float:
 			return 1.05
 		"knight":
 			return 0.68
+		"siege_tower":
+			return 1.0
+		"champion":
+			return 0.74
+		"necromancer":
+			return 0.68
 	return 0.6
+
+
+## Place l'ennemi au même endroit qu'un autre (morts relevés, soldats d'une tour de siège).
+func follow(other, back := 0.0) -> void:
+	_path = other._path
+	_next = other._next
+	wpos = other.wpos
+	progress = maxf(0.0, other.progress - back)
+	# Recule un peu le long du segment courant pour ne pas tous se superposer.
+	if back > 0.0 and _next > 0:
+		var prev: Vector2 = _path[_next - 1]
+		var d := wpos.distance_to(prev)
+		if d > 0.01:
+			wpos = wpos.move_toward(prev, minf(back, d))
+	position = _main.to_3d(wpos)
 
 
 ## Apparence de chaque ennemi : squelettes animés (KayKit Skeletons), chevalier
@@ -82,7 +110,17 @@ const SKINS := {
 	"rider": {"model": "Skeleton_Rogue", "scale": 0.27, "right": "Skeleton_Crossbow", "walk": "Running_A"},
 	"warlord": {"model": "Skeleton_Mage", "scale": 0.44, "right": "Skeleton_Staff", "walk": "Walking_C"},
 	"knight": {"model": "KnightCharacter", "scale": 0.135, "walk": "HumanArmature|Walking", "death": "HumanArmature|Death"},
+	"spectre": {"model": "Skeleton_Rogue", "scale": 0.27, "right": "Skeleton_Blade", "walk": "Running_A", "tint": "ghost"},
+	"necromancer": {"model": "Skeleton_Mage", "scale": 0.31, "right": "Skeleton_Staff", "walk": "Walking_C", "tint": "necro"},
+	"champion": {"model": "Skeleton_Warrior", "scale": 0.37, "right": "Skeleton_Axe", "left": "Skeleton_Shield_Small_A", "walk": "Walking_B", "tint": "gold"},
 }
+## Teintes des nouveaux ennemis : spectre translucide, nécromancien vert, champion doré.
+const TINTS := {
+	"ghost": {"color": Color(0.6, 0.9, 1.0, 0.5), "emission": Color(0.25, 0.55, 0.75)},
+	"necro": {"color": Color(0.55, 0.85, 0.45), "emission": Color(0.05, 0.25, 0.02)},
+	"gold": {"color": Color(1.0, 0.8, 0.4), "emission": Color(0.2, 0.12, 0.0)},
+}
+static var _tint_mats := {}
 ## Hauteur (en mètres) du chevalier FBX à l'échelle 1, rapportée à 1,8 m.
 const KNIGHT_UNIT := 2.8
 const ENEMY_DIR := "res://assets/models/enemies/"
@@ -127,6 +165,8 @@ static func _kaykit_library() -> AnimationLibrary:
 func _build_look() -> void:
 	if kind == "ram":
 		Models.spawn(_body, "castle/siege-ram", Vector3.ZERO, 0.0, 0.42)
+	elif kind == "siege_tower":
+		Models.spawn(_body, "castle/siege-tower", Vector3.ZERO, 0.0, 0.34)
 	else:
 		var skin: Dictionary = SKINS[kind]
 		var is_knight: bool = kind == "knight"
@@ -151,6 +191,8 @@ func _build_look() -> void:
 					att.bone_name = "handslot.r" if side == "right" else "handslot.l"
 					skel.add_child(att)
 					att.add_child(_scene(skin[side] + ".gltf").instantiate())
+		if skin.has("tint"):
+			_tint(model, skin["tint"])
 		_walk_name = skin["walk"]
 		_anim_player.play(_walk_name)
 		_anim_player.seek(randf() * 0.8, true)
@@ -162,8 +204,11 @@ func _build_look() -> void:
 	if kind == "warlord":
 		var aura := Kit.sphere(self, 0.4, Vector3(0, 0.05, 0), Color(0.6, 0.1, 0.9, 0.22), Vector3(1, 0.12, 1))
 		aura.name = "Aura"
+	elif kind == "necromancer":
+		var aura := Kit.sphere(self, 0.3, Vector3(0, 0.05, 0), Color(0.3, 0.95, 0.3, 0.22), Vector3(1, 0.12, 1))
+		aura.name = "Aura"
 	# Barre de vie (deux quads toujours tournés vers la caméra).
-	_bar_w = 0.5 if kind != "ram" and kind != "warlord" else 0.8
+	_bar_w = 0.8 if kind in ["ram", "warlord", "siege_tower"] else 0.5
 	var bg := MeshInstance3D.new()
 	var bgm := QuadMesh.new()
 	bgm.size = Vector2(_bar_w + 0.04, 0.09)
@@ -226,6 +271,27 @@ func _dress_knight(skel: Skeleton3D) -> void:
 			mi.transform = rest.affine_inverse() * Transform3D(Basis(), rest.origin + gear[2])
 
 
+## Recolore un squelette (spectre, nécromancien, champion).
+func _tint(model: Node, tint_name: String) -> void:
+	var t: Dictionary = TINTS[tint_name]
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		for i in mesh.get_surface_count():
+			var src: Material = mesh.surface_get_material(i)
+			if not src is BaseMaterial3D:
+				continue
+			var key := [src, tint_name]
+			if not _tint_mats.has(key):
+				var m: BaseMaterial3D = src.duplicate()
+				m.albedo_color = t["color"]
+				m.emission_enabled = true
+				m.emission = t["emission"]
+				if t["color"].a < 1.0:
+					m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				_tint_mats[key] = m
+			mi.set_surface_override_material(i, _tint_mats[key])
+
+
 ## Taille du personnage par rapport à un humain de 1,8 m.
 func _height_ratio(skin: Dictionary) -> float:
 	return skin["scale"] * (KNIGHT_UNIT if kind == "knight" else 1.0)
@@ -254,7 +320,7 @@ func _face(dir: Vector2, weight: float) -> void:
 		return
 	# Le bélier regarde vers +X ; les personnages vers +Z.
 	var target := atan2(dir.x, dir.y)
-	if kind == "ram":
+	if kind == "ram" or kind == "siege_tower":
 		target -= PI / 2.0
 	rotation.y = lerp_angle(rotation.y, target, weight)
 
@@ -280,6 +346,13 @@ func _process(delta: float) -> void:
 		if _poison_timer <= 0.0:
 			_poison_dps = 0.0
 			_poison_fx.visible = false
+	if _raise_timer > 0.0:
+		_raise_timer -= delta
+		if _raise_timer <= 0.0:
+			var r: Dictionary = GameData.ENEMIES[kind]["raise"]
+			_raise_timer = r["every"]
+			for k in r["count"]:
+				_main.spawn_follower(r["kind"], self, 8.0 + 10.0 * k)
 	var move := speed * _slow_factor * delta * (0.0 if _stun_timer > 0.0 else 1.0)
 	var before := wpos
 	while move > 0.0 and _next < _path.size():
@@ -317,13 +390,16 @@ func _base_scale() -> float:
 
 
 ## Applique des dégâts. "pierce" (0 à 1) = part de l'armure ignorée.
-func take_damage(amount: float, pierce: float) -> void:
+func take_damage(amount: float, pierce: float, magic := false) -> void:
 	if not alive:
 		return
 	# Petit sursaut visuel quand l'ennemi est touché.
 	_hit_flash = 0.08
 	_body.scale = Vector3.ONE * _base_scale() * 1.12
 	var dmg: float = max(1.0, amount - armor * (1.0 - pierce))
+	# Les armes ordinaires traversent les spectres sans presque les blesser.
+	if ethereal and not magic:
+		dmg *= GameData.ETHEREAL_FACTOR
 	# Corrosion (arbre de l'alchimiste) : l'ennemi empoisonné encaisse plus.
 	if is_poisoned():
 		dmg *= 1.0 + Skills.corrode()
@@ -334,6 +410,8 @@ func take_damage(amount: float, pierce: float) -> void:
 func apply_poison(dps: float, duration: float) -> void:
 	if not alive:
 		return
+	if ethereal:
+		dps *= GameData.ETHEREAL_FACTOR
 	_poison_dps = maxf(_poison_dps, dps)
 	_poison_timer = maxf(_poison_timer, duration)
 	if _poison_fx == null:
@@ -367,6 +445,14 @@ func _die() -> void:
 			if other != self:
 				other.apply_poison(_poison_dps * 0.7, 2.5)
 	died.emit(self)
+	# Tour de siège : les soldats cachés à l'intérieur sautent à terre.
+	var d: Dictionary = GameData.ENEMIES[kind]
+	if d.has("spawn_on_death"):
+		var k := 0
+		for ek in d["spawn_on_death"]:
+			for n in d["spawn_on_death"][ek]:
+				_main.spawn_follower(ek, self, 6.0 * k)
+				k += 1
 	_bar_fg.visible = false
 	get_node("BarBg").visible = false
 	if _poison_fx:

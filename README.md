@@ -2,7 +2,7 @@
 
 Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4** (GDScript).
 Les armées du Seigneur des Ténèbres marchent sur votre château : construisez des tours
-le long du chemin et repoussez-les au fil d'une campagne de **3 chapitres et 30 niveaux**,
+le long du chemin et repoussez-les au fil d'une campagne de **10 chapitres et 100 niveaux**,
 chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ![Capture d'écran](docs/capture.png)
@@ -42,16 +42,25 @@ vagues, avec un décompte à l'écran pendant les 5 dernières secondes (arrêt�
 | 1 | La Forêt de Brumeval | forêt verte, ciel clair |
 | 2 | Les Marches d'Automne | feuillages roux, lumière dorée |
 | 3 | Les Terres de Cendre | arbres morts, ciel violet |
+| 4 | Les Marais de Morteval | eaux sombres, roseaux, maisons sur pilotis, brume verte |
+| 5 | Les Cols de Givre | neige, sapins, rivières gelées, ciel pâle |
+| 6 | La Côte des Naufrageurs | herbe dorée, anses turquoise, barques, phares |
+| 7 | Les Ruines de l'Ancien Royaume | herbe sèche, colonnes et statues, lumière chaude |
+| 8 | Le Cimetière des Rois | nuit bleutée, tombes, mausolées |
+| 9 | Les Plaines Brûlées | terre calcinée, camps de guerre, machines brisées, ciel de feu |
+| 10 | La Citadelle des Ténèbres | obsidienne, cristaux noirs, ciel pourpre |
 
-Chaque chapitre compte 10 niveaux et se conclut par un boss (Malgrave le nécromancien, puis le
-Seigneur des Ténèbres). Un court récit précède chaque niveau, et une introduction et une conclusion
+Chaque chapitre compte 10 niveaux et se conclut par un boss (Malgrave le nécromancien, le
+Seigneur des Ténèbres, puis ses généraux : la Reine des Brumes, Vorgrim le Briseur, l'Amiral
+Noyé, le Champion-Roi, le Fossoyeur, le Héraut de la Fin, et enfin le Seigneur renaissant
+avec ses deux ombres au niveau 100). La carte de la campagne montre 3 chapitres par page. Un court récit précède chaque niveau, et une introduction et une conclusion
 encadrent chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
 sauvegardée (`user://progression.cfg`). Après une victoire : **Niveau suivant**, **Rejouer** ou
 **Carte des niveaux**.
 
 ### Level design
 
-Les 30 cartes sont dessinées à la main (`LAYOUTS` dans `scripts/levels.gd`), en s'inspirant des
+Les 30 premières cartes sont dessinées à la main (`LAYOUTS` dans `scripts/levels.gd`), en s'inspirant des
 principes des grands tower defense (Kingdom Rush, Bloons TD, Defense Grid, Fieldrunners) :
 
 - **une idée nouvelle par niveau** : long serpentin pour apprendre, puis rivière et pont, entrée
@@ -66,9 +75,17 @@ principes des grands tower defense (Kingdom Rush, Bloons TD, Defense Grid, Field
 - **la longueur et le nombre de chemins règlent les vagues** : un chemin court ou une carte à
   plusieurs entrées reçoit moins d'ennemis par voie, pour rester jouable.
 
+Les cartes 31 à 100 sont proposées par `tools/level_design/autogen.py`, qui applique les mêmes
+règles (entrées à gauche, en haut ou en bas, jamais de chemin collé à un autre ni le long du bord,
+virages et cases à tours entre deux passages, fourches ou deuxième porte du château, rivières
+franchies par des ponts droits, lacs à l'écart) puis note des milliers d'essais et garde le
+meilleur ; les tracés retenus sont dans `maps.py`. Le nombre d'entrées monte d'un chapitre à
+l'autre (une ou deux dans les marais, trois dans la citadelle).
+
 Chaque carte a aussi **son propre décor**, lié à son récit : moulin à vent dont les ailes tournent,
 village, champs, verger, abbaye, cimetière, foire, forge, ruines, engins de siège, cristaux,
-obsidienne… Le château s'oriente toujours face à l'arrivée du chemin, et le camp ennemi se place
+obsidienne, maisons sur pilotis, roseaux, bois mort, campements, barques et pontons, phares,
+colonnades, statues, mausolées, camps de guerre et machines brisées… Le château s'oriente toujours face à l'arrivée du chemin, et le camp ennemi se place
 à l'entrée principale.
 
 Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), `check.py`
@@ -90,21 +107,27 @@ fait toujours avec les seuls piquiers (sauf en mode admin).
 - **Tour d'archers** (70 or, niveau 3, avec les éclaireurs rapides) : tirs rapides à longue portée, faible contre les armures.
 - **Catapulte** (125 or, niveau 6, avec les chevaliers noirs) : lente, dégâts de zone, perce une grande partie de l'armure.
 - **Alchimiste** (100 or, niveau 8, avec les béliers) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure.
+- **Tour de mage** (130 or, niveau 33, avec les spectres) : éclair magique qui rebondit d'ennemi en ennemi (2 à 4 rebonds, chacun un peu plus faible) ; seule à blesser pleinement les spectres.
+- **Bombarde** (160 or, niveau 43, avec les tours de siège) : canon lent, très gros dégâts sur une cible et éclats autour.
+- **Trébuchet** (180 or, niveau 53, avec les nécromanciens) : très longue portée, vise en priorité les nécromanciens, puis l'ennemi le plus résistant.
+- **Étendard de guerre** (110 or, niveau 63, avec les champions) : ne tire pas ; les tours proches font 20 à 40 % de dégâts en plus et percent mieux l'armure (seul le meilleur étendard compte).
+
+Touches `1` à `8` pour choisir une tour ; le panneau les range sur deux colonnes.
 
 ### Arbre de compétences
 
 L'écran **Compétences** (carte de la campagne) propose 10 compétences passives par tour, sur
 4 paliers (portée, dégâts, cadence, prix, ralentissement, critiques, double tir, étourdissement,
 corrosion, contagion du poison…). Elles s'achètent avec les étoiles gagnées : chaque arbre coûte
-22 étoiles, soit 88 pour les quatre, sur 90 possibles. Certaines demandent une compétence
+22 étoiles, soit 176 pour les huit, sur 300 possibles. Certaines demandent une compétence
 précédente. **Réinitialiser** rend toutes les étoiles, gratuitement, pour essayer un autre
 assortiment. Les compétences d'une tour restent visibles mais verrouillées tant qu'elle n'est
 pas débloquée. Liste et effets : `scripts/skills.gd`.
 
 ### Mode admin (pour tester)
 
-Bouton **Admin** en bas à droite de l'accueil, mot de passe `12345`. Il ouvre les 30 niveaux et
-les quatre tours, ajoute 99 étoiles pour les compétences, et donne deux raccourcis en partie :
+Bouton **Admin** en bas à droite de l'accueil, mot de passe `12345`. Il ouvre les 100 niveaux et
+les huit tours, ajoute 99 étoiles pour les compétences, et donne deux raccourcis en partie :
 `G` pour +1000 pièces d'or, `V` pour gagner le niveau tout de suite. Il reste actif d'une
 partie à l'autre jusqu'à ce qu'on le désactive au même endroit ; la vraie progression n'est pas
 modifiée.
@@ -114,7 +137,15 @@ modifiée.
 Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
 béliers (énormes points de vie) et, à la fin de chaque chapitre, le Seigneur des Ténèbres.
 Les ennemis plus coriaces apparaissent au fil de la campagne (éclaireurs au niveau 3,
-chevaliers noirs au niveau 6, béliers au niveau 8).
+chevaliers noirs au niveau 6, béliers au niveau 8). Puis un nouvel ennemi par chapitre :
+
+- **spectres** (niveau 33) : les armes ordinaires ne leur font que 25 % de dégâts, le poison aussi ;
+- **tours de siège** (niveau 43) : énormes et lentes, très blindées, elles libèrent 4 hommes d'armes en tombant ;
+- **nécromanciens** (niveau 53) : relèvent 2 pillards toutes les 4 secondes tant qu'ils vivent ;
+- **champions** (niveau 63) : armure lourde dorée, il faut percer.
+
+Ces ennemis reviennent ensuite de temps en temps dans les chapitres suivants. Ils réutilisent les
+modèles déjà présents (squelettes recolorés, tour de siège du Castle Kit).
 
 L'armée des Ténèbres est animée (course, marche, chute) : squelettes du pack
 [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) de Kay Lousberg pour les pillards,
@@ -165,7 +196,10 @@ clairières), le premier plan reste bas, de petites scènes racontent quelque ch
 Ténèbres, bûcherons, champ de tir, mare, cabane de guet, éperon rocheux) et de larges clairières
 restent libres le long du chemin pour construire. Les petits détails posés sur l'herbe
 disparaissent quand on construit une tour à leur place. Chaque chapitre recolore les feuillages
-et l'herbe (automne, cendre) et change la lumière et le ciel.
+et l'herbe (automne, cendre, marais, neige, herbe dorée de la côte et des ruines, nuit du
+cimetière, terre brûlée, obsidienne), change l'eau des lacs et des mares, les arbres (sapins sur
+les cols, arbres tordus dans les marais) et la lumière et le ciel (`map_builder.gd` et `MOODS`
+dans `main.gd`).
 
 ## Musique
 
@@ -238,20 +272,22 @@ Le test vérifie la construction, l'amélioration et la revente, le poison, qu'u
 est perdue, et qu'un joueur automatique simple gagne le premier niveau.
 
 ```
-godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 29 3
+godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
 ```
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/skills_test.gd
 ```
 
-Vérifie l'arbre de compétences (environ 330 contrôles) : données (10 compétences par tour,
+Vérifie l'arbre de compétences (environ 640 contrôles) : données (10 compétences par tour,
 prérequis valides, descriptions conformes aux effets, chaque compétence a un effet réel),
 règles d'achat (étoiles, prérequis, tours verrouillées, réinitialisation, mode admin),
 sauvegarde sur disque, et effets en partie (prix, portée, ralentissement, critique,
-étourdissement et immunité, volée, poison, corrosion, contagion, onde de choc).
+étourdissement et immunité, volée, poison, corrosion, contagion, onde de choc), ainsi que les
+nouvelles tours et ennemis (spectres et dégâts magiques, rebonds de l'éclair, étendard,
+cible prioritaire du trébuchet, morts relevés par le nécromancien, soldats de la tour de siège).
 
-Le joueur de référence (`tests/smart_bot.gd`) joue les niveaux 1 à 30 (vitesse x3) et doit tous
+Le joueur de référence (`tests/smart_bot.gd`) joue les niveaux 1 à 100 (vitesse x4) et doit tous
 les gagner. À chaque instant il compare toutes les constructions et améliorations possibles et
 choisit la plus rentable (dégâts utiles contre les prochaines vagues × part du chemin couverte ÷
 prix), ou économise. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
@@ -263,7 +299,8 @@ les points de vie des ennemis et `types` limite les tours (`archer`, `catapult,p
 La difficulté se règle par mesure, comme dans la plupart des tower defense : on cherche la
 **marge** de chaque niveau, c'est-à-dire de combien on peut renforcer les ennemis avant que le
 joueur de référence perde. Cible : environ +50 % au niveau 1, +25 % à la fin du chapitre 1,
-+15 % au chapitre 2, +10 % au chapitre 3, avec un niveau de répit tous les trois niveaux.
++15 % au chapitre 2, +10 % au chapitre 3 et ensuite (un peu plus de marge au début des marais,
+où arrivent les spectres), avec un niveau de répit tous les trois niveaux.
 Les points de vie de chaque niveau sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une
 valeur rend le niveau plus dur. Les tours ont chacune un rôle (archers : rapides et longue
 portée mais faibles contre l'armure ; catapulte : zone et perce-armure ; piquiers : mêlée qui
@@ -271,6 +308,6 @@ ralentit ; alchimiste : poison qui ignore l'armure) et aucune ne gagne seule tou
 
 Depuis l'arbre de compétences, le joueur de référence ne joue qu'avec les tours débloquées au
 niveau mesuré, et achète des compétences avec les étoiles qu'un bon joueur aurait à ce moment
-(2,5 par niveau terminé). Avec ces réglages il gagne les 30 niveaux, souvent en perdant des vies
-dans les chapitres 2 et 3, et perd une partie des niveaux dès que les ennemis ont +10 à +50 %
+(2,5 par niveau terminé). Avec ces réglages il gagne les 100 niveaux, souvent en perdant des vies
+à partir du chapitre 2, et perd une partie des niveaux dès que les ennemis ont +10 à +50 %
 de points de vie : un joueur qui n'investit pas ses étoiles devra recommencer certains niveaux.

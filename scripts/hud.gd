@@ -21,7 +21,14 @@ const GOLD := Color(0.95, 0.75, 0.35)
 ## "tutorial" (premier niveau avec le tutoriel).
 static var start_mode := ""
 ## Couleur de chaque chapitre (forêt, automne, cendre).
-const CHAPTER_COLORS := [Color(0.55, 0.8, 0.45), Color(0.95, 0.6, 0.3), Color(0.75, 0.5, 0.9)]
+const CHAPTER_COLORS := [Color(0.55, 0.8, 0.45), Color(0.95, 0.6, 0.3), Color(0.75, 0.5, 0.9),
+	Color(0.5, 0.78, 0.6), Color(0.65, 0.85, 1.0), Color(0.35, 0.75, 0.9), Color(0.95, 0.8, 0.45),
+	Color(0.62, 0.66, 0.88), Color(1.0, 0.48, 0.3), Color(0.88, 0.38, 0.62)]
+## Noms courts des tours, pour les boutons du panneau (deux par ligne).
+const SHORT_NAMES := {"pikemen": "Piquiers", "archer": "Archers", "catapult": "Catapulte", "poison": "Alchimiste",
+	"mage": "Mage", "bombard": "Bombarde", "trebuchet": "Trébuchet", "banner": "Étendard"}
+## Chapitres affichés par page sur la carte de la campagne.
+const CHAPTERS_PER_PAGE := 3
 
 var main
 
@@ -29,6 +36,7 @@ var _gold_label: Label
 var _lives_label: Label
 var _wave_label: Label
 var _tower_buttons := {}
+var _map_page := -1
 var _info_title: Label
 var _info_text: Label
 var _upgrade_button: Button
@@ -269,7 +277,8 @@ func _close_achievements() -> void:
 
 # --- Arbre de compétences ------------------------------------------------------
 
-const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 0.8, 0.45), "catapult": Color(0.95, 0.65, 0.3), "poison": Color(0.7, 0.9, 0.35)}
+const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 0.8, 0.45), "catapult": Color(0.95, 0.65, 0.3), "poison": Color(0.7, 0.9, 0.35),
+	"mage": Color(0.75, 0.55, 1.0), "bombard": Color(0.9, 0.45, 0.35), "trebuchet": Color(0.85, 0.75, 0.5), "banner": Color(1.0, 0.85, 0.35)}
 
 
 ## Arbre de compétences : un onglet par tour, compétences rangées par palier (prix en
@@ -300,8 +309,10 @@ func _show_skills() -> void:
 	head.add_child(reset)
 	vb.add_child(head)
 	# Onglets : une tour par onglet ; les tours pas encore rencontrées sont verrouillées.
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 10)
+	var tabs := GridContainer.new()
+	tabs.columns = 4
+	tabs.add_theme_constant_override("h_separation", 10)
+	tabs.add_theme_constant_override("v_separation", 6)
 	vb.add_child(tabs)
 	for kind in GameData.TOWER_ORDER:
 		var known := Skills.tower_known(kind)
@@ -531,21 +542,33 @@ func _build_panel() -> void:
 	for k in Skills.TOWER_INTRO:
 		new_here = new_here or Skills.TOWER_UNLOCK[k] == main.level["index"]
 	vb.add_child(_label("Construire  ·  nouvelle tour !" if new_here else "Construire", 16, Color(0.95, 0.75, 0.35)))
+	# Deux boutons par ligne : le panneau garde sa hauteur avec les 8 tours.
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	vb.add_child(grid)
 	var i := 1
 	for kind in GameData.TOWER_ORDER:
 		var d: Dictionary = GameData.TOWERS[kind]
-		var b := _button("%d. %s (%d or)" % [i, d["name"], Skills.cost(kind)], main.select_build.bind(kind))
+		var b := _button(_tower_button_text(kind), main.select_build.bind(kind))
+		b.custom_minimum_size = Vector2(104, 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 14)
 		# La tour qui arrive dans ce niveau est signalée dans le panneau.
 		if Skills.TOWER_UNLOCK[kind] == main.level["index"] and kind != "pikemen":
 			UiSkin.style_button(b, "011", true)
+			# Cadre doré, mais même police que les autres boutons du panneau.
+			b.remove_theme_font_override("font")
 			b.tooltip_text = "Nouvelle tour ! " + d["desc"]
 		# Les tours pas encore débloquées dans la campagne n'apparaissent pas.
 		b.visible = main.tower_available(kind)
 		b.toggle_mode = true
 		if b.tooltip_text == "":
 			b.tooltip_text = d["desc"]
+		b.tooltip_text = "%s (touche %d)\n%s" % [d["name"], i, b.tooltip_text]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		vb.add_child(b)
+		grid.add_child(b)
 		_tower_buttons[kind] = b
 		i += 1
 	vb.add_child(HSeparator.new())
@@ -1006,13 +1029,11 @@ func refresh() -> void:
 	_gold_label.text = "Or : %d" % main.gold
 	_lives_label.text = "Vies : %d" % main.lives
 	_wave_label.text = "Niveau %d · Vague %d/%d" % [main.level["index"] + 1, main.wave_index, main.total_waves()]
-	var n := 1
 	for kind in _tower_buttons:
 		var b: Button = _tower_buttons[kind]
 		# Prix et disponibilité suivent les compétences achetées et le mode admin.
-		b.text = "%d. %s (%d or)" % [n, GameData.TOWERS[kind]["name"], Skills.cost(kind)]
+		b.text = _tower_button_text(kind)
 		b.visible = main.tower_available(kind)
-		n += 1
 		b.set_pressed_no_signal(main.build_kind == kind)
 		b.disabled = main.game_over or main.gold < Skills.cost(kind)
 	var tw = main.selected_tower
@@ -1051,7 +1072,13 @@ func refresh() -> void:
 	_pause_button.text = "Reprendre" if get_tree().paused and not main.game_over and not _menu_open() else "Pause"
 
 
+func _tower_button_text(kind: String) -> String:
+	return "%d %s %d" % [GameData.TOWER_ORDER.find(kind) + 1, SHORT_NAMES[kind], Skills.cost(kind)]
+
+
 func _stats_text(_kind: String, s: Dictionary) -> String:
+	if s.has("aura_dmg"):
+		return "Ne tire pas : renforce les tours proches\nDégâts : +%d %%   Armure ignorée : +%d %%\nPortée : %d" % [int(round(s["aura_dmg"] * 100)), int(round(s["aura_pierce"] * 100)), s["range"]]
 	if s.has("poison_time"):
 		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
 	var t := "Dégâts : %d   Portée : %d\nCadence : %.2f s" % [s["damage"], s["range"], s["rate"]]
@@ -1059,6 +1086,11 @@ func _stats_text(_kind: String, s: Dictionary) -> String:
 		t += "\nZone : %d" % s["splash"]
 	if s.has("slow"):
 		t += "\nRalentit à %d %%" % int(s["slow"] * 100)
+	if s.has("chain"):
+		t += "\nRebonds : %d (%d %% de force gardée)" % [int(s["chain"]), int(round(s["falloff"] * 100))]
+		t += "\nMagique : blesse les spectres"
+	if s.get("frost", 0.0) > 0.0:
+		t += "\nGivre : ralentit de %d %%" % int(round(s["frost"] * 100))
 	if s.get("crit", 0.0) > 0.0:
 		t += "\nCritique : %d %%" % int(s["crit"] * 100)
 	if s.get("stun", 0.0) > 0.0:
@@ -1127,10 +1159,39 @@ func _show_map() -> void:
 	if Achievements.is_admin():
 		head.add_child(_label("Mode admin", 15, Color(1.0, 0.45, 0.35)))
 	vb.add_child(head)
+	# Une page de 3 chapitres ; on ouvre celle du prochain niveau à jouer.
+	var pages := ceili(float(Levels.CHAPTERS.size()) / CHAPTERS_PER_PAGE)
+	if _map_page < 0:
+		_map_page = int(Levels.chapter_of(mini(done, Levels.count() - 1)) / CHAPTERS_PER_PAGE)
+	_map_page = clampi(_map_page, 0, pages - 1)
+	var first_ch := _map_page * CHAPTERS_PER_PAGE
+	var last_ch := mini(first_ch + CHAPTERS_PER_PAGE, Levels.CHAPTERS.size()) - 1
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 14)
+	vb.add_child(nav)
+	var prev := _button("‹ Chapitres précédents", func() -> void:
+		_map_page -= 1
+		_show_map())
+	prev.custom_minimum_size = Vector2(230, 32)
+	prev.disabled = _map_page == 0
+	_style_menu_button(prev, false)
+	nav.add_child(prev)
+	var pl := _label("Chapitres %d à %d  ·  page %d / %d" % [first_ch + 1, last_ch + 1, _map_page + 1, pages] if last_ch > first_ch else "Chapitre %d  ·  page %d / %d" % [first_ch + 1, _map_page + 1, pages], 16, Color(0.85, 0.8, 0.7))
+	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	nav.add_child(pl)
+	var nxt := _button("Chapitres suivants ›", func() -> void:
+		_map_page += 1
+		_show_map())
+	nxt.custom_minimum_size = Vector2(230, 32)
+	nxt.disabled = _map_page >= pages - 1
+	_style_menu_button(nxt, false)
+	nav.add_child(nxt)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 18)
 	vb.add_child(cols)
-	for ch in Levels.CHAPTERS.size():
+	for ch in range(first_ch, last_ch + 1):
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(374, 0)
 		card.add_theme_stylebox_override("panel", _card_style(CHAPTER_COLORS[ch]))

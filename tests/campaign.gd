@@ -1,6 +1,6 @@
 ## Équilibrage de la campagne : le joueur automatique de simulate.gd joue
 ## chaque niveau et doit le gagner.
-## Lancement : godot --headless --fixed-fps 60 --path . -s tests/campaign.gd [-- premier dernier vitesse pv]
+## Lancement : godot --headless --fixed-fps 60 --path . -s tests/campaign.gd [-- premier dernier vitesse pv types série]
 ## « pv » multiplie les points de vie des ennemis : sert à mesurer la marge du joueur
 ## (plus le bot gagne encore avec des ennemis renforcés, plus le niveau est facile).
 extends "res://tests/simulate.gd"
@@ -32,8 +32,10 @@ func _run() -> void:
 	var first := int(args[0]) if args.size() > 0 else 0
 	var last := int(args[1]) if args.size() > 1 else Levels.count() - 1
 	# 5e argument : types de tours autorisés, séparés par des virgules (ex. "archer").
-	if args.size() > 4:
+	if args.size() > 4 and args[4] != "all":
 		SmartBot.allowed = Array(args[4].split(","))
+	# 6e argument : série de tirages aléatoires (coups critiques, étourdissements…).
+	var series := int(args[5]) if args.size() > 5 else 0
 	load("res://scripts/achievements.gd").sandbox = true
 	for i in range(first, last + 1):
 		Levels.current = i
@@ -44,6 +46,8 @@ func _run() -> void:
 		var base_mult: float = Levels.get_level(i)["hp_mult"]
 		if args.size() > 3:
 			Levels.get_level(i)["hp_mult"] = base_mult * float(args[3])
+		# Mêmes tirages pour un niveau donné, quel que soit l'ordre des niveaux joués.
+		seed(1000 + 37 * i + 7919 * series)
 		var m = await _new_game()
 		Engine.time_scale = float(args[2]) if args.size() > 2 else 1.0
 		await _play(m, true)

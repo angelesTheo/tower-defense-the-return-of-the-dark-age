@@ -13,6 +13,10 @@ const KEYS_BY_TOWER := {
 	"archer": ["dmg", "range", "rate", "cost", "upgrade", "pierce", "crit", "double"],
 	"catapult": ["dmg", "range", "rate", "cost", "upgrade", "pierce", "splash", "stun", "stun_time"],
 	"poison": ["dmg", "range", "rate", "cost", "upgrade", "splash", "poison_time", "corrode", "contagion"],
+	"mage": ["dmg", "range", "rate", "cost", "upgrade", "crit", "chain", "jump", "falloff", "frost"],
+	"bombard": ["dmg", "range", "rate", "cost", "upgrade", "pierce", "splash", "crit", "stun", "stun_time"],
+	"trebuchet": ["dmg", "range", "rate", "cost", "upgrade", "pierce", "splash", "stun", "stun_time"],
+	"banner": ["range", "cost", "upgrade", "aura", "aura_pierce"],
 }
 const SECONDS := ["slow_time", "poison_time", "stun_time"]
 
@@ -56,7 +60,8 @@ func _test_data() -> void:
 	for kind in GameData.TOWER_ORDER:
 		check(per_tower.get(kind, 0) >= 10, "%s : au moins 10 compétences (%d)" % [kind, per_tower.get(kind, 0)])
 		total += cost_tower.get(kind, 0)
-	check(total <= 90, "tout l'arbre (%d étoiles) s'achète avec les 90 étoiles de la campagne" % total)
+	var campaign_stars := 3 * Levels.count()
+	check(total <= campaign_stars, "tout l'arbre (%d étoiles) s'achète avec les %d étoiles de la campagne" % [total, campaign_stars])
 	for s in Skills.LIST:
 		for r in s[5]:
 			check(ids.has(r), "%s : prérequis %s existe" % [s[0], r])
@@ -68,7 +73,7 @@ func _test_data() -> void:
 		# Chaque nombre des effets doit apparaître dans la description affichée.
 		var desc: String = s[3].replace(",", ".")
 		for k in s[6]:
-			if k in ["slow", "contagion"]:
+			if k in ["slow", "contagion", "chain"]:
 				continue
 			var v: float = s[6][k] if k in SECONDS else s[6][k] * 100.0
 			var txt := ("%d" % int(round(v))) if is_equal_approx(v, round(v)) else ("%.1f" % v)
@@ -128,7 +133,7 @@ func _test_rules() -> void:
 	check(Skills.stars_left() == 0 and not Skills.can_buy(g.call("pi_precis")), "pas assez d'étoiles : achat refusé")
 	# Tours verrouillées : compétences achetables seulement une fois la tour atteinte.
 	_set_stars(50)
-	for kind in ["archer", "catapult", "poison"]:
+	for kind in ["archer", "catapult", "poison", "mage", "bombard", "trebuchet", "banner"]:
 		var first: Array = []
 		for s in Skills.LIST:
 			if s[1] == kind and s[5].is_empty():
@@ -142,9 +147,9 @@ func _test_rules() -> void:
 	# Réinitialisation gratuite.
 	Skills.reset()
 	check(Skills.spent() == 0 and Skills.stars_left() == 50, "réinitialisation : toutes les étoiles rendues")
-	# Tout l'arbre s'achète avec 90 étoiles.
-	Levels.sandbox_unlocked = 8
-	_set_stars(90)
+	# Tout l'arbre s'achète avec les étoiles de toute la campagne.
+	Levels.sandbox_unlocked = Levels.count() - 1
+	_set_stars(3 * Levels.count())
 	var bought := true
 	while bought:
 		bought = false
@@ -247,7 +252,7 @@ func _test_effects() -> void:
 	_own_only(["pi_prix", "pi_portee", "pi_ralenti", "pi_embuscade", "ar_prix", "ar_ingenieurs", "po_degats", "po_duree", "po_corrosion", "po_contagion"])
 	var m = await _new_game(7)
 	for kind in GameData.TOWER_ORDER:
-		check(m.tower_available(kind), "%s disponible au niveau 8" % kind)
+		check(m.tower_available(kind) == (Skills.TOWER_UNLOCK[kind] <= 7), "%s disponible au niveau 8 : %s" % [kind, Skills.TOWER_UNLOCK[kind] <= 7])
 
 	# Prix de construction, d'amélioration et revente.
 	var g0: int = m.gold
@@ -342,3 +347,99 @@ func _test_effects() -> void:
 	check(is_equal_approx(Skills.stats("catapult", 0)["stun"], 0.0), "sans compétence, la catapulte n'étourdit pas")
 	m.queue_free()
 	_own_only([])
+	await _test_new_towers()
+
+
+## Tours et ennemis des chapitres 4 à 10 (mode admin pour tout ouvrir).
+func _test_new_towers() -> void:
+	Achievements.admin = true
+	var m = await _new_game(0)
+	for kind in ["mage", "bombard", "trebuchet", "banner"]:
+		check(m.tower_available(kind), "admin : %s disponible" % kind)
+	for e in m.enemies.duplicate():
+		e.queue_free()
+	m.enemies.clear()
+
+	# Spectre : 25 % des dégâts physiques, 100 % des dégâts magiques.
+	var mg = _build(m, "mage")
+	var sp = _enemy_near(m, mg, "spectre")
+	var hp0: float = sp.hp
+	sp.take_damage(100.0, 1.0)
+	check(is_equal_approx(hp0 - sp.hp, 100.0 * GameData.ETHEREAL_FACTOR), "spectre : dégâts physiques réduits (%.1f)" % (hp0 - sp.hp))
+	hp0 = sp.hp
+	sp.take_damage(100.0, 1.0, true)
+	check(is_equal_approx(hp0 - sp.hp, 100.0), "spectre : dégâts magiques entiers")
+
+	# Éclair du mage : la cible puis 2 rebonds, chacun à 75 %.
+	var a = sp
+	var b = _enemy_near(m, mg)
+	b.wpos = a.wpos + Vector2(30, 0)
+	var c = _enemy_near(m, mg)
+	c.wpos = a.wpos + Vector2(60, 0)
+	var far = _enemy_near(m, mg)
+	far.wpos = a.wpos + Vector2(400, 0)
+	var hs := [a.hp, b.hp, c.hp, far.hp]
+	var ms: Dictionary = mg.stats()
+	mg._lightning(a, ms, 1.0)
+	var dmg: float = ms["damage"]
+	check(is_equal_approx(hs[0] - a.hp, dmg), "éclair : la cible prend %.1f" % dmg)
+	check(is_equal_approx(hs[1] - b.hp, dmg * 0.75), "éclair : 1er rebond à 75 %")
+	check(is_equal_approx(hs[2] - c.hp, dmg * 0.75 * 0.75), "éclair : 2e rebond à 56 %")
+	check(far.hp == hs[3], "éclair : un ennemi trop loin n'est pas touché")
+	check(Skills.stats("mage", 0)["chain"] == 2 and Skills.stats("mage", 2)["chain"] == 4, "rebonds : 2 au niveau 1, 4 au niveau 3")
+	for e in m.enemies.duplicate():
+		e.queue_free()
+	m.enemies.clear()
+
+	# Étendard : les tours voisines frappent plus fort et percent mieux l'armure.
+	var ar = _build(m, "archer")
+	check(m.aura_for(ar) == [0.0, 0.0], "sans étendard, pas de bonus")
+	var bn = _build(m, "banner")
+	var bl: Dictionary = GameData.TOWERS["banner"]["levels"][0]
+	var aura: Array = m.aura_for(ar)
+	check(ar.wpos.distance_to(bn.wpos) <= bl["range"], "l'archer est à portée de l'étendard")
+	check(is_equal_approx(aura[0], bl["aura_dmg"]) and is_equal_approx(aura[1], bl["aura_pierce"]), "étendard : +%d %% de dégâts, +%d %% d'armure ignorée" % [bl["aura_dmg"] * 100, bl["aura_pierce"] * 100])
+	check(m.aura_for(bn) == [0.0, 0.0], "l'étendard ne se renforce pas lui-même")
+	_own_only(["ba_force"])
+	check(is_equal_approx(Skills.stats("banner", 0)["aura_dmg"], bl["aura_dmg"] + 0.05), "Cri de guerre : +5 % de bonus")
+	_own_only([])
+	var n_proj: int = m._fx.get_child_count()
+	bn._cooldown = 0.0
+	var tgt = _enemy_near(m, bn)
+	bn._process(0.0)
+	check(m._fx.get_child_count() == n_proj and tgt.hp == tgt.max_hp, "l'étendard n'attaque pas")
+
+	# Trébuchet : vise le nécromancien en priorité.
+	var tb = _build(m, "trebuchet")
+	var big = _enemy_near(m, tb)
+	big.hp = 200000.0
+	var nec = _enemy_near(m, tb, "necromancer")
+	nec.hp = 50.0
+	check(m.priority_target(tb.wpos, 300.0) == nec, "trébuchet : le nécromancien d'abord, même presque mort")
+	nec.queue_free()
+	m.enemies.erase(nec)
+	check(m.priority_target(tb.wpos, 300.0) == big, "sinon l'ennemi le plus résistant")
+	for e in m.enemies.duplicate():
+		e.queue_free()
+	m.enemies.clear()
+
+	# Nécromancien : relève 2 paysans toutes les 4 s.
+	var nc = _enemy_near(m, tb, "necromancer")
+	var n0: int = m.enemies.size()
+	nc._process(4.05)
+	check(m.enemies.size() - n0 == 2, "nécromancien : 2 morts relevés (%d)" % (m.enemies.size() - n0))
+	check(m.enemies[-1].kind == "peasant", "les morts relevés sont des paysans")
+	# Tour de siège : libère 4 soldats en tombant.
+	var st = _enemy_near(m, tb, "siege_tower")
+	n0 = m.enemies.size()
+	st.take_damage(st.hp + 10.0, 1.0)
+	var soldiers := 0
+	for e in m.enemies:
+		soldiers += int(e.kind == "soldier" and e.alive)
+	check(not st.alive and soldiers == 4, "tour de siège : 4 soldats en sortent (%d)" % soldiers)
+
+	# Bombarde : boulet sur une cible, éclats autour.
+	var bb = _build(m, "bombard")
+	check(bb != null, "bombarde construite")
+	m.queue_free()
+	Achievements.admin = false

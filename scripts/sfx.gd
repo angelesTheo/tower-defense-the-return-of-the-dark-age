@@ -43,6 +43,11 @@ func _ready() -> void:
 		_players.append(p)
 
 
+## Tirages propres aux sons : ils ne doivent pas changer les coups critiques ni les
+## étourdissements (le nombre de sons joués dépend de l'horloge).
+var _rng := RandomNumberGenerator.new()
+
+
 func has_sounds() -> bool:
 	return not _streams.is_empty()
 
@@ -67,7 +72,7 @@ func play(sound: String, pitch_spread := 0.08) -> void:
 	free_player.stream = _streams[sound]
 	free_player.set_meta("sound", sound)
 	free_player.volume_db = float(BASE_DB[sound]) + linear_to_db(volume)
-	free_player.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
+	free_player.pitch_scale = 1.0 + _rng.randf_range(-pitch_spread, pitch_spread)
 	free_player.play()
 	# Fondu de sortie : le son s'éteint proprement au lieu de résonner.
 	if free_player.has_meta("fade"):

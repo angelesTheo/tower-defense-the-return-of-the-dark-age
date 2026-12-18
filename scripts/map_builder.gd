@@ -57,6 +57,18 @@ const DEAD_TREES := [
 	["td/detail-rocks-large", 0.8, 1.0], ["forest/tree-high", 0.38, 0.5],
 ]
 
+## Marais et cimetière : arbres tordus, souches et troncs couchés.
+const SWAMP_TREES := [
+	["forest/tree-high", 0.4, 0.52], ["td/detail-tree-large", 0.9, 1.15], ["forest/tree", 0.45, 0.58],
+	["castle/tree-small", 0.5, 0.62], ["forest/tree-high", 0.36, 0.46], ["forest/tree", 0.4, 0.5],
+]
+
+## Cols de Givre : sapins hauts et rochers.
+const PINES := [
+	["forest/tree-high", 0.45, 0.6], ["forest/tree-high", 0.4, 0.52], ["td/detail-tree-large", 1.0, 1.25],
+	["forest/rocks-low", 0.4, 0.55], ["forest/tree-high", 0.5, 0.62],
+]
+
 ## Matériaux et palettes recolorés, partagés entre les parties.
 static var _recolored := {}
 
@@ -73,7 +85,7 @@ static func build(main, world: Node3D) -> void:
 	_build_surroundings(main, world, rng, outside)
 	_build_enemy_camp(main, world)
 	_build_castle(main, world)
-	_apply_palette(world, main.level["chapter"])
+	_apply_palette(world, main.level["theme"])
 
 
 ## Cases hors du plateau occupées par les routes d'arrivée, les rivières et le camp ennemi :
@@ -202,8 +214,8 @@ static func _build_lakes(main, world: Node3D) -> void:
 		var center := Vector3(r.position.x + r.size.x / 2.0, 0.2, r.position.y + r.size.y / 2.0)
 		var rx: float = r.size.x / 2.0 - 0.05
 		var rz: float = r.size.y / 2.0 - 0.05
-		var deep := Color(0.25, 0.42, 0.6) if main.level["chapter"] < 2 else Color(0.16, 0.16, 0.22)
-		var shallow := Color(0.42, 0.72, 0.88) if main.level["chapter"] < 2 else Color(0.27, 0.26, 0.34)
+		var deep: Color = water_colors(main)[0]
+		var shallow: Color = water_colors(main)[1]
 		Kit.cyl(world, 1.0, 1.0, 0.012, center + Vector3(0, 0.002, 0), shallow, 32).scale = Vector3(rx, 1.0, rz)
 		Kit.cyl(world, 1.0, 1.0, 0.014, center + Vector3(0, 0.004, 0), deep, 32).scale = Vector3(rx * 0.8, 1.0, rz * 0.75)
 		var n := int((rx + rz) * 5.0)
@@ -213,11 +225,35 @@ static func _build_lakes(main, world: Node3D) -> void:
 			_put(world, "forest/plant" if a % 3 == 0 else "td/detail-rocks", rim, ang, 0.55)
 
 
-## Change la saison du décor : on recolore uniquement les verts des palettes
+## Eau des lacs et mares selon le paysage : [profonde, claire].
+const WATER := {
+	"forest": [Color(0.25, 0.42, 0.6), Color(0.42, 0.72, 0.88)],
+	"autumn": [Color(0.25, 0.42, 0.6), Color(0.42, 0.72, 0.88)],
+	"ash": [Color(0.16, 0.16, 0.22), Color(0.27, 0.26, 0.34)],
+	"swamp": [Color(0.17, 0.24, 0.15), Color(0.3, 0.38, 0.24)],
+	"snow": [Color(0.55, 0.72, 0.85), Color(0.8, 0.9, 0.96)],
+	"coast": [Color(0.12, 0.45, 0.6), Color(0.32, 0.75, 0.8)],
+	"ruins": [Color(0.22, 0.45, 0.58), Color(0.42, 0.7, 0.8)],
+	"graveyard": [Color(0.12, 0.15, 0.22), Color(0.2, 0.25, 0.32)],
+	"burnt": [Color(0.18, 0.13, 0.12), Color(0.3, 0.22, 0.18)],
+	"citadel": [Color(0.12, 0.08, 0.16), Color(0.24, 0.16, 0.3)],
+}
+
+
+static func water_colors(main) -> Array:
+	return WATER.get(main.level["theme"], WATER["forest"])
+
+
+## Paysages sans arbres vivants : souches, rochers et cristaux.
+const BARREN := ["ash", "burnt", "citadel"]
+
+
+## Change le paysage du décor : on recolore uniquement les verts des palettes
 ## (colormap) des packs Kenney. Feuillages roux en automne, gris-violet sur les
-## Terres de Cendre ; le chemin, les pierres et le château gardent leurs couleurs.
-static func _apply_palette(world: Node3D, chapter: int) -> void:
-	if chapter == 0:
+## Terres de Cendre, neige sur les cols… ; le chemin, les pierres et le château
+## gardent leurs couleurs.
+static func _apply_palette(world: Node3D, theme: String) -> void:
+	if theme == "forest":
 		return
 	for mi in world.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = mi.mesh
@@ -229,10 +265,10 @@ static func _apply_palette(world: Node3D, chapter: int) -> void:
 				src = mi.material_override if mi.material_override else mesh.surface_get_material(i)
 			if not (src is BaseMaterial3D and src.albedo_texture):
 				continue
-			var key := [src, chapter]
+			var key := [src, theme]
 			if not _recolored.has(key):
 				var m: BaseMaterial3D = src.duplicate()
-				m.albedo_texture = _season_texture(src.albedo_texture, chapter)
+				m.albedo_texture = _season_texture(src.albedo_texture, theme)
 				_recolored[key] = m
 			if mi.material_override:
 				mi.material_override = _recolored[key]
@@ -240,8 +276,8 @@ static func _apply_palette(world: Node3D, chapter: int) -> void:
 			mi.set_surface_override_material(i, _recolored[key])
 
 
-static func _season_texture(tex: Texture2D, chapter: int) -> Texture2D:
-	var key := [tex, chapter]
+static func _season_texture(tex: Texture2D, theme: String) -> Texture2D:
+	var key := [tex, theme]
 	if _recolored.has(key):
 		return _recolored[key]
 	var img := tex.get_image()
@@ -253,27 +289,68 @@ static func _season_texture(tex: Texture2D, chapter: int) -> Texture2D:
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x, y)
-			if chapter == 2 and not foliage and c.h < 0.12 and c.s > 0.3:
-				# Terre du chemin plus sombre et plus terne sur les Terres de Cendre.
-				img.set_pixel(x, y, Color.from_hsv(c.h, c.s * 0.65, c.v * 0.72, c.a))
+			if not foliage and c.h < 0.12 and c.s > 0.3 and DARK_PATH.has(theme):
+				# Terre du chemin plus sombre et plus terne.
+				var dp: float = DARK_PATH[theme]
+				img.set_pixel(x, y, Color.from_hsv(c.h, c.s * (0.4 + 0.35 * dp), c.v * dp, c.a))
+				continue
+			# Rivières gelées sur les cols : eau pâle et grise.
+			if theme == "snow" and not foliage and c.h > 0.5 and c.h < 0.62 and c.s > 0.3:
+				img.set_pixel(x, y, Color.from_hsv(0.56, c.s * 0.35, minf(1.0, c.v * 1.12), c.a))
 				continue
 			if c.h < 0.16 or c.h > 0.5 or c.s < 0.15:
 				continue
 			var k := (c.h - 0.16) / 0.34 # 0 = vert-jaune, 1 = vert-bleu
-			if chapter == 1:
-				if foliage:
-					c = Color.from_hsv(lerpf(0.11, 0.015, k), minf(c.s * 1.15, 1.0), c.v * 1.05, c.a)
-				else:
-					c = Color.from_hsv(lerpf(0.2, 0.16, k), c.s * 0.7, c.v * 0.88, c.a)
-			else:
-				if foliage:
-					c = Color.from_hsv(0.78, c.s * 0.35, c.v * 0.62, c.a)
-				else:
-					c = Color.from_hsv(0.72, c.s * 0.14, c.v * 0.58, c.a)
-			img.set_pixel(x, y, c)
+			img.set_pixel(x, y, _recolor(theme, foliage, c, k))
 	var out := ImageTexture.create_from_image(img)
 	_recolored[key] = out
 	return out
+
+
+## Terre du chemin assombrie selon le paysage (1 = inchangée).
+const DARK_PATH := {"ash": 0.72, "swamp": 0.82, "graveyard": 0.75, "burnt": 0.8, "citadel": 0.6, "snow": 0.85}
+
+
+## Nouvelle couleur d'un vert de la palette ; k : 0 = vert-jaune, 1 = vert-bleu.
+static func _recolor(theme: String, foliage: bool, c: Color, k: float) -> Color:
+	match theme:
+		"autumn":
+			if foliage:
+				return Color.from_hsv(lerpf(0.11, 0.015, k), minf(c.s * 1.15, 1.0), c.v * 1.05, c.a)
+			return Color.from_hsv(lerpf(0.2, 0.16, k), c.s * 0.7, c.v * 0.88, c.a)
+		"ash":
+			if foliage:
+				return Color.from_hsv(0.78, c.s * 0.35, c.v * 0.62, c.a)
+			return Color.from_hsv(0.72, c.s * 0.14, c.v * 0.58, c.a)
+		"swamp":
+			if foliage:
+				return Color.from_hsv(lerpf(0.2, 0.25, k), c.s * 0.75, c.v * 0.66, c.a)
+			return Color.from_hsv(0.19, c.s * 0.55, c.v * 0.7, c.a)
+		"snow":
+			if foliage:
+				return Color.from_hsv(lerpf(0.38, 0.46, k), c.s * 0.55, c.v * 0.7, c.a)
+			return Color.from_hsv(0.58, 0.07, minf(1.0, 0.8 + c.v * 0.2), c.a)
+		"coast":
+			if foliage:
+				return Color.from_hsv(lerpf(0.21, 0.3, k), minf(c.s * 1.05, 1.0), minf(c.v * 1.05, 1.0), c.a)
+			return Color.from_hsv(0.18, c.s * 0.55, minf(c.v * 1.02, 1.0), c.a)
+		"ruins":
+			if foliage:
+				return Color.from_hsv(lerpf(0.14, 0.2, k), c.s * 0.8, c.v * 0.95, c.a)
+			return Color.from_hsv(0.165, c.s * 0.48, c.v * 0.9, c.a)
+		"graveyard":
+			if foliage:
+				return Color.from_hsv(0.36, c.s * 0.35, c.v * 0.5, c.a)
+			return Color.from_hsv(0.32, c.s * 0.3, c.v * 0.55, c.a)
+		"burnt":
+			if foliage:
+				return Color.from_hsv(0.06, c.s * 0.4, c.v * 0.4, c.a)
+			return Color.from_hsv(0.06, c.s * 0.18, c.v * 0.3, c.a)
+		"citadel":
+			if foliage:
+				return Color.from_hsv(0.8, c.s * 0.3, c.v * 0.4, c.a)
+			return Color.from_hsv(0.75, c.s * 0.18, c.v * 0.4, c.a)
+	return c
 
 
 ## Centre d'une case, à la hauteur voulue.
@@ -301,10 +378,15 @@ static func _claim(main, tiles: Array) -> bool:
 	return true
 
 
-## Arbres selon le chapitre : forêt verte, automne, ou arbres morts et rochers.
+## Arbres selon le paysage : forêt verte (recolorée), ou arbres morts et rochers.
 static func _trees(main) -> Array:
-	if main.level["chapter"] == 2:
+	var theme: String = main.level["theme"]
+	if BARREN.has(theme):
 		return DEAD_TREES
+	if theme == "swamp" or theme == "graveyard":
+		return SWAMP_TREES
+	if theme == "snow":
+		return PINES
 	return TREES
 
 
@@ -455,7 +537,10 @@ const FOOT := {"mill": Vector2i(2, 2), "village": Vector2i(3, 2), "field": Vecto
 	"woodcutters": Vector2i(2, 2), "range": Vector2i(2, 1), "watch": Vector2i(1, 1), "rocks": Vector2i(2, 1),
 	"grove": Vector2i(2, 2), "stones": Vector2i(3, 3), "siege": Vector2i(3, 2), "abbey": Vector2i(2, 2),
 	"graves": Vector2i(3, 2), "crystals": Vector2i(2, 2), "fair": Vector2i(3, 2), "ruins": Vector2i(3, 2),
-	"forge": Vector2i(2, 2), "obsidian": Vector2i(2, 2), "pond": Vector2i(2, 1)}
+	"forge": Vector2i(2, 2), "obsidian": Vector2i(2, 2), "pond": Vector2i(2, 1),
+	"stilts": Vector2i(3, 2), "reeds": Vector2i(2, 1), "deadwood": Vector2i(2, 2), "camp": Vector2i(2, 2),
+	"warcamp": Vector2i(3, 2), "wreck": Vector2i(3, 2), "boat": Vector2i(3, 2), "lighthouse": Vector2i(1, 1),
+	"columns": Vector2i(3, 2), "statue": Vector2i(1, 1), "mausoleum": Vector2i(2, 2)}
 
 
 ## Scènes du décor propres au niveau (voir levels.gd, "decor") : elles racontent
@@ -490,6 +575,17 @@ static func _build_decor(main, world: Node3D, rng: RandomNumberGenerator) -> voi
 			"forge": _piece_forge(main, world, o, rng)
 			"obsidian": _piece_obsidian(main, world, o, rng)
 			"pond": _piece_pond(main, world, o, rng)
+			"stilts": _piece_stilts(main, world, o, rng)
+			"reeds": _piece_reeds(main, world, o, rng)
+			"deadwood": _piece_deadwood(main, world, o, rng)
+			"camp": _piece_camp(main, world, o, rng)
+			"warcamp": _piece_warcamp(main, world, o, rng)
+			"wreck": _piece_wreck(main, world, o, rng)
+			"boat": _piece_boat(main, world, o, rng)
+			"lighthouse": _piece_lighthouse(main, world, o, rng)
+			"columns": _piece_columns(main, world, o, rng)
+			"statue": _piece_statue(main, world, o, rng)
+			"mausoleum": _piece_mausoleum(main, world, o, rng)
 
 
 ## Position dans une scène, en cases depuis son coin haut-gauche.
@@ -582,7 +678,7 @@ static func _piece_rocks(main, world: Node3D, o: Vector2i, _rng) -> void:
 	_put(world, "forest/rocks-high", _at(o, 0.5, 0.5) + Vector3(0, 0.3, 0), 0.0, 0.7)
 	_put(world, "forest/rocks-low", _at(o, 1.5, 0.5), 0.6, 0.75)
 	_put(world, "castle/rocks-large", _at(o, 1.0, 0.75), 0.4, 0.5)
-	if main.level["chapter"] == 2:
+	if BARREN.has(main.level["theme"]):
 		_put(world, "td/detail-crystal", _at(o, 1.6, 0.8), 0.0, 0.8)
 	else:
 		_put(world, "forest/tree", _at(o, 0.2, 0.3), 0.0, 0.5)
@@ -701,10 +797,169 @@ static func _piece_obsidian(_main, world: Node3D, o: Vector2i, _rng) -> void:
 
 static func _piece_pond(main, world: Node3D, o: Vector2i, _rng) -> void:
 	var pond := _at(o, 1.0, 0.5)
-	var c: bool = main.level["chapter"] < 2
-	Kit.cyl(world, 0.72, 0.72, 0.012, pond + Vector3(0, 0.002, 0), Color(0.32, 0.6, 0.78) if c else Color(0.2, 0.2, 0.26), 24).scale = Vector3(1.0, 1.0, 0.55)
-	Kit.cyl(world, 0.6, 0.6, 0.014, pond + Vector3(0, 0.004, 0), Color(0.42, 0.72, 0.88) if c else Color(0.27, 0.26, 0.34), 24).scale = Vector3(1.0, 1.0, 0.45)
+	var wc := water_colors(main)
+	Kit.cyl(world, 0.72, 0.72, 0.012, pond + Vector3(0, 0.002, 0), wc[0].lerp(wc[1], 0.4), 24).scale = Vector3(1.0, 1.0, 0.55)
+	Kit.cyl(world, 0.6, 0.6, 0.014, pond + Vector3(0, 0.004, 0), wc[1], 24).scale = Vector3(1.0, 1.0, 0.45)
 	for a in 9:
 		var ang := a * TAU / 9.0 + 0.3
 		var rim := pond + Vector3(cos(ang) * 0.78, 0, sin(ang) * 0.45)
 		_put(world, "forest/plant" if a % 3 == 0 else "td/detail-rocks", rim, ang, 0.55 if a % 3 == 0 else 0.5)
+
+
+const WOOD := Color(0.42, 0.3, 0.19)
+const STONE := Color(0.62, 0.6, 0.56)
+
+
+## Village sur pilotis : deux maisons sur pieux au-dessus d'une mare, et une passerelle.
+static func _piece_stilts(main, world: Node3D, o: Vector2i, rng) -> void:
+	var wc := water_colors(main)
+	Kit.cyl(world, 1.0, 1.0, 0.012, _at(o, 1.5, 1.0) + Vector3(0, 0.002, 0), wc[0].lerp(wc[1], 0.4), 24).scale = Vector3(1.35, 1.0, 0.8)
+	for hx in [0.6, 2.3]:
+		var p := _at(o, hx, 0.75)
+		for dx in [-0.18, 0.18]:
+			for dz in [-0.16, 0.16]:
+				Kit.box(world, Vector3(0.05, 0.3, 0.05), p + Vector3(dx, 0.15, dz), WOOD)
+		Kit.box(world, Vector3(0.5, 0.04, 0.44), p + Vector3(0, 0.3, 0), WOOD.darkened(0.15))
+		_house(world, p + Vector3(0, 0.32, 0), 0.0 if hx < 1.0 else PI / 2.0, 0.34)
+	# Passerelle de planches entre les deux maisons.
+	for k in 7:
+		Kit.box(world, Vector3(0.09, 0.025, 0.26), _at(o, 0.95 + k * 0.17, 0.95) + Vector3(0, 0.12, 0), WOOD.lightened(0.05 * (k % 2)))
+	_reed_clump(world, _at(o, 0.3, 1.6), rng)
+	_reed_clump(world, _at(o, 2.7, 1.7), rng)
+	main.add_ambient("fire", _at(o, 1.5, 1.6))
+
+
+static func _reed_clump(world: Node3D, p: Vector3, rng) -> void:
+	for k in 7:
+		var off := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.14, 0.14))
+		var h: float = rng.randf_range(0.28, 0.45)
+		var tilt := Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15))
+		Kit.box(world, Vector3(0.022, h, 0.022), p + off + Vector3(0, h / 2.0, 0), Color(0.42, 0.48, 0.24), tilt)
+		if k % 2 == 0:
+			Kit.box(world, Vector3(0.045, 0.09, 0.045), p + off + Vector3(0, h - 0.02, 0), Color(0.36, 0.22, 0.12), tilt)
+
+
+## Roseaux au bord de l'eau.
+static func _piece_reeds(main, world: Node3D, o: Vector2i, rng) -> void:
+	var wc := water_colors(main)
+	Kit.cyl(world, 0.7, 0.7, 0.012, _at(o, 1.0, 0.5) + Vector3(0, 0.002, 0), wc[0].lerp(wc[1], 0.5), 20).scale = Vector3(1.0, 1.0, 0.5)
+	for k in 4:
+		_reed_clump(world, _at(o, 0.3 + k * 0.48, 0.3 + (k % 2) * 0.4), rng)
+
+
+## Bois mort : souches, troncs couchés et champignons.
+static func _piece_deadwood(_main, world: Node3D, o: Vector2i, rng) -> void:
+	_put(world, "castle/tree-trunk", _at(o, 0.5, 0.5), rng.randf() * TAU, 1.2)
+	_put(world, "castle/tree-log", _at(o, 1.3, 0.7), 0.6, 0.9)
+	_put(world, "castle/tree-log", _at(o, 0.9, 1.5), -0.3, 0.8)
+	_put(world, "castle/tree-trunk", _at(o, 1.6, 1.5), rng.randf() * TAU, 0.9)
+	_put(world, "forest/rocks-low", _at(o, 0.4, 1.4), 0.2, 0.4)
+	for k in 4:
+		var p := _at(o, 0.7 + k * 0.25, 1.1 + (k % 2) * 0.15)
+		Kit.cyl(world, 0.012, 0.012, 0.06, p + Vector3(0, 0.03, 0), Color(0.9, 0.86, 0.76), 6)
+		Kit.sphere(world, 0.04, p + Vector3(0, 0.065, 0), Color(0.75, 0.3, 0.22), Vector3(1, 0.5, 1))
+
+
+## Campement : deux tentes, un feu et des bûches pour s'asseoir.
+static func _piece_camp(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "forest/tent", _at(o, 0.5, 0.5), 0.4, 0.5)
+	_put(world, "forest/tent", _at(o, 1.5, 0.45), -0.3, 0.48)
+	main.add_ambient("fire", _at(o, 1.0, 1.3))
+	for a in 3:
+		var ang := 0.4 + a * TAU / 3.0
+		_put(world, "castle/tree-log", _at(o, 1.0, 1.3) + Vector3(cos(ang) * 0.38, 0, sin(ang) * 0.3), ang + PI / 2.0, 0.45)
+	_put(world, "castle/flag-pennant", _at(o, 1.85, 1.6), 0.0, 0.5)
+
+
+## Camp de guerre : tentes, étendards, râteliers d'armes et feux.
+static func _piece_warcamp(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "forest/tent", _at(o, 0.5, 0.5), 0.2, 0.52)
+	_put(world, "forest/tent", _at(o, 1.5, 0.45), 0.0, 0.52)
+	_put(world, "forest/tent", _at(o, 2.5, 0.5), -0.2, 0.52)
+	_put(world, "castle/flag-banner-long", _at(o, 1.0, 1.4), 0.0, 0.5)
+	_put(world, "castle/flag-wide", _at(o, 2.7, 1.5), 0.0, 0.5)
+	_put(world, "td/wood-structure", _at(o, 1.9, 1.5), 0.0, 0.45)
+	for k in 4:
+		Kit.box(world, Vector3(0.018, 0.5, 0.018), _at(o, 1.75 + k * 0.1, 1.35) + Vector3(0, 0.25, 0), Color(0.5, 0.5, 0.55), Vector3(0.25, 0, 0))
+	main.add_ambient("fire", _at(o, 0.45, 1.5))
+
+
+## Machines de siège brisées, encore fumantes.
+static func _piece_wreck(main, world: Node3D, o: Vector2i, _rng) -> void:
+	_put(world, "castle/siege-catapult-demolished", _at(o, 0.6, 0.6), 0.5, 0.45)
+	_put(world, "castle/siege-ram-demolished", _at(o, 1.7, 1.3), -0.4, 0.45)
+	_put(world, "castle/siege-ballista-demolished", _at(o, 2.5, 0.5), 0.9, 0.45)
+	_put(world, "castle/rocks-small", _at(o, 1.4, 0.5), 0.3, 0.35)
+	_put(world, "td/weapon-ammo-boulder", _at(o, 0.5, 1.5), 0.0, 1.0)
+	main.add_ambient("fire", _at(o, 2.6, 1.5))
+
+
+## Barque amarrée à un ponton, dans une anse.
+static func _piece_boat(main, world: Node3D, o: Vector2i, _rng) -> void:
+	var wc := water_colors(main)
+	Kit.cyl(world, 1.0, 1.0, 0.012, _at(o, 1.6, 1.0) + Vector3(0, 0.002, 0), wc[0].lerp(wc[1], 0.35), 28).scale = Vector3(1.35, 1.0, 0.85)
+	Kit.cyl(world, 1.0, 1.0, 0.014, _at(o, 1.7, 1.0) + Vector3(0, 0.004, 0), wc[0], 28).scale = Vector3(0.9, 1.0, 0.5)
+	# Ponton de planches.
+	for k in 6:
+		Kit.box(world, Vector3(0.14, 0.03, 0.3), _at(o, 0.25 + k * 0.17, 1.0) + Vector3(0, 0.1, 0), WOOD.lightened(0.06 * (k % 2)))
+	for k in 3:
+		Kit.box(world, Vector3(0.04, 0.2, 0.04), _at(o, 0.3 + k * 0.4, 1.17) + Vector3(0, 0.05, 0), WOOD.darkened(0.2))
+	# Barque : coque, mât et voile.
+	var b := Node3D.new()
+	b.position = _at(o, 2.0, 1.0) + Vector3(0, 0.06, 0)
+	b.rotation.y = 0.15
+	world.add_child(b)
+	Kit.box(b, Vector3(0.9, 0.12, 0.32), Vector3(0, 0.04, 0), Color(0.45, 0.28, 0.16))
+	Kit.box(b, Vector3(0.8, 0.04, 0.24), Vector3(0, 0.11, 0), Color(0.6, 0.42, 0.25))
+	Kit.cyl(b, 0.02, 0.02, 0.75, Vector3(0.05, 0.45, 0), WOOD)
+	Kit.box(b, Vector3(0.02, 0.45, 0.4), Vector3(0.1, 0.5, 0), Color(0.92, 0.88, 0.78))
+	_put(world, "castle/rocks-small", _at(o, 2.8, 0.4), 0.2, 0.35)
+
+
+## Phare de la côte : tour de pierre et feu au sommet.
+static func _piece_lighthouse(main, world: Node3D, o: Vector2i, _rng) -> void:
+	var p := _at(o, 0.5, 0.5)
+	var s := 0.36
+	_put(world, "castle/tower-hexagon-base", p, 0.0, s)
+	_put(world, "castle/tower-hexagon-mid", p + Vector3(0, 1.31 * s, 0), 0.0, s)
+	_put(world, "castle/tower-hexagon-top", p + Vector3(0, 2.62 * s, 0), 0.0, s)
+	Kit.sphere(world, 0.09, p + Vector3(0, 3.1 * s, 0), Color(1.0, 0.85, 0.45), Vector3.ONE, 2.5)
+	main.add_ambient("fire", p + Vector3(0, 3.0 * s, 0))
+
+
+## Colonnade de l'Ancien Royaume : colonnes debout, brisées et couchées.
+static func _piece_columns(_main, world: Node3D, o: Vector2i, rng) -> void:
+	for k in 4:
+		var p := _at(o, 0.4 + k * 0.75, 0.45)
+		var h: float = 0.75 if k % 3 != 1 else rng.randf_range(0.25, 0.4)
+		Kit.box(world, Vector3(0.26, 0.06, 0.26), p + Vector3(0, 0.03, 0), STONE.darkened(0.1))
+		Kit.cyl(world, 0.09, 0.1, h, p + Vector3(0, 0.06 + h / 2.0, 0), STONE, 10)
+		if h > 0.5:
+			Kit.box(world, Vector3(0.24, 0.06, 0.24), p + Vector3(0, 0.06 + h + 0.03, 0), STONE.darkened(0.05))
+	Kit.cyl(world, 0.09, 0.09, 0.7, _at(o, 1.3, 1.45) + Vector3(0, 0.09, 0), STONE.darkened(0.05), 10, Vector3(0, 0.3, PI / 2.0))
+	_put(world, "castle/rocks-small", _at(o, 2.4, 1.4), 0.5, 0.35)
+	_put(world, "forest/patch-grass", _at(o, 0.5, 1.5), 0.0, 0.4)
+
+
+## Statue d'un ancien roi sur son socle.
+static func _piece_statue(_main, world: Node3D, o: Vector2i, _rng) -> void:
+	var p := _at(o, 0.5, 0.5)
+	var st := STONE.lightened(0.08)
+	Kit.box(world, Vector3(0.42, 0.2, 0.42), p + Vector3(0, 0.1, 0), STONE.darkened(0.12))
+	Kit.cyl(world, 0.08, 0.12, 0.32, p + Vector3(0, 0.36, 0), st, 8)
+	Kit.sphere(world, 0.075, p + Vector3(0, 0.58, 0), st)
+	Kit.cyl(world, 0.08, 0.06, 0.06, p + Vector3(0, 0.66, 0), Color(0.78, 0.66, 0.3), 6)
+	Kit.box(world, Vector3(0.03, 0.42, 0.03), p + Vector3(0.14, 0.38, 0.04), st, Vector3(0, 0, -0.15))
+	Kit.box(world, Vector3(0.12, 0.025, 0.03), p + Vector3(0.12, 0.47, 0.04), st)
+
+
+## Mausolée : petite chapelle funéraire entourée de tombes.
+static func _piece_mausoleum(_main, world: Node3D, o: Vector2i, rng) -> void:
+	var p := _at(o, 1.0, 0.65)
+	_put(world, "castle/tower-square-base-color", p, 0.0, 0.5)
+	_put(world, "castle/tower-square-roof", p + Vector3(0, 1.01 * 0.5, 0), 0.0, 0.5)
+	_put(world, "castle/stairs-stone", p + Vector3(0, 0, 0.45), 0.0, 0.3)
+	for k in 3:
+		var g := _at(o, 0.35 + k * 0.65, 1.6) + Vector3(rng.randf_range(-0.05, 0.05), 0, 0)
+		Kit.box(world, Vector3(0.18, 0.24, 0.05), g + Vector3(0, 0.12, 0), STONE, Vector3(0, 0, rng.randf_range(-0.12, 0.12)))
+	_put(world, "castle/tree-trunk", _at(o, 0.25, 0.3), 0.0, 0.8)

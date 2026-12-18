@@ -1,4 +1,4 @@
-## Campagne : 3 chapitres de 10 niveaux, avec leur histoire, leur carte,
+## Campagne : 10 chapitres de 10 niveaux, avec leur histoire, leur carte,
 ## leurs vagues et leur musique. Les cartes (tracés, château, décor) sont
 ## dessinées à la main ; les vagues sont générées à partir d'une graine fixe,
 ## elles sont donc identiques à chaque partie.
@@ -9,7 +9,7 @@ const GameData := preload("res://scripts/game_data.gd")
 const LEVELS_PER_CHAPTER := 10
 const SAVE_PATH := "user://progression.cfg"
 
-## Niveau choisi pour la prochaine partie (0 à 29).
+## Niveau choisi pour la prochaine partie (0 à 99).
 static var current := 0
 
 const CHAPTERS := [
@@ -29,7 +29,49 @@ const CHAPTERS := [
 		"title": "Les Terres de Cendre",
 		"theme": "ash",
 		"intro": "Aucun soldat n'est revenu des Terres de Cendre depuis trois siècles. Le ciel y est violet, les arbres sont morts et la route mène à la Tour d'Obsidienne. C'est là que tout doit finir.",
-		"outro": "Le Seigneur des Ténèbres tombe et sa tour s'écroule. La brume se lève sur les Terres de Cendre pour la première fois depuis trois cents ans. L'Âge Sombre est terminé… et votre nom entre dans la légende.",
+		"outro": "Le Seigneur des Ténèbres tombe et sa tour s'écroule. La brume se lève sur les Terres de Cendre pour la première fois depuis trois cents ans. Mais dans les décombres, une ombre s'échappe et file vers l'ouest, vers les marais de Morteval. L'Âge Sombre n'est pas encore fini.",
+	},
+	{
+		"title": "Les Marais de Morteval",
+		"theme": "swamp",
+		"intro": "L'ombre du Seigneur s'est réfugiée dans les marais de Morteval, où la brume ne se lève jamais. La Reine des Brumes, sa première générale, y lève une armée de spectres.",
+		"outro": "La Reine des Brumes se dissout dans l'eau noire. Les marais respirent enfin, mais les éclaireurs signalent d'étranges machines de guerre dans les Cols de Givre.",
+	},
+	{
+		"title": "Les Cols de Givre",
+		"theme": "snow",
+		"intro": "Les Cols de Givre sont gardés par Vorgrim le Briseur, maître des machines de siège. Ses tours roulantes avancent sur la neige comme des châteaux vivants.",
+		"outro": "La grande tour de Vorgrim s'effondre dans le gouffre. Du sommet du col, on aperçoit la mer… et une flotte de navires noirs.",
+	},
+	{
+		"title": "La Côte des Naufrageurs",
+		"theme": "coast",
+		"intro": "La Côte des Naufrageurs est battue par les tempêtes. L'Amiral Noyé y débarque ses morts, et ses nécromanciens relèvent chaque marin perdu en mer.",
+		"outro": "L'Amiral Noyé retourne au fond de l'océan. Dans sa cabine, une vieille carte mène aux ruines de l'Ancien Royaume.",
+	},
+	{
+		"title": "Les Ruines de l'Ancien Royaume",
+		"theme": "ruins",
+		"intro": "Les ruines de l'Ancien Royaume cachent le trône que convoite le Seigneur. Ses champions en armure dorée en gardent chaque pierre.",
+		"outro": "Le Champion-Roi tombe devant le trône vide. Les érudits ont compris : le Seigneur veut les os des anciens rois pour renaître.",
+	},
+	{
+		"title": "Le Cimetière des Rois",
+		"theme": "graveyard",
+		"intro": "Le Cimetière des Rois abrite les os des souverains d'autrefois. Si le Seigneur s'en empare, il renaîtra plus fort que jamais.",
+		"outro": "Le Fossoyeur s'effondre au lever du soleil, les mains vides. Furieux, le Seigneur lance toutes ses armées sur les Plaines Brûlées.",
+	},
+	{
+		"title": "Les Plaines Brûlées",
+		"theme": "burnt",
+		"intro": "Les Plaines Brûlées sont devenues le champ de bataille de toute une guerre. L'armée du roi et celle du Seigneur s'y affrontent jour et nuit.",
+		"outro": "Le Héraut de la Fin se tait pour toujours. Le chemin de la Citadelle des Ténèbres est ouvert.",
+	},
+	{
+		"title": "La Citadelle des Ténèbres",
+		"theme": "citadel",
+		"intro": "La Citadelle des Ténèbres se dresse sur un pic d'obsidienne. Le Seigneur y renaît et rassemble tout ce qui lui reste. Ce sera la dernière bataille.",
+		"outro": "Le cœur de cristal vole en éclats et le Seigneur des Ténèbres disparaît pour toujours. Sur toute la terre, le soleil se lève : l'Âge Sombre est terminé, et votre nom entre dans la légende.",
 	},
 ]
 
@@ -68,6 +110,83 @@ const STORIES := [
 	["L'éclipse", "Le soleil disparaît derrière la lune. Pendant l'éclipse, les morts ne craignent plus rien."],
 	["Les portes d'Obsidienne", "Les portes de la tour du Seigneur sont devant vous. Toute son armée s'y est rassemblée."],
 	["Le Seigneur des Ténèbres", "Le Seigneur des Ténèbres descend lui-même sur le champ de bataille. Tenez bon : c'est la dernière bataille de l'Âge Sombre."],
+	# Chapitre 4 : Les Marais de Morteval
+	["Les brumes de Morteval", "L'âme du Seigneur a fui vers l'ouest, dans les marais de Morteval. Ses derniers fidèles s'y regroupent : coupez-leur la route."],
+	["Le village sur pilotis", "Les pêcheurs de Morteval vivent sur des maisons de bois plantées dans la vase. Les pillards arrivent par les passerelles."],
+	["Les feux follets", "Des silhouettes pâles glissent au-dessus de l'eau. Flèches et lames les traversent sans les blesser. La vieille mage Iselde propose son aide."],
+	["La tour d'Iselde", "Iselde vous confie sa tour de cristal. Les spectres en ont fait leur cible : tenez-la à tout prix."],
+	["Le gué des Noyés", "On dit que le gué des Noyés rend ses morts. Ce soir, ils sortent de l'eau par dizaines."],
+	["La chaussée de pierre", "Une ancienne chaussée traverse le marais. C'est la seule route sûre, et l'ennemi la veut aussi."],
+	["L'île aux Saules", "Sur l'île aux Saules, les chevaliers noirs ont dressé un camp. Les spectres les guident dans la brume."],
+	["Le moulin englouti", "Un moulin à moitié noyé garde la dernière digue du marais. Si elle cède, toute la vallée sera inondée."],
+	["La nuit des lanternes", "Mille lanternes vertes s'allument dans les roseaux : toute l'armée spectrale se met en marche."],
+	["La Reine des Brumes", "La Reine des Brumes, première générale du Seigneur, sort de son tombeau de vase. Brisez-la et le marais sera libre."],
+	# Chapitre 5 : Les Cols de Givre
+	["Le pied des montagnes", "Les survivants de la Reine ont fui vers les Cols de Givre. La neige commence à tomber sur votre colonne."],
+	["Le refuge des bergers", "Les bergers des cols vous offrent un abri. En échange, défendez leurs troupeaux contre les pillards gelés."],
+	["Les forteresses roulantes", "Vorgrim fait avancer d'immenses tours de siège sur la glace. Les nains de Pierrefroide vous livrent leur première bombarde."],
+	["La forge de Pierrefroide", "Les forges naines tournent jour et nuit pour fondre vos canons. Protégez-les des tours de siège."],
+	["Le pont de glace", "Un pont de glace enjambe le gouffre. S'il tient sous le poids des tours de siège, elles passeront."],
+	["Le col du Loup", "Le col est si étroit que deux hommes n'y passent pas de front. Un piège parfait… pour l'un des deux camps."],
+	["L'avalanche", "Une avalanche a coupé la route principale. L'ennemi contourne par les sentiers de chèvres."],
+	["Le monastère des Neiges", "Les moines du monastère des Neiges sonnent le cor : une armée entière gravit la montagne."],
+	["La tempête blanche", "La tempête efface tout. On n'entend que le grincement des tours de siège dans le blizzard."],
+	["Vorgrim le Briseur", "Vorgrim mène sa plus grande tour de siège vers le sommet. Abattez-la, et le Briseur avec elle."],
+	# Chapitre 6 : La Côte des Naufrageurs
+	["Les falaises blanches", "Au-delà des montagnes, la mer. Une flotte de navires noirs mouille au large de la côte."],
+	["Le port de Sel", "Le port de Sel est la dernière ville libre de la côte. Ses marins se joignent à vous."],
+	["Les morts de la marée", "Sur les plages, des nécromanciens relèvent les noyés. Les charpentiers du port montent un trébuchet pour les frapper de loin."],
+	["Le phare de Brisemer", "Si le phare s'éteint, les navires du roi s'écraseront sur les récifs. Gardez sa flamme allumée."],
+	["La crique des contrebandiers", "Les contrebandiers connaissent un passage secret dans les falaises. L'ennemi aussi, désormais."],
+	["Les chantiers navals", "L'ennemi veut brûler les chantiers où l'on construit la flotte royale. Ne le laissez pas approcher."],
+	["Le cimetière marin", "Les tombes des marins disparus bordent la falaise. Les nécromanciens y trouvent une armée toute prête."],
+	["Les récifs", "La marée basse découvre plusieurs chemins entre les récifs. L'ennemi les prend tous à la fois."],
+	["La tempête sur Brisemer", "La plus grande tempête depuis cent ans frappe la côte, et la flotte noire en profite pour débarquer."],
+	["L'Amiral Noyé", "L'Amiral Noyé, nécromancien des mers, débarque à la tête de ses morts. Renvoyez-le au fond de l'océan."],
+	# Chapitre 7 : Les Ruines de l'Ancien Royaume
+	["La route des rois", "La carte de l'Amiral mène aux ruines de l'Ancien Royaume, où le Seigneur rassemble ses meilleurs guerriers."],
+	["Les colonnes brisées", "Des colonnes de marbre jonchent le sol. Derrière elles, l'ennemi vous guette."],
+	["Les champions d'os", "Des champions en armure dorée marchent en tête. Vos coups glissent sur leur armure : les vétérans lèvent l'étendard de guerre."],
+	["Le grand amphithéâtre", "Dans l'amphithéâtre de l'Ancien Royaume, les champions s'entraînent au combat. Faites-en leur tombeau."],
+	["L'aqueduc", "L'aqueduc apporte encore l'eau aux ruines. L'ennemi le suit comme une route."],
+	["La bibliothèque engloutie", "Les livres de l'Ancien Royaume parlent d'un moyen de vaincre le Seigneur pour toujours. Protégez les érudits."],
+	["Le jardin de pierre", "Des statues de héros oubliés bordent les allées. Certaines semblent bouger quand on ne les regarde pas."],
+	["Les catacombes", "Sous les ruines s'étendent des catacombes. Les morts en sortent par plusieurs portes à la fois."],
+	["Le trône vide", "Le trône de l'Ancien Royaume attend un nouveau roi. Le Seigneur des Ténèbres veut s'y asseoir."],
+	["Le Champion-Roi", "Le Champion-Roi, général de fer du Seigneur, défend le trône en personne. Que vos étendards flottent sur les ruines."],
+	# Chapitre 8 : Le Cimetière des Rois
+	["Les portes du cimetière", "Le Seigneur a besoin des os des anciens rois pour renaître. Leur cimetière est sa prochaine cible."],
+	["L'allée des gisants", "Les statues des rois couchés bordent l'allée. Les morts marchent entre elles."],
+	["La chapelle ardente", "Les prêtres veillent la chapelle ardente. Ses cierges doivent brûler jusqu'à l'aube."],
+	["Les cryptes", "Les cryptes s'ouvrent l'une après l'autre. Chaque tombe libère un nouveau mort."],
+	["Le mausolée d'Aldric", "Aldric, le premier roi, repose ici. Son mausolée ne doit pas être profané."],
+	["La brume des tombes", "Une brume froide monte des tombes. Spectres et nécromanciens avancent ensemble."],
+	["Le carré des chevaliers", "Les chevaliers de l'Ancien Royaume reposent sous des dalles de bronze. Les champions veulent leurs armes."],
+	["Les fossoyeurs", "Les fossoyeurs connaissent chaque allée du cimetière. Écoutez-les : les morts arrivent de partout."],
+	["La veillée des rois", "Toute la nuit, les morts assiègent la nécropole. Tenez jusqu'à l'aube."],
+	["Le Fossoyeur des Rois", "Le Fossoyeur, plus vieux serviteur du Seigneur, vient chercher les os d'Aldric. Arrêtez-le avant le lever du soleil."],
+	# Chapitre 9 : Les Plaines Brûlées
+	["Le front", "Les armées du roi et du Seigneur s'affrontent dans les plaines. Vous tenez le flanc gauche."],
+	["Les tranchées", "Des tranchées zèbrent la plaine. L'ennemi s'y glisse pour surprendre vos tours."],
+	["Le village en cendres", "Il ne reste du village que des cheminées noircies. Les survivants comptent sur vous."],
+	["Les moulins de guerre", "Les moulins de la plaine moulent le grain de l'armée royale. Sans eux, plus de pain pour les soldats."],
+	["La charge des champions", "Les champions chargent en ligne, épaule contre épaule. Vos étendards doivent tenir."],
+	["Le camp du roi", "Le roi lui-même campe derrière vos lignes. Pas un ennemi ne doit l'atteindre."],
+	["Les tours en flammes", "L'ennemi lance ses tours de siège en flammes contre vos remparts."],
+	["La plaine des Corbeaux", "Les corbeaux tournent au-dessus du champ de bataille. Toutes les armées convergent ici."],
+	["La dernière ligne", "Derrière vous, la route de la capitale. Devant vous, toute l'armée du Seigneur."],
+	["Le Héraut de la Fin", "Le Héraut de la Fin, porte-voix du Seigneur, mène l'assaut final sur les plaines. Faites-le taire."],
+	# Chapitre 10 : La Citadelle des Ténèbres
+	["Les portes de la Citadelle", "Au bout des plaines se dresse la Citadelle des Ténèbres. C'est là que le Seigneur renaît."],
+	["Les remparts noirs", "Vos tours prennent pied au pied des remparts noirs. L'ennemi tente de vous rejeter."],
+	["La cour des captifs", "Dans la cour de la Citadelle, les prisonniers du Seigneur attendent qu'on les libère."],
+	["Les forges d'obsidienne", "Les forges de la Citadelle fabriquent les armures des champions. Éteignez-les."],
+	["Le pont-levis", "Le pont-levis s'abaisse : toute la garnison sort à votre rencontre."],
+	["Les jardins de cendre", "Rien ne pousse dans les jardins de cendre, sinon les cristaux noirs du Seigneur."],
+	["La salle des généraux", "Les ombres des quatre généraux vaincus se relèvent une dernière fois."],
+	["L'escalier sans fin", "L'escalier monte vers le sommet de la Citadelle. Chaque marche se paie cher."],
+	["Le cœur de cristal", "Au sommet bat le cœur de cristal noir du Seigneur. Il faut le briser."],
+	["Le Seigneur des Ténèbres", "Le Seigneur des Ténèbres renaît dans toute sa puissance, entouré de ses deux ombres. C'est la bataille finale : l'Âge Sombre doit finir pour toujours."],
 ]
 
 ## Tracés, décor et château de chaque niveau, dessinés à la main (voir README).
@@ -195,10 +314,291 @@ const LAYOUTS := [
 	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(-1, 2), Vector2i(6, 2), Vector2i(6, 5), Vector2i(10, 5), Vector2i(10, 8), Vector2i(12, 8), Vector2i(12, 5), Vector2i(13, 5)], [Vector2i(-1, 9), Vector2i(6, 9), Vector2i(6, 5), Vector2i(10, 5), Vector2i(10, 8), Vector2i(12, 8), Vector2i(12, 5), Vector2i(13, 5)], [Vector2i(10, -1), Vector2i(10, 8), Vector2i(12, 8), Vector2i(12, 5), Vector2i(13, 5)]],
 		"rivers": [], "lakes": [],
 		"decor": [["obsidian", Vector2i(12, 1)], ["crystals", Vector2i(3, 4)], ["graves", Vector2i(13, 9)]]},
+	# 31
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 9), Vector2i(3, 9), Vector2i(3, 2), Vector2i(6, 2), Vector2i(6, 9), Vector2i(8, 9), Vector2i(8, 7), Vector2i(12, 7), Vector2i(12, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [Rect2i(8, 3, 5, 3)],
+		"decor": [["reeds", Vector2i(1, 1)], ["deadwood", Vector2i(0, 4)], ["reeds", Vector2i(8, 2)], ["grove", Vector2i(4, 8)]]},
+	# 32
+	{"castle": Vector2i(12, 4), "lanes": [[Vector2i(8, 11), Vector2i(8, 8), Vector2i(10, 8), Vector2i(10, 5), Vector2i(5, 5), Vector2i(5, 8), Vector2i(1, 8), Vector2i(1, 3), Vector2i(8, 3), Vector2i(8, 1), Vector2i(13, 1), Vector2i(13, 4)]],
+		"rivers": [], "lakes": [Rect2i(12, 8, 4, 3), Rect2i(1, 0, 5, 2)],
+		"decor": [["stilts", Vector2i(9, 9)], ["reeds", Vector2i(2, 10)], ["deadwood", Vector2i(2, 6)]]},
+	# 33
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 9), Vector2i(4, 9), Vector2i(4, 6), Vector2i(1, 6), Vector2i(1, 3), Vector2i(6, 3), Vector2i(6, 8), Vector2i(11, 8), Vector2i(11, 3), Vector2i(14, 3), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [Rect2i(8, 0, 5, 2), Rect2i(0, 0, 5, 2)],
+		"decor": [["reeds", Vector2i(6, 1)], ["graves", Vector2i(5, 9)], ["deadwood", Vector2i(8, 5)]]},
+	# 34
+	{"castle": Vector2i(14, 5), "lanes": [[Vector2i(-1, 8), Vector2i(2, 8), Vector2i(2, 2), Vector2i(5, 2), Vector2i(5, 9), Vector2i(12, 9), Vector2i(12, 2), Vector2i(14, 2), Vector2i(14, 5)], [Vector2i(8, -1), Vector2i(8, 4), Vector2i(12, 4), Vector2i(12, 2), Vector2i(14, 2), Vector2i(14, 5)]],
+		"rivers": [], "lakes": [Rect2i(7, 6, 4, 2)],
+		"decor": [["crystals", Vector2i(0, 0)], ["stilts", Vector2i(12, 0)], ["reeds", Vector2i(14, 10)]]},
+	# 35
+	{"castle": Vector2i(14, 7), "lanes": [[Vector2i(1, -1), Vector2i(1, 3), Vector2i(5, 3), Vector2i(5, 6), Vector2i(2, 6), Vector2i(2, 9), Vector2i(9, 9), Vector2i(9, 2), Vector2i(14, 2), Vector2i(14, 7)]],
+		"rivers": [], "lakes": [Rect2i(3, 0, 5, 2)],
+		"decor": [["graves", Vector2i(13, 0)], ["reeds", Vector2i(9, 0)], ["pond", Vector2i(6, 2)], ["deadwood", Vector2i(11, 8)]]},
+	# 36
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 9), Vector2i(3, 9), Vector2i(3, 2), Vector2i(7, 2), Vector2i(7, 6), Vector2i(9, 6), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 8)], [Vector2i(11, 11), Vector2i(11, 4), Vector2i(14, 4), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [Rect2i(5, 8, 5, 3)],
+		"decor": [["stones", Vector2i(0, 0)], ["reeds", Vector2i(0, 7)], ["deadwood", Vector2i(0, 4)]]},
+	# 37
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 9), Vector2i(3, 9), Vector2i(3, 2), Vector2i(8, 2), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(6, 11), Vector2i(6, 2), Vector2i(8, 2), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [Rect2i(10, 3, 3, 3)],
+		"decor": [["camp", Vector2i(1, 0)], ["grove", Vector2i(0, 5)], ["reeds", Vector2i(10, 6)]]},
+	# 38
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(-1, 9), Vector2i(7, 9), Vector2i(7, 5), Vector2i(5, 5), Vector2i(5, 1), Vector2i(10, 1), Vector2i(10, 8), Vector2i(14, 8), Vector2i(14, 5)], [Vector2i(1, -1), Vector2i(1, 4), Vector2i(5, 4), Vector2i(5, 1), Vector2i(10, 1), Vector2i(10, 8), Vector2i(14, 8), Vector2i(14, 5)]],
+		"rivers": [], "lakes": [Rect2i(12, 0, 4, 3), Rect2i(0, 6, 4, 2)],
+		"decor": [["mill", Vector2i(4, 6)], ["pond", Vector2i(11, 10)], ["reeds", Vector2i(3, 0)]]},
+	# 39
+	{"castle": Vector2i(14, 5), "lanes": [[Vector2i(6, -1), Vector2i(6, 2), Vector2i(1, 2), Vector2i(1, 4), Vector2i(5, 4), Vector2i(5, 6), Vector2i(11, 6), Vector2i(11, 1), Vector2i(14, 1), Vector2i(14, 5)], [Vector2i(-1, 9), Vector2i(4, 9), Vector2i(4, 7), Vector2i(2, 7), Vector2i(2, 4), Vector2i(5, 4), Vector2i(5, 6), Vector2i(11, 6), Vector2i(11, 1), Vector2i(14, 1), Vector2i(14, 5)]],
+		"rivers": [], "lakes": [Rect2i(9, 8, 5, 3)],
+		"decor": [["reeds", Vector2i(9, 0)], ["reeds", Vector2i(0, 0)], ["stilts", Vector2i(6, 9)], ["deadwood", Vector2i(7, 3)]]},
+	# 40
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 8), Vector2i(3, 8), Vector2i(3, 5), Vector2i(1, 5), Vector2i(1, 2), Vector2i(6, 2), Vector2i(6, 9), Vector2i(9, 9), Vector2i(9, 7), Vector2i(11, 7), Vector2i(11, 2), Vector2i(14, 2)], [Vector2i(8, -1), Vector2i(8, 5), Vector2i(11, 5), Vector2i(11, 2), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [Rect2i(13, 8, 3, 3)],
+		"decor": [["ruins", Vector2i(13, 5)], ["graves", Vector2i(0, 9)], ["deadwood", Vector2i(11, 9)], ["reeds", Vector2i(3, 0)]]},
+	# 41
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(1, 11), Vector2i(1, 3), Vector2i(6, 3), Vector2i(6, 9), Vector2i(8, 9), Vector2i(8, 2), Vector2i(14, 2), Vector2i(14, 8)]],
+		"rivers": [[Vector2i(9, -1), Vector2i(9, 11)]], "lakes": [],
+		"decor": [["grove", Vector2i(3, 8)], ["rocks", Vector2i(7, 0)], ["camp", Vector2i(11, 6)]]},
+	# 42
+	{"castle": Vector2i(14, 4), "lanes": [[Vector2i(2, 11), Vector2i(2, 3), Vector2i(4, 3), Vector2i(4, 5), Vector2i(6, 5), Vector2i(6, 9), Vector2i(9, 9), Vector2i(9, 5), Vector2i(11, 5), Vector2i(11, 1), Vector2i(14, 1), Vector2i(14, 4)]],
+		"rivers": [[Vector2i(-1, 7), Vector2i(16, 7)]], "lakes": [],
+		"decor": [["field", Vector2i(3, 0)], ["camp", Vector2i(12, 9)], ["grove", Vector2i(7, 0)]]},
+	# 43
+	{"castle": Vector2i(14, 5), "lanes": [[Vector2i(1, -1), Vector2i(1, 2), Vector2i(3, 2), Vector2i(3, 9), Vector2i(5, 9), Vector2i(5, 3), Vector2i(9, 3), Vector2i(9, 9), Vector2i(14, 9), Vector2i(14, 6)], [Vector2i(12, -1), Vector2i(12, 4), Vector2i(9, 4), Vector2i(9, 9), Vector2i(14, 9), Vector2i(14, 6)]],
+		"rivers": [[Vector2i(6, -1), Vector2i(6, 11)]], "lakes": [],
+		"decor": [["siege", Vector2i(8, 0)], ["rocks", Vector2i(11, 7)], ["grove", Vector2i(14, 1)]]},
+	# 44
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 1), Vector2i(2, 1), Vector2i(2, 8), Vector2i(5, 8), Vector2i(5, 3), Vector2i(11, 3), Vector2i(11, 9), Vector2i(13, 9), Vector2i(13, 1)]],
+		"rivers": [[Vector2i(10, -1), Vector2i(10, 11)]], "lakes": [],
+		"decor": [["forge", Vector2i(7, 9)], ["camp", Vector2i(8, 5)], ["rocks", Vector2i(5, 0)]]},
+	# 45
+	{"castle": Vector2i(14, 7), "lanes": [[Vector2i(6, -1), Vector2i(6, 7), Vector2i(3, 7), Vector2i(3, 9), Vector2i(8, 9), Vector2i(8, 5), Vector2i(10, 5), Vector2i(10, 1), Vector2i(14, 1), Vector2i(14, 7)], [Vector2i(-1, 5), Vector2i(6, 5), Vector2i(6, 7), Vector2i(3, 7), Vector2i(3, 9), Vector2i(8, 9), Vector2i(8, 5), Vector2i(10, 5), Vector2i(10, 1), Vector2i(14, 1), Vector2i(14, 7)]],
+		"rivers": [[Vector2i(5, -1), Vector2i(5, 11)]], "lakes": [],
+		"decor": [["rocks", Vector2i(10, 10)], ["grove", Vector2i(0, 8)], ["siege", Vector2i(1, 1)]]},
+	# 46
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(1, -1), Vector2i(1, 5), Vector2i(5, 5), Vector2i(5, 2), Vector2i(8, 2), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(3, 11), Vector2i(3, 8), Vector2i(8, 8), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(-1, 6), Vector2i(16, 6)]], "lakes": [],
+		"decor": [["rocks", Vector2i(10, 3)], ["rocks", Vector2i(0, 10)], ["watch", Vector2i(4, 1)]]},
+	# 47
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 7), Vector2i(2, 7), Vector2i(2, 2), Vector2i(9, 2), Vector2i(9, 7), Vector2i(12, 7), Vector2i(12, 1), Vector2i(14, 1), Vector2i(14, 8)], [Vector2i(6, 11), Vector2i(6, 6), Vector2i(2, 6), Vector2i(2, 2), Vector2i(9, 2), Vector2i(9, 7), Vector2i(12, 7), Vector2i(12, 1), Vector2i(14, 1), Vector2i(14, 8)]],
+		"rivers": [[Vector2i(11, -1), Vector2i(11, 11)]], "lakes": [],
+		"decor": [["rocks", Vector2i(1, 10)], ["rocks", Vector2i(0, 0)], ["grove", Vector2i(7, 3)], ["rocks", Vector2i(8, 9)]]},
+	# 48
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(12, 11), Vector2i(12, 3), Vector2i(8, 3), Vector2i(8, 5), Vector2i(1, 5), Vector2i(1, 3), Vector2i(6, 3), Vector2i(6, 1), Vector2i(13, 1)], [Vector2i(-1, 8), Vector2i(4, 8), Vector2i(4, 5), Vector2i(1, 5), Vector2i(1, 3), Vector2i(6, 3), Vector2i(6, 1), Vector2i(13, 1)]],
+		"rivers": [[Vector2i(-1, 2), Vector2i(16, 2)]], "lakes": [],
+		"decor": [["abbey", Vector2i(9, 7)], ["grove", Vector2i(14, 8)], ["stones", Vector2i(5, 8)]]},
+	# 49
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 9), Vector2i(3, 9), Vector2i(3, 3), Vector2i(7, 3), Vector2i(7, 1), Vector2i(9, 1), Vector2i(9, 4), Vector2i(11, 4), Vector2i(11, 8), Vector2i(14, 8), Vector2i(14, 1)], [Vector2i(6, 11), Vector2i(6, 3), Vector2i(7, 3), Vector2i(7, 1), Vector2i(9, 1), Vector2i(9, 4), Vector2i(11, 4), Vector2i(11, 8), Vector2i(14, 8), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(10, -1), Vector2i(10, 11)]], "lakes": [],
+		"decor": [["siege", Vector2i(3, 0)], ["rocks", Vector2i(0, 4)], ["grove", Vector2i(8, 6)]]},
+	# 50
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(4, 11), Vector2i(4, 8), Vector2i(1, 8), Vector2i(1, 1), Vector2i(4, 1), Vector2i(4, 3), Vector2i(11, 3), Vector2i(11, 7), Vector2i(14, 7), Vector2i(14, 1)], [Vector2i(8, 11), Vector2i(8, 6), Vector2i(1, 6), Vector2i(1, 1), Vector2i(4, 1), Vector2i(4, 3), Vector2i(11, 3), Vector2i(11, 7), Vector2i(14, 7), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(6, -1), Vector2i(6, 11)]], "lakes": [],
+		"decor": [["siege", Vector2i(7, 0)], ["forge", Vector2i(13, 9)], ["rocks", Vector2i(10, 9)]]},
+	# 51
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 9), Vector2i(4, 9), Vector2i(4, 5), Vector2i(2, 5), Vector2i(2, 3), Vector2i(6, 3), Vector2i(6, 8), Vector2i(11, 8), Vector2i(11, 6), Vector2i(13, 6), Vector2i(13, 1)]],
+		"rivers": [[Vector2i(-1, 2), Vector2i(16, 2)]], "lakes": [Rect2i(13, 8, 3, 3)],
+		"decor": [["rocks", Vector2i(0, 7)], ["lighthouse", Vector2i(4, 1)], ["grove", Vector2i(10, 3)]]},
+	# 52
+	{"castle": Vector2i(14, 4), "lanes": [[Vector2i(1, 11), Vector2i(1, 8), Vector2i(6, 8), Vector2i(6, 1), Vector2i(8, 1), Vector2i(8, 4), Vector2i(11, 4), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 5)], [Vector2i(-1, 2), Vector2i(3, 2), Vector2i(3, 6), Vector2i(6, 6), Vector2i(6, 1), Vector2i(8, 1), Vector2i(8, 4), Vector2i(11, 4), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 5)]],
+		"rivers": [[Vector2i(5, -1), Vector2i(5, 11)]], "lakes": [Rect2i(10, 0, 5, 3)],
+		"decor": [["boat", Vector2i(7, 9)], ["village", Vector2i(0, 6)], ["field", Vector2i(8, 6)]]},
+	# 53
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 1), Vector2i(6, 1), Vector2i(6, 5), Vector2i(3, 5), Vector2i(3, 9), Vector2i(8, 9), Vector2i(8, 2), Vector2i(14, 2)], [Vector2i(13, 11), Vector2i(13, 8), Vector2i(8, 8), Vector2i(8, 2), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(5, -1), Vector2i(5, 11)]], "lakes": [Rect2i(11, 4, 5, 3)],
+		"decor": [["boat", Vector2i(0, 3)], ["graves", Vector2i(0, 7)], ["woodcutters", Vector2i(11, 0)]]},
+	# 54
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(5, 11), Vector2i(5, 6), Vector2i(2, 6), Vector2i(2, 3), Vector2i(8, 3), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(-1, 9), Vector2i(3, 9), Vector2i(3, 6), Vector2i(2, 6), Vector2i(2, 3), Vector2i(8, 3), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(4, -1), Vector2i(4, 11)]], "lakes": [Rect2i(6, 0, 5, 2)],
+		"decor": [["lighthouse", Vector2i(0, 6)], ["rocks", Vector2i(11, 3)], ["boat", Vector2i(10, 6)]]},
+	# 55
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 3), Vector2i(2, 3), Vector2i(2, 9), Vector2i(4, 9), Vector2i(4, 2), Vector2i(11, 2), Vector2i(11, 5), Vector2i(14, 5), Vector2i(14, 1)], [Vector2i(9, 11), Vector2i(9, 7), Vector2i(4, 7), Vector2i(4, 2), Vector2i(11, 2), Vector2i(11, 5), Vector2i(14, 5), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(-1, 4), Vector2i(16, 4)]], "lakes": [Rect2i(11, 7, 5, 3)],
+		"decor": [["boat", Vector2i(1, 0)], ["rocks", Vector2i(10, 0)], ["camp", Vector2i(6, 9)]]},
+	# 56
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(7, -1), Vector2i(7, 3), Vector2i(2, 3), Vector2i(2, 9), Vector2i(6, 9), Vector2i(6, 5), Vector2i(9, 5), Vector2i(9, 2), Vector2i(14, 2)], [Vector2i(12, 11), Vector2i(12, 8), Vector2i(6, 8), Vector2i(6, 5), Vector2i(9, 5), Vector2i(9, 2), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(4, -1), Vector2i(4, 11)]], "lakes": [Rect2i(11, 4, 5, 3)],
+		"decor": [["boat", Vector2i(1, 0)], ["woodcutters", Vector2i(14, 8)], ["siege", Vector2i(9, 0)]]},
+	# 57
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(-1, 3), Vector2i(3, 3), Vector2i(3, 1), Vector2i(6, 1), Vector2i(6, 6), Vector2i(1, 6), Vector2i(1, 8), Vector2i(8, 8), Vector2i(8, 4), Vector2i(13, 4)], [Vector2i(14, 11), Vector2i(14, 7), Vector2i(8, 7), Vector2i(8, 4), Vector2i(13, 4)], [Vector2i(12, -1), Vector2i(12, 2), Vector2i(6, 2), Vector2i(6, 6), Vector2i(1, 6), Vector2i(1, 8), Vector2i(8, 8), Vector2i(8, 4), Vector2i(13, 4)]],
+		"rivers": [[Vector2i(2, -1), Vector2i(2, 11)]], "lakes": [Rect2i(10, 9, 3, 2)],
+		"decor": [["graves", Vector2i(13, 1)], ["lighthouse", Vector2i(7, 0)], ["rocks", Vector2i(7, 10)]]},
+	# 58
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(6, 11), Vector2i(6, 8), Vector2i(1, 8), Vector2i(1, 5), Vector2i(7, 5), Vector2i(7, 3), Vector2i(10, 3), Vector2i(10, 8), Vector2i(14, 8), Vector2i(14, 1)], [Vector2i(-1, 2), Vector2i(5, 2), Vector2i(5, 5), Vector2i(7, 5), Vector2i(7, 3), Vector2i(10, 3), Vector2i(10, 8), Vector2i(14, 8), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(-1, 6), Vector2i(16, 6)]], "lakes": [Rect2i(7, 0, 5, 2)],
+		"decor": [["rocks", Vector2i(3, 0)], ["rocks", Vector2i(14, 10)], ["boat", Vector2i(1, 3)]]},
+	# 59
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 1), Vector2i(4, 1), Vector2i(4, 6), Vector2i(1, 6), Vector2i(1, 9), Vector2i(7, 9), Vector2i(7, 2), Vector2i(14, 2)], [Vector2i(11, 11), Vector2i(11, 8), Vector2i(14, 8), Vector2i(14, 6), Vector2i(7, 6), Vector2i(7, 2), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(-1, 5), Vector2i(16, 5)]], "lakes": [],
+		"decor": [["boat", Vector2i(7, 0)], ["lighthouse", Vector2i(15, 9)], ["wreck", Vector2i(0, 3)]]},
+	# 60
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 1), Vector2i(5, 1), Vector2i(5, 4), Vector2i(10, 4), Vector2i(10, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(1, 11), Vector2i(1, 3), Vector2i(5, 3), Vector2i(5, 4), Vector2i(10, 4), Vector2i(10, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(6, 11), Vector2i(6, 7), Vector2i(8, 7), Vector2i(8, 4), Vector2i(10, 4), Vector2i(10, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [[Vector2i(-1, 8), Vector2i(16, 8)]], "lakes": [Rect2i(7, 0, 5, 3)],
+		"decor": [["boat", Vector2i(2, 6)], ["graves", Vector2i(11, 5)], ["wreck", Vector2i(3, 9)]]},
+	# 61
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(1, 11), Vector2i(1, 4), Vector2i(7, 4), Vector2i(7, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(7, -1), Vector2i(7, 2), Vector2i(12, 2), Vector2i(12, 6), Vector2i(7, 6), Vector2i(7, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["columns", Vector2i(0, 0)], ["statue", Vector2i(5, 6)], ["ruins", Vector2i(3, 9)]]},
+	# 62
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 9), Vector2i(5, 9), Vector2i(5, 2), Vector2i(8, 2), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 2)], [Vector2i(2, -1), Vector2i(2, 6), Vector2i(5, 6), Vector2i(5, 2), Vector2i(8, 2), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [],
+		"decor": [["columns", Vector2i(10, 4)], ["columns", Vector2i(6, 0)], ["rocks", Vector2i(13, 10)]]},
+	# 63
+	{"castle": Vector2i(14, 7), "lanes": [[Vector2i(1, -1), Vector2i(1, 3), Vector2i(6, 3), Vector2i(6, 9), Vector2i(11, 9), Vector2i(11, 2), Vector2i(14, 2), Vector2i(14, 7)], [Vector2i(2, 11), Vector2i(2, 3), Vector2i(6, 3), Vector2i(6, 9), Vector2i(11, 9), Vector2i(11, 2), Vector2i(14, 2), Vector2i(14, 7)]],
+		"rivers": [], "lakes": [],
+		"decor": [["ruins", Vector2i(8, 0)], ["statue", Vector2i(0, 7)], ["columns", Vector2i(3, 0)]]},
+	# 64
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(6, -1), Vector2i(6, 5), Vector2i(1, 5), Vector2i(1, 9), Vector2i(8, 9), Vector2i(8, 2), Vector2i(14, 2)], [Vector2i(12, 11), Vector2i(12, 4), Vector2i(8, 4), Vector2i(8, 2), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [],
+		"decor": [["stones", Vector2i(2, 1)], ["columns", Vector2i(13, 9)], ["statue", Vector2i(14, 5)]]},
+	# 65
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(2, 11), Vector2i(2, 3), Vector2i(4, 3), Vector2i(4, 1), Vector2i(9, 1), Vector2i(9, 8), Vector2i(14, 8)], [Vector2i(11, -1), Vector2i(11, 3), Vector2i(14, 3), Vector2i(14, 5), Vector2i(9, 5), Vector2i(9, 8), Vector2i(14, 8)], [Vector2i(5, 11), Vector2i(5, 6), Vector2i(2, 6), Vector2i(2, 3), Vector2i(4, 3), Vector2i(4, 1), Vector2i(9, 1), Vector2i(9, 8), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [],
+		"decor": [["columns", Vector2i(13, 1)], ["pond", Vector2i(6, 3)], ["ruins", Vector2i(0, 0)]]},
+	# 66
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(3, 11), Vector2i(3, 3), Vector2i(8, 3), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(6, 11), Vector2i(6, 3), Vector2i(8, 3), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["abbey", Vector2i(8, 0)], ["columns", Vector2i(3, 0)], ["orchard", Vector2i(10, 6)]]},
+	# 67
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 3), Vector2i(7, 3), Vector2i(7, 9), Vector2i(10, 9), Vector2i(10, 2), Vector2i(12, 2), Vector2i(12, 5), Vector2i(14, 5), Vector2i(14, 1)], [Vector2i(14, 11), Vector2i(14, 8), Vector2i(10, 8), Vector2i(10, 2), Vector2i(12, 2), Vector2i(12, 5), Vector2i(14, 5), Vector2i(14, 1)], [Vector2i(3, 11), Vector2i(3, 3), Vector2i(7, 3), Vector2i(7, 9), Vector2i(10, 9), Vector2i(10, 2), Vector2i(12, 2), Vector2i(12, 5), Vector2i(14, 5), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["statue", Vector2i(11, 10)], ["statue", Vector2i(1, 6)], ["statue", Vector2i(5, 7)], ["orchard", Vector2i(7, 0)]]},
+	# 68
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(1, -1), Vector2i(1, 6), Vector2i(4, 6), Vector2i(4, 8), Vector2i(9, 8), Vector2i(9, 3), Vector2i(12, 3), Vector2i(12, 8), Vector2i(14, 8), Vector2i(14, 5)], [Vector2i(4, -1), Vector2i(4, 2), Vector2i(6, 2), Vector2i(6, 8), Vector2i(9, 8), Vector2i(9, 3), Vector2i(12, 3), Vector2i(12, 8), Vector2i(14, 8), Vector2i(14, 5)]],
+		"rivers": [], "lakes": [],
+		"decor": [["ruins", Vector2i(8, 0)], ["graves", Vector2i(1, 9)], ["columns", Vector2i(13, 0)]]},
+	# 69
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 1), Vector2i(5, 1), Vector2i(5, 4), Vector2i(11, 4), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(4, 11), Vector2i(4, 8), Vector2i(8, 8), Vector2i(8, 4), Vector2i(11, 4), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 1)], [Vector2i(-1, 9), Vector2i(2, 9), Vector2i(2, 3), Vector2i(5, 3), Vector2i(5, 4), Vector2i(11, 4), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["columns", Vector2i(7, 1)], ["statue", Vector2i(0, 7)], ["obsidian", Vector2i(7, 9)]]},
+	# 70
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(1, 11), Vector2i(1, 8), Vector2i(4, 8), Vector2i(4, 2), Vector2i(11, 2), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(8, 11), Vector2i(8, 5), Vector2i(4, 5), Vector2i(4, 2), Vector2i(11, 2), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(-1, 4), Vector2i(2, 4), Vector2i(2, 8), Vector2i(4, 8), Vector2i(4, 2), Vector2i(11, 2), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [],
+		"decor": [["ruins", Vector2i(1, 0)], ["columns", Vector2i(9, 0)], ["statue", Vector2i(7, 0)], ["statue", Vector2i(0, 6)]]},
+	# 71
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 3), Vector2i(6, 3), Vector2i(6, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1), Vector2i(14, 8)], [Vector2i(3, 11), Vector2i(3, 5), Vector2i(6, 5), Vector2i(6, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [Rect2i(2, 0, 5, 2), Rect2i(10, 5, 3, 3)],
+		"decor": [["graves", Vector2i(10, 9)], ["mausoleum", Vector2i(0, 6)], ["deadwood", Vector2i(11, 3)]]},
+	# 72
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 8), Vector2i(5, 8), Vector2i(5, 2), Vector2i(11, 2), Vector2i(11, 8), Vector2i(14, 8), Vector2i(14, 1)], [Vector2i(2, -1), Vector2i(2, 4), Vector2i(5, 4), Vector2i(5, 2), Vector2i(11, 2), Vector2i(11, 8), Vector2i(14, 8), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [Rect2i(7, 7, 3, 3)],
+		"decor": [["statue", Vector2i(10, 10)], ["statue", Vector2i(4, 10)], ["graves", Vector2i(7, 5)]]},
+	# 73
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(-1, 7), Vector2i(6, 7), Vector2i(6, 2), Vector2i(11, 2), Vector2i(11, 8), Vector2i(13, 8), Vector2i(13, 1)], [Vector2i(1, -1), Vector2i(1, 3), Vector2i(6, 3), Vector2i(6, 2), Vector2i(11, 2), Vector2i(11, 8), Vector2i(13, 8), Vector2i(13, 1)], [Vector2i(9, 11), Vector2i(9, 6), Vector2i(6, 6), Vector2i(6, 2), Vector2i(11, 2), Vector2i(11, 8), Vector2i(13, 8), Vector2i(13, 1)]],
+		"rivers": [], "lakes": [Rect2i(2, 9, 5, 2)],
+		"decor": [["abbey", Vector2i(14, 9)], ["graves", Vector2i(3, 0)], ["deadwood", Vector2i(0, 9)]]},
+	# 74
+	{"castle": Vector2i(14, 5), "lanes": [[Vector2i(-1, 8), Vector2i(2, 8), Vector2i(2, 1), Vector2i(7, 1), Vector2i(7, 3), Vector2i(12, 3), Vector2i(12, 9), Vector2i(14, 9), Vector2i(14, 6)], [Vector2i(9, 11), Vector2i(9, 5), Vector2i(2, 5), Vector2i(2, 1), Vector2i(7, 1), Vector2i(7, 3), Vector2i(12, 3), Vector2i(12, 9), Vector2i(14, 9), Vector2i(14, 6)]],
+		"rivers": [], "lakes": [Rect2i(4, 8, 4, 3), Rect2i(9, 0, 5, 2)],
+		"decor": [["mausoleum", Vector2i(10, 4)], ["graves", Vector2i(0, 9)], ["ruins", Vector2i(3, 3)]]},
+	# 75
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(6, 11), Vector2i(6, 3), Vector2i(1, 3), Vector2i(1, 1), Vector2i(8, 1), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 5)], [Vector2i(14, -1), Vector2i(14, 3), Vector2i(8, 3), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 5)], [Vector2i(2, 11), Vector2i(2, 3), Vector2i(1, 3), Vector2i(1, 1), Vector2i(8, 1), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 5)]],
+		"rivers": [], "lakes": [Rect2i(10, 0, 3, 2)],
+		"decor": [["mausoleum", Vector2i(10, 5)], ["statue", Vector2i(8, 10)], ["graves", Vector2i(3, 6)]]},
+	# 76
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(3, 11), Vector2i(3, 8), Vector2i(1, 8), Vector2i(1, 5), Vector2i(7, 5), Vector2i(7, 2), Vector2i(10, 2), Vector2i(10, 8), Vector2i(14, 8)], [Vector2i(2, -1), Vector2i(2, 3), Vector2i(7, 3), Vector2i(7, 2), Vector2i(10, 2), Vector2i(10, 8), Vector2i(14, 8)], [Vector2i(14, -1), Vector2i(14, 5), Vector2i(10, 5), Vector2i(10, 8), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [Rect2i(5, 8, 4, 3)],
+		"decor": [["graves", Vector2i(2, 6)], ["pond", Vector2i(7, 0)], ["deadwood", Vector2i(4, 0)]]},
+	# 77
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 2), Vector2i(2, 2), Vector2i(2, 9), Vector2i(6, 9), Vector2i(6, 2), Vector2i(12, 2), Vector2i(12, 5), Vector2i(14, 5), Vector2i(14, 8)], [Vector2i(8, 11), Vector2i(8, 8), Vector2i(10, 8), Vector2i(10, 2), Vector2i(12, 2), Vector2i(12, 5), Vector2i(14, 5), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [],
+		"decor": [["graves", Vector2i(3, 0)], ["graves", Vector2i(13, 0)], ["statue", Vector2i(1, 10)]]},
+	# 78
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(-1, 3), Vector2i(4, 3), Vector2i(4, 8), Vector2i(6, 8), Vector2i(6, 5), Vector2i(8, 5), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 5)], [Vector2i(1, 11), Vector2i(1, 6), Vector2i(4, 6), Vector2i(4, 8), Vector2i(6, 8), Vector2i(6, 5), Vector2i(8, 5), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 5)], [Vector2i(10, -1), Vector2i(10, 5), Vector2i(12, 5), Vector2i(12, 9), Vector2i(14, 9), Vector2i(14, 5)]],
+		"rivers": [], "lakes": [Rect2i(0, 0, 5, 2), Rect2i(12, 0, 4, 3)],
+		"decor": [["graves", Vector2i(6, 0)], ["woodcutters", Vector2i(7, 3)], ["mausoleum", Vector2i(6, 9)]]},
+	# 79
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 5), Vector2i(4, 5), Vector2i(4, 1), Vector2i(6, 1), Vector2i(6, 5), Vector2i(8, 5), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(12, -1), Vector2i(12, 4), Vector2i(9, 4), Vector2i(9, 2), Vector2i(6, 2), Vector2i(6, 5), Vector2i(8, 5), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(5, 11), Vector2i(5, 7), Vector2i(8, 7), Vector2i(8, 9), Vector2i(14, 9), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [Rect2i(0, 8, 4, 3), Rect2i(0, 1, 3, 3)],
+		"decor": [["mausoleum", Vector2i(10, 6)], ["graves", Vector2i(1, 6)], ["deadwood", Vector2i(8, 0)]]},
+	# 80
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(12, -1), Vector2i(12, 3), Vector2i(6, 3), Vector2i(6, 9), Vector2i(8, 9), Vector2i(8, 7), Vector2i(14, 7), Vector2i(14, 2)], [Vector2i(3, 11), Vector2i(3, 6), Vector2i(6, 6), Vector2i(6, 9), Vector2i(8, 9), Vector2i(8, 7), Vector2i(14, 7), Vector2i(14, 2)], [Vector2i(2, -1), Vector2i(2, 4), Vector2i(6, 4), Vector2i(6, 9), Vector2i(8, 9), Vector2i(8, 7), Vector2i(14, 7), Vector2i(14, 2)]],
+		"rivers": [], "lakes": [Rect2i(10, 9, 5, 2), Rect2i(4, 0, 5, 2)],
+		"decor": [["mausoleum", Vector2i(0, 9)], ["graves", Vector2i(0, 6)], ["deadwood", Vector2i(9, 0)], ["statue", Vector2i(8, 5)]]},
+	# 81
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 2), Vector2i(5, 2), Vector2i(5, 4), Vector2i(2, 4), Vector2i(2, 9), Vector2i(9, 9), Vector2i(9, 2), Vector2i(14, 2)], [Vector2i(13, 11), Vector2i(13, 4), Vector2i(9, 4), Vector2i(9, 2), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(11, -1), Vector2i(11, 11)]], "lakes": [],
+		"decor": [["warcamp", Vector2i(6, 0)], ["wreck", Vector2i(4, 6)], ["rocks", Vector2i(0, 0)]]},
+	# 82
+	{"castle": Vector2i(14, 7), "lanes": [[Vector2i(2, -1), Vector2i(2, 5), Vector2i(6, 5), Vector2i(6, 8), Vector2i(9, 8), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 7)], [Vector2i(5, -1), Vector2i(5, 3), Vector2i(9, 3), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 7)], [Vector2i(12, 11), Vector2i(12, 5), Vector2i(9, 5), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 7)]],
+		"rivers": [[Vector2i(3, -1), Vector2i(3, 11)]], "lakes": [],
+		"decor": [["wreck", Vector2i(0, 7)], ["warcamp", Vector2i(11, 2)], ["rocks", Vector2i(7, 10)]]},
+	# 83
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 5), Vector2i(4, 5), Vector2i(4, 8), Vector2i(9, 8), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 8)], [Vector2i(6, -1), Vector2i(6, 8), Vector2i(9, 8), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 8)], [Vector2i(12, 11), Vector2i(12, 6), Vector2i(9, 6), Vector2i(9, 1), Vector2i(14, 1), Vector2i(14, 8)]],
+		"rivers": [[Vector2i(3, -1), Vector2i(3, 11)]], "lakes": [],
+		"decor": [["ruins", Vector2i(0, 9)], ["wreck", Vector2i(0, 1)], ["deadwood", Vector2i(11, 3)]]},
+	# 84
+	{"castle": Vector2i(13, 0), "lanes": [[Vector2i(10, -1), Vector2i(10, 4), Vector2i(3, 4), Vector2i(3, 8), Vector2i(8, 8), Vector2i(8, 6), Vector2i(13, 6), Vector2i(13, 1)], [Vector2i(-1, 1), Vector2i(4, 1), Vector2i(4, 4), Vector2i(3, 4), Vector2i(3, 8), Vector2i(8, 8), Vector2i(8, 6), Vector2i(13, 6), Vector2i(13, 1)]],
+		"rivers": [[Vector2i(-1, 3), Vector2i(16, 3)]], "lakes": [],
+		"decor": [["mill", Vector2i(11, 9)], ["field", Vector2i(7, 1)], ["wreck", Vector2i(0, 9)]]},
+	# 85
+	{"castle": Vector2i(12, 4), "lanes": [[Vector2i(-1, 9), Vector2i(4, 9), Vector2i(4, 7), Vector2i(6, 7), Vector2i(6, 2), Vector2i(8, 2), Vector2i(8, 9), Vector2i(13, 9), Vector2i(13, 5)], [Vector2i(-1, 3), Vector2i(6, 3), Vector2i(6, 2), Vector2i(8, 2), Vector2i(8, 9), Vector2i(13, 9), Vector2i(13, 5)], [Vector2i(14, -1), Vector2i(14, 3), Vector2i(11, 3), Vector2i(11, 6), Vector2i(8, 6), Vector2i(8, 9), Vector2i(13, 9), Vector2i(13, 5)]],
+		"rivers": [[Vector2i(5, -1), Vector2i(5, 11)]], "lakes": [],
+		"decor": [["warcamp", Vector2i(1, 5)], ["wreck", Vector2i(0, 0)], ["statue", Vector2i(15, 10)]]},
+	# 86
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 6), Vector2i(6, 6), Vector2i(6, 2), Vector2i(11, 2), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(3, 11), Vector2i(3, 8), Vector2i(11, 8), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(3, -1), Vector2i(3, 3), Vector2i(6, 3), Vector2i(6, 2), Vector2i(11, 2), Vector2i(11, 9), Vector2i(14, 9), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(4, -1), Vector2i(4, 11)]], "lakes": [],
+		"decor": [["warcamp", Vector2i(6, 9)], ["camp", Vector2i(0, 8)], ["fair", Vector2i(8, 0)]]},
+	# 87
+	{"castle": Vector2i(14, 7), "lanes": [[Vector2i(-1, 9), Vector2i(6, 9), Vector2i(6, 3), Vector2i(8, 3), Vector2i(8, 5), Vector2i(12, 5), Vector2i(12, 2), Vector2i(14, 2), Vector2i(14, 7)], [Vector2i(11, 11), Vector2i(11, 8), Vector2i(6, 8), Vector2i(6, 3), Vector2i(8, 3), Vector2i(8, 5), Vector2i(12, 5), Vector2i(12, 2), Vector2i(14, 2), Vector2i(14, 7)], [Vector2i(3, -1), Vector2i(3, 5), Vector2i(6, 5), Vector2i(6, 3), Vector2i(8, 3), Vector2i(8, 5), Vector2i(12, 5), Vector2i(12, 2), Vector2i(14, 2), Vector2i(14, 7)]],
+		"rivers": [[Vector2i(7, -1), Vector2i(7, 11)]], "lakes": [],
+		"decor": [["wreck", Vector2i(9, 0)], ["wreck", Vector2i(0, 6)], ["forge", Vector2i(0, 0)]]},
+	# 88
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(2, 11), Vector2i(2, 3), Vector2i(7, 3), Vector2i(7, 8), Vector2i(14, 8), Vector2i(14, 2)], [Vector2i(12, -1), Vector2i(12, 8), Vector2i(14, 8), Vector2i(14, 2)], [Vector2i(9, -1), Vector2i(9, 8), Vector2i(14, 8), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(4, -1), Vector2i(4, 11)]], "lakes": [],
+		"decor": [["deadwood", Vector2i(1, 0)], ["wreck", Vector2i(6, 9)], ["graves", Vector2i(10, 9)]]},
+	# 89
+	{"castle": Vector2i(14, 3), "lanes": [[Vector2i(-1, 8), Vector2i(2, 8), Vector2i(2, 2), Vector2i(8, 2), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 4)], [Vector2i(11, -1), Vector2i(11, 5), Vector2i(8, 5), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 4)], [Vector2i(6, 11), Vector2i(6, 2), Vector2i(8, 2), Vector2i(8, 8), Vector2i(14, 8), Vector2i(14, 4)]],
+		"rivers": [[Vector2i(10, -1), Vector2i(10, 11)]], "lakes": [],
+		"decor": [["warcamp", Vector2i(2, 9)], ["wreck", Vector2i(13, 0)], ["siege", Vector2i(7, 9)]]},
+	# 90
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 9), Vector2i(6, 9), Vector2i(6, 2), Vector2i(9, 2), Vector2i(9, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(3, -1), Vector2i(3, 2), Vector2i(1, 2), Vector2i(1, 5), Vector2i(6, 5), Vector2i(6, 2), Vector2i(9, 2), Vector2i(9, 9), Vector2i(14, 9), Vector2i(14, 2)], [Vector2i(-1, 7), Vector2i(6, 7), Vector2i(6, 2), Vector2i(9, 2), Vector2i(9, 9), Vector2i(14, 9), Vector2i(14, 2)]],
+		"rivers": [[Vector2i(7, -1), Vector2i(7, 11)]], "lakes": [],
+		"decor": [["warcamp", Vector2i(10, 0)], ["wreck", Vector2i(2, 3)], ["obsidian", Vector2i(11, 3)]]},
+	# 91
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(-1, 2), Vector2i(5, 2), Vector2i(5, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1), Vector2i(14, 4)], [Vector2i(-1, 8), Vector2i(2, 8), Vector2i(2, 5), Vector2i(5, 5), Vector2i(5, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1), Vector2i(14, 4)], [Vector2i(14, 11), Vector2i(14, 7), Vector2i(12, 7), Vector2i(12, 1), Vector2i(14, 1), Vector2i(14, 4)]],
+		"rivers": [], "lakes": [],
+		"decor": [["obsidian", Vector2i(11, 9)], ["crystals", Vector2i(3, 9)], ["rocks", Vector2i(3, 0)]]},
+	# 92
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(5, 11), Vector2i(5, 8), Vector2i(1, 8), Vector2i(1, 3), Vector2i(8, 3), Vector2i(8, 9), Vector2i(14, 9)], [Vector2i(12, -1), Vector2i(12, 6), Vector2i(8, 6), Vector2i(8, 9), Vector2i(14, 9)]],
+		"rivers": [], "lakes": [],
+		"decor": [["ruins", Vector2i(6, 0)], ["crystals", Vector2i(5, 5)], ["obsidian", Vector2i(14, 5)]]},
+	# 93
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(-1, 9), Vector2i(2, 9), Vector2i(2, 4), Vector2i(7, 4), Vector2i(7, 1), Vector2i(9, 1), Vector2i(9, 8), Vector2i(14, 8)], [Vector2i(4, 11), Vector2i(4, 6), Vector2i(9, 6), Vector2i(9, 8), Vector2i(14, 8)], [Vector2i(14, -1), Vector2i(14, 2), Vector2i(9, 2), Vector2i(9, 8), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [],
+		"decor": [["camp", Vector2i(14, 4)], ["obsidian", Vector2i(2, 1)], ["crystals", Vector2i(11, 4)]]},
+	# 94
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(1, 11), Vector2i(1, 3), Vector2i(5, 3), Vector2i(5, 1), Vector2i(9, 1), Vector2i(9, 8), Vector2i(14, 8)], [Vector2i(14, -1), Vector2i(14, 5), Vector2i(9, 5), Vector2i(9, 8), Vector2i(14, 8)], [Vector2i(7, 11), Vector2i(7, 6), Vector2i(5, 6), Vector2i(5, 8), Vector2i(3, 8), Vector2i(3, 3), Vector2i(5, 3), Vector2i(5, 1), Vector2i(9, 1), Vector2i(9, 8), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [],
+		"decor": [["forge", Vector2i(2, 0)], ["forge", Vector2i(11, 2)], ["crystals", Vector2i(8, 9)]]},
+	# 95
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 1), Vector2i(3, 1), Vector2i(3, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1)], [Vector2i(5, -1), Vector2i(5, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1)], [Vector2i(13, 11), Vector2i(13, 5), Vector2i(8, 5), Vector2i(8, 1), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["obsidian", Vector2i(0, 8)], ["wreck", Vector2i(7, 9)], ["crystals", Vector2i(0, 4)]]},
+	# 96
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 2), Vector2i(2, 2), Vector2i(2, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1)], [Vector2i(14, 11), Vector2i(14, 5), Vector2i(8, 5), Vector2i(8, 1), Vector2i(14, 1)], [Vector2i(6, -1), Vector2i(6, 5), Vector2i(2, 5), Vector2i(2, 8), Vector2i(8, 8), Vector2i(8, 1), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["crystals", Vector2i(10, 9)], ["crystals", Vector2i(3, 0)], ["deadwood", Vector2i(0, 9)]]},
+	# 97
+	{"castle": Vector2i(14, 8), "lanes": [[Vector2i(7, -1), Vector2i(7, 2), Vector2i(1, 2), Vector2i(1, 6), Vector2i(8, 6), Vector2i(8, 9), Vector2i(14, 9)], [Vector2i(-1, 9), Vector2i(5, 9), Vector2i(5, 6), Vector2i(8, 6), Vector2i(8, 9), Vector2i(14, 9)], [Vector2i(14, -1), Vector2i(14, 2), Vector2i(10, 2), Vector2i(10, 5), Vector2i(14, 5), Vector2i(14, 8)]],
+		"rivers": [], "lakes": [],
+		"decor": [["statue", Vector2i(9, 0)], ["statue", Vector2i(2, 0)], ["statue", Vector2i(3, 4)], ["obsidian", Vector2i(9, 6)]]},
+	# 98
+	{"castle": Vector2i(14, 1), "lanes": [[Vector2i(-1, 2), Vector2i(2, 2), Vector2i(2, 8), Vector2i(9, 8), Vector2i(9, 1), Vector2i(14, 1)], [Vector2i(6, -1), Vector2i(6, 6), Vector2i(9, 6), Vector2i(9, 1), Vector2i(14, 1)], [Vector2i(12, 11), Vector2i(12, 3), Vector2i(9, 3), Vector2i(9, 1), Vector2i(14, 1)]],
+		"rivers": [], "lakes": [],
+		"decor": [["stones", Vector2i(13, 7)], ["crystals", Vector2i(14, 4)], ["columns", Vector2i(5, 9)]]},
+	# 99
+	{"castle": Vector2i(13, 4), "lanes": [[Vector2i(-1, 3), Vector2i(5, 3), Vector2i(5, 8), Vector2i(12, 8), Vector2i(12, 1), Vector2i(14, 1), Vector2i(14, 4)], [Vector2i(1, 11), Vector2i(1, 7), Vector2i(5, 7), Vector2i(5, 8), Vector2i(12, 8), Vector2i(12, 1), Vector2i(14, 1), Vector2i(14, 4)], [Vector2i(8, -1), Vector2i(8, 5), Vector2i(12, 5), Vector2i(12, 1), Vector2i(14, 1), Vector2i(14, 4)]],
+		"rivers": [], "lakes": [],
+		"decor": [["crystals", Vector2i(14, 9)], ["stones", Vector2i(2, 8)], ["obsidian", Vector2i(1, 0)]]},
+	# 100
+	{"castle": Vector2i(14, 5), "lanes": [[Vector2i(-1, 4), Vector2i(3, 4), Vector2i(3, 8), Vector2i(7, 8), Vector2i(7, 1), Vector2i(10, 1), Vector2i(10, 6), Vector2i(14, 6)], [Vector2i(3, -1), Vector2i(3, 2), Vector2i(7, 2), Vector2i(7, 1), Vector2i(10, 1), Vector2i(10, 6), Vector2i(14, 6)], [Vector2i(13, -1), Vector2i(13, 4), Vector2i(10, 4), Vector2i(10, 6), Vector2i(14, 6)]],
+		"rivers": [], "lakes": [],
+		"decor": [["obsidian", Vector2i(11, 9)], ["crystals", Vector2i(0, 9)], ["statue", Vector2i(15, 2)], ["statue", Vector2i(5, 6)]]},
 ]
 
 ## Coût relatif de chaque ennemi pour composer les vagues.
-const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0}
+const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0,
+	"spectre": 6.0, "siege_tower": 55.0, "necromancer": 15.0, "champion": 18.0}
 ## Points de vie des ennemis, niveau par niveau. Réglés par mesure : le joueur de
 ## référence (tests/smart_bot.gd) doit gagner chaque niveau, avec une marge qui se
 ## resserre au fil de la campagne (il gagnerait encore avec des ennemis 50 % plus
@@ -206,11 +606,25 @@ const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0
 ## 10 % au chapitre 3), avec un niveau de répit tous les trois niveaux.
 const HP_SCALE := [1.36, 2.5, 1.42, 2.9, 1.54, 1.65, 1.66, 1.55, 4.31, 1.6,
 	1.7, 1.91, 5.6, 3.45, 2.93, 2.37, 3.12, 4.4, 2.18, 3.7,
-	3.45, 2.8, 4.5, 1.83, 2.6, 4.74, 3.15, 4.64, 5.6, 9.5]
-## Niveau global (0-29) à partir duquel chaque ennemi apparaît.
-const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7}
+	3.45, 2.8, 4.5, 1.83, 2.6, 4.74, 3.15, 4.64, 5.6, 9.5,
+	3.77, 7.77, 3.85, 3.75, 3.55, 3.54, 4.85, 5.15, 4.17, 4.89,
+	6.1, 6.31, 5.45, 2.44, 2.59, 1.81, 2.12, 3.68, 2.33, 2.87,
+	8.68, 8.96, 5.44, 6.43, 1.72, 5.68, 7.06, 4.8, 4.09, 10.42,
+	5.62, 4.75, 3.76, 4.46, 4.05, 1.17, 6.54, 6.7, 4.18, 3.07,
+	5.96, 7.35, 10.76, 6.11, 5.5, 4.26, 3.27, 6.1, 3.55, 6.77,
+	3.69, 4.63, 4.79, 6.06, 3.98, 4.3, 5.7, 5.83, 3.34, 4.91,
+	7.46, 5.11, 5.42, 3.56, 6.04, 6.17, 2.59, 6.77, 7.98, 10.09]
+## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
+## ennemis des chapitres 4 à 7 arrive au 3e niveau du chapitre, avec la tour qui le
+## contre (voir Skills.TOWER_UNLOCK).
+const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7,
+	"spectre": 32, "siege_tower": 42, "necromancer": 52, "champion": 62}
 ## Intervalle entre deux apparitions, par type.
-const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0, "warlord": 1.0}
+const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0, "warlord": 1.0,
+	"spectre": 0.7, "siege_tower": 6.0, "necromancer": 2.5, "champion": 1.3}
+## Ennemis des chapitres 4 à 7 : ils apparaissent dès la 2e vague (la tour de siège
+## dès la 3e), et plus souvent dans le chapitre qui les présente.
+const NEW_ENEMIES := ["spectre", "siege_tower", "necromancer", "champion"]
 
 static var _cache := {}
 ## Tests automatiques : niveaux considérés comme terminés (voir Achievements.sandbox).
@@ -254,6 +668,7 @@ static func get_level(i: int) -> Dictionary:
 	var lvl := {
 		"index": i,
 		"chapter": chapter_of(i),
+		"theme": CHAPTERS[chapter_of(i)]["theme"],
 		"title": STORIES[i][0],
 		"story": STORIES[i][1],
 		"path": lanes[0],
@@ -265,7 +680,7 @@ static func get_level(i: int) -> Dictionary:
 		"decor": layout["decor"],
 		"waves": _make_waves(i, rng, lanes.size(), reach),
 		# Chaque entrée de plus demande des tours de plus : un peu d'or en renfort.
-		"gold": GameData.START_GOLD + 30 * chapter_of(i) + 25 * (lanes.size() - 1) + ((60 + 40 * chapter_of(i)) if is_chapter_end(i) else 0),
+		"gold": GameData.START_GOLD + 30 * mini(chapter_of(i), 5) + 25 * (lanes.size() - 1) + ((60 + 40 * mini(chapter_of(i), 5)) if is_chapter_end(i) else 0),
 		"lives": GameData.START_LIVES,
 		"hp_mult": HP_SCALE[i],
 		"music": "res://assets/audio/niveau_%02d.ogg" % (i + 1),
@@ -319,7 +734,11 @@ static func _tiles(pts: Array) -> Array:
 ## réparti entre les ennemis déjà apparus dans la campagne.
 static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach: float) -> Array:
 	var local := i % LEVELS_PER_CHAPTER
-	var n := 6 + int(local / 3.0) + chapter_of(i)
+	var n := 6 + int(local / 3.0) + mini(chapter_of(i), 4)
+	var featured := ""
+	for e in NEW_ENEMIES:
+		if chapter_of(UNLOCK[e]) == chapter_of(i) and i >= UNLOCK[e]:
+			featured = e
 	var base := (7.0 + 0.03 * i) * reach
 	var tiers := ["peasant", "soldier", "rider", "knight", "ram"]
 	var waves: Array = []
@@ -331,6 +750,11 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 		for t in tiers.size():
 			if i >= UNLOCK[tiers[t]] and t <= 1 + int(w / 2.0):
 				kinds.append(tiers[t])
+		# Ennemis des chapitres 4 à 7 déjà apparus (la tour de siège dès la 4e vague).
+		var extra: Array = []
+		for e in NEW_ENEMIES:
+			if i >= UNLOCK[e] and w >= (3 if e == "siege_tower" else 1):
+				extra.append(e)
 		if w == 0:
 			kinds = ["peasant"]
 		var groups: Array = []
@@ -350,6 +774,17 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 				if not used.has(strong):
 					kind = strong
 			var share := budget / n_groups
+			# L'ennemi présenté par le chapitre revient souvent ; ceux des chapitres
+			# précédents, de temps en temps.
+			var special := ""
+			if extra.has(featured) and not used.has(featured) and rng.randf() < 0.4:
+				special = featured
+			elif not extra.is_empty() and rng.randf() < 0.22:
+				special = extra[rng.randi() % extra.size()]
+			# Un ennemi très lourd (tour de siège) vient seul s'il dépasse la part de la vague.
+			if special != "" and not used.has(special) and share >= ENEMY_COST[special] * (0.25 if special == featured else 0.45):
+				kind = special
+				share = maxf(share, ENEMY_COST[special])
 			# Un ennemi trop cher pour la part de la vague est remplacé par un plus faible.
 			while share < ENEMY_COST[kind] * 0.8 and kinds.find(kind) > 0:
 				kind = kinds[kinds.find(kind) - 1]
@@ -366,9 +801,9 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 		for g in last:
 			g["count"] = maxi(1, int(g["count"] * 0.6))
 		last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 10.0, "lane": 0})
-		# Au dernier chapitre, deux seigneurs arrivent par deux routes : chacun est un peu
-		# moins résistant, pour que le total reste à la portée d'une bonne défense.
-		if chapter_of(i) == 2:
+		# À la fin de la campagne, deux seigneurs arrivent par deux routes : chacun est un
+		# peu moins résistant, pour que le total reste à la portée d'une bonne défense.
+		if i == count() - 1:
 			last[last.size() - 1]["hp"] = 0.6
 			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1), "hp": 0.6})
 	return waves

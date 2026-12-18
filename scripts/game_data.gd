@@ -10,7 +10,7 @@ const SELL_RATIO := 0.7
 ## Points de vie supplémentaires par vague (0.2 = +20 % par vague).
 const HP_GROWTH_PER_WAVE := 0.2
 
-const TOWER_ORDER := ["pikemen", "archer", "catapult", "poison"]
+const TOWER_ORDER := ["pikemen", "archer", "catapult", "poison", "mage", "bombard", "trebuchet", "banner"]
 
 ## "rate" = secondes entre deux attaques. "pierce" = part de l'armure ignorée.
 const TOWERS := {
@@ -60,7 +60,62 @@ const TOWERS := {
 			{"damage": 22.0, "range": 140.0, "rate": 1.2, "splash": 55.0, "poison_time": 5.0, "upgrade": 150},
 		],
 	},
+	# Éclair magique : ignore l'armure, rebondit sur "chain" ennemis (75 % des dégâts à
+	# chaque rebond). Seule arme qui blesse pleinement les spectres.
+	"mage": {
+		"name": "Tour de mage",
+		"desc": "Éclair qui rebondit d'ennemi en ennemi et ignore l'armure. Seule arme qui blesse vraiment les spectres.",
+		"cost": 130,
+		"pierce": 1.0,
+		"magic": true,
+		"levels": [
+			{"damage": 22.0, "range": 120.0, "rate": 1.4, "chain": 2, "upgrade": 0},
+			{"damage": 34.0, "range": 130.0, "rate": 1.25, "chain": 3, "upgrade": 110},
+			{"damage": 52.0, "range": 145.0, "rate": 1.1, "chain": 4, "upgrade": 190},
+		],
+	},
+	# Boulet de canon : énormes dégâts sur une cible, toute petite zone.
+	"bombard": {
+		"name": "Bombarde",
+		"desc": "Canon lent : un boulet énorme sur une seule cible, qui perce l'armure. Fait pour abattre les tours de siège.",
+		"cost": 160,
+		"pierce": 0.8,
+		"levels": [
+			{"damage": 110.0, "range": 115.0, "rate": 3.2, "splash": 22.0, "upgrade": 0},
+			{"damage": 170.0, "range": 122.0, "rate": 2.9, "splash": 24.0, "upgrade": 130},
+			{"damage": 260.0, "range": 130.0, "rate": 2.6, "splash": 26.0, "upgrade": 220},
+		],
+	},
+	# Portée immense ; vise d'abord les nécromanciens, puis l'ennemi le plus résistant.
+	"trebuchet": {
+		"name": "Trébuchet",
+		"desc": "Portée immense. Vise d'abord les nécromanciens, puis l'ennemi le plus résistant.",
+		"cost": 180,
+		"pierce": 0.5,
+		"levels": [
+			{"damage": 60.0, "range": 280.0, "rate": 4.5, "splash": 40.0, "upgrade": 0},
+			{"damage": 95.0, "range": 300.0, "rate": 4.1, "splash": 44.0, "upgrade": 150},
+			{"damage": 140.0, "range": 330.0, "rate": 3.7, "splash": 48.0, "upgrade": 240},
+		],
+	},
+	# Soutien : n'attaque pas. Les tours à portée gagnent "aura_dmg" de dégâts et
+	# "aura_pierce" d'armure ignorée (le meilleur étendard compte, ils ne s'additionnent pas).
+	"banner": {
+		"name": "Étendard de guerre",
+		"desc": "N'attaque pas : les tours proches frappent plus fort et percent mieux l'armure. Indispensable contre les champions.",
+		"cost": 110,
+		"pierce": 0.0,
+		"support": true,
+		"levels": [
+			{"damage": 0.0, "range": 95.0, "rate": 1.0, "aura_dmg": 0.2, "aura_pierce": 0.25, "upgrade": 0},
+			{"damage": 0.0, "range": 105.0, "rate": 1.0, "aura_dmg": 0.3, "aura_pierce": 0.35, "upgrade": 90},
+			{"damage": 0.0, "range": 115.0, "rate": 1.0, "aura_dmg": 0.4, "aura_pierce": 0.45, "upgrade": 160},
+		],
+	},
 }
+
+## Spectres : ne subissent que ETHEREAL_FACTOR des dégâts non magiques (poison compris).
+const ETHEREAL_FACTOR := 0.25
 
 ## "lives" = vies perdues si l'ennemi atteint le château.
 const ENEMIES := {
@@ -70,6 +125,14 @@ const ENEMIES := {
 	"knight": {"name": "Chevalier noir", "hp": 170.0, "speed": 38.0, "armor": 7.0, "reward": 14, "lives": 2, "radius": 12.0},
 	"ram": {"name": "Bélier", "hp": 650.0, "speed": 26.0, "armor": 10.0, "reward": 45, "lives": 5, "radius": 16.0},
 	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1500.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 10, "radius": 18.0},
+	# Chapitre 4 : spectres, que seule la magie blesse vraiment.
+	"spectre": {"name": "Spectre", "hp": 90.0, "speed": 60.0, "armor": 0.0, "reward": 10, "lives": 2, "radius": 10.0, "ethereal": true},
+	# Chapitre 5 : tours de siège, énormes ; libèrent des hommes d'armes en tombant.
+	"siege_tower": {"name": "Tour de siège", "hp": 1300.0, "speed": 18.0, "armor": 12.0, "reward": 70, "lives": 6, "radius": 18.0, "spawn_on_death": {"soldier": 4}},
+	# Chapitre 6 : nécromanciens, qui relèvent les morts autour d'eux.
+	"necromancer": {"name": "Nécromancien", "hp": 210.0, "speed": 30.0, "armor": 3.0, "reward": 22, "lives": 3, "radius": 11.0, "raise": {"every": 4.0, "count": 2, "kind": "peasant"}},
+	# Chapitre 7 : champions en armure lourde.
+	"champion": {"name": "Champion", "hp": 380.0, "speed": 36.0, "armor": 18.0, "reward": 24, "lives": 3, "radius": 13.0},
 }
 
 ## Les vagues, chemins et châteaux de chaque niveau sont définis dans levels.gd.

@@ -10,7 +10,10 @@ const GameData := preload("res://scripts/game_data.gd")
 const Skills := preload("res://scripts/skills.gd")
 const TILE := 40.0
 ## Effet de zone moyen : nombre d'ennemis touchés par coup en moyenne.
-const AOE := {"archer": 1.0, "catapult": 2.2, "pikemen": 2.4, "poison": 2.0}
+const AOE := {"archer": 1.0, "catapult": 2.2, "pikemen": 2.4, "poison": 2.0,
+	"mage": 1.0, "bombard": 1.3, "trebuchet": 2.0, "banner": 0.0}
+## Part des rebonds de l'éclair qui trouvent vraiment un ennemi.
+const CHAIN_HIT := 0.8
 ## Bonus de ralentissement des piquiers (les autres tours tirent plus longtemps).
 const SLOW_BONUS := 1.25
 ## Types de tours autorisés (pour mesurer la force de chaque tour seule).
@@ -22,15 +25,28 @@ static var allowed: Array = GameData.TOWER_ORDER
 static func eff_dps(kind: String, lvl: int, mix: Dictionary) -> float:
 	var s: Dictionary = Skills.stats(kind, lvl)
 	var total := 0.0
+	if kind == "banner":
+		return 0.0
 	for ek in mix:
 		var armor: float = GameData.ENEMIES[ek]["armor"]
 		var per_s: float
 		if kind == "poison":
 			per_s = s["damage"]
+		elif kind == "mage":
+			per_s = s["damage"] / s["rate"] * (1.0 + s["crit"])
 		else:
 			per_s = maxf(1.0, s["damage"] - armor * (1.0 - s["pierce"])) / s["rate"] * (1.0 + s["crit"] + s["double"])
+		if GameData.ENEMIES[ek].get("ethereal", false) and kind != "mage":
+			per_s *= GameData.ETHEREAL_FACTOR
 		total += mix[ek] * per_s
-	var v: float = total * AOE[kind] * (1.0 + s["stun"])
+	var aoe: float = AOE[kind]
+	if kind == "mage":
+		# La cible puis chaque rebond, de plus en plus faible.
+		var f := 1.0
+		for k in int(s["chain"]):
+			f *= s["falloff"]
+			aoe += f * CHAIN_HIT
+	var v: float = total * aoe * (1.0 + s["stun"])
 	if kind == "pikemen":
 		v *= SLOW_BONUS
 	return v
@@ -130,8 +146,31 @@ static func step(m) -> bool:
 	var dfd := defended(m, lanes, mix)
 	var best := []
 	var best_score := 0.0
+	# Tours déjà renforcées par un étendard, et valeur de chaque tour en place.
+	var tower_val := {}
+	for tw in m.towers.values():
+		if tw.kind == "banner" or m.aura_for(tw)[0] > 0.0:
+			continue
+		var cv := coverage(tw.tile, tw.stats()["range"], lanes)
+		tower_val[tw] = eff_dps(tw.kind, tw.level, mix) * cov_value(cv, lane_w, dfd)
 	for kind in allowed:
 		if not m.tower_available(kind):
+			continue
+		if kind == "banner":
+			var bs: Dictionary = Skills.stats("banner", 0)
+			for x in m.COLS:
+				for y in m.ROWS:
+					var tile := Vector2i(x, y)
+					if not m.can_build(tile):
+						continue
+					var gain := 0.0
+					for tw in tower_val:
+						if Vector2(tw.tile - tile).length() * TILE <= bs["range"]:
+							gain += tower_val[tw] * (bs["aura_dmg"] + 0.5 * bs["aura_pierce"])
+					var sc := gain / float(Skills.cost("banner"))
+					if sc > best_score:
+						best_score = sc
+						best = ["build", kind, tile, Skills.cost("banner")]
 			continue
 		var dps := eff_dps(kind, 0, mix)
 		var price := Skills.cost(kind)
@@ -148,6 +187,23 @@ static func step(m) -> bool:
 					best = ["build", kind, tile, price]
 	for tw in m.towers.values():
 		if not tw.can_upgrade():
+			continue
+		if tw.kind == "banner":
+			var s0: Dictionary = Skills.stats("banner", tw.level)
+			var s1: Dictionary = Skills.stats("banner", tw.level + 1)
+			var bgain := 0.0
+			for o in m.towers.values():
+				if o.kind == "banner" or not tower_val.has(o) and m.aura_for(o)[0] <= 0.0:
+					continue
+				var d := Vector2(o.tile - tw.tile).length() * TILE
+				var cv := coverage(o.tile, o.stats()["range"], lanes)
+				var val: float = eff_dps(o.kind, o.level, mix) * cov_value(cv, lane_w, dfd)
+				if d <= s1["range"]:
+					bgain += val * ((s1["aura_dmg"] + 0.5 * s1["aura_pierce"]) - ((s0["aura_dmg"] + 0.5 * s0["aura_pierce"]) if d <= s0["range"] else 0.0))
+			var bsc := bgain / float(tw.upgrade_cost())
+			if bsc > best_score:
+				best_score = bsc
+				best = ["upgrade", tw, null, tw.upgrade_cost()]
 			continue
 		var gain := eff_dps(tw.kind, tw.level + 1, mix) - eff_dps(tw.kind, tw.level, mix)
 		var cov := coverage(tw.tile, Skills.stats(tw.kind, tw.level + 1)["range"], lanes)
@@ -170,6 +226,10 @@ static func step(m) -> bool:
 static func buy_skills(budget: int) -> void:
 	Skills.reset()
 	var ach = load("res://scripts/achievements.gd")
+	# Les étoiles gagnées par les niveaux joués juste avant (même en mode test) ne
+	# doivent pas s'ajouter : seul le budget prévu compte.
+	if ach._data().has_section("etoiles"):
+		ach._data().erase_section("etoiles")
 	ach._data().set_value("etoiles", "n0", budget)
 	while true:
 		var pick := []

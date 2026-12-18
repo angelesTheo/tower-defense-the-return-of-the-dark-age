@@ -23,6 +23,12 @@ const LOOKS := {
 	"pikemen": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]], "weapon": ""},
 	"poison": {"stack": [["td/tower-square-bottom-c"], ["td/tower-square-bottom-c", "td/tower-square-middle-c"],
 		["td/tower-square-bottom-c", "td/tower-square-middle-c", "td/tower-square-top-c"]], "weapon": "cauldron"},
+	"mage": {"stack": [["td/tower-round-bottom-c"], ["td/tower-round-bottom-c", "td/tower-round-middle-c"],
+		["td/tower-round-bottom-c", "td/tower-round-middle-c", "td/tower-round-top-c"]], "weapon": "crystal"},
+	"bombard": {"stack": [["td/tower-square-bottom-b"], ["td/tower-square-bottom-b", "td/tower-square-middle-b"],
+		["td/tower-square-bottom-b", "td/tower-square-middle-b", "td/tower-square-top-b"]], "weapon": "td/weapon-cannon"},
+	"trebuchet": {"stack": [["td/tower-round-base"], ["td/tower-square-bottom-a"], ["td/tower-square-bottom-b"]], "weapon": "trebuchet"},
+	"banner": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]], "weapon": "banner"},
 }
 
 ## Hauteur de chaque étage (mesurée sur les modèles), pour les empiler.
@@ -31,6 +37,8 @@ const HEIGHTS := {
 	"td/tower-round-top-a": 0.5, "td/tower-round-base": 0.21, "td/tower-square-bottom-a": 0.5,
 	"td/tower-square-bottom-b": 0.5, "td/tower-square-middle-a": 0.5, "td/tower-square-top-a": 0.5,
 	"td/tower-square-bottom-c": 0.5, "td/tower-square-middle-c": 0.5, "td/tower-square-top-c": 0.5,
+	"td/tower-round-bottom-c": 0.6, "td/tower-round-middle-c": 0.6, "td/tower-round-top-c": 0.53,
+	"td/tower-square-middle-b": 0.5, "td/tower-square-top-b": 0.5,
 }
 
 var kind := ""
@@ -48,6 +56,7 @@ var _weapon: Node3D
 var _weapon_y := 0.0
 var _pikes: Array = []
 var _bubbles: Array = []
+var _orb: Node3D
 var _t := 0.0
 var _stats := {}
 var _stats_level := -1
@@ -82,12 +91,33 @@ func _rebuild() -> void:
 	_weapon.rotation.y = aim
 	_model.add_child(_weapon)
 	_pikes.clear()
-	if LOOKS[kind]["weapon"] == "cauldron":
-		_build_cauldron()
-	elif LOOKS[kind]["weapon"] != "":
-		Models.spawn(_weapon, LOOKS[kind]["weapon"])
-	else:
-		_build_pikemen()
+	match LOOKS[kind]["weapon"]:
+		"cauldron":
+			_build_cauldron()
+		"crystal":
+			_build_crystal()
+		"trebuchet":
+			Models.spawn(_weapon, "castle/siege-trebuchet", Vector3(0, 0.12, 0), 0.0, 0.42)
+		"banner":
+			_build_banners()
+		"":
+			_build_pikemen()
+		_:
+			Models.spawn(_weapon, LOOKS[kind]["weapon"])
+
+
+## Tour de mage : cristaux et orbe lumineuse au sommet.
+func _build_crystal() -> void:
+	Models.spawn(_weapon, "td/detail-crystal-large", Vector3.ZERO, 0.0, 0.5 + 0.12 * level)
+	_orb = Kit.sphere(_weapon, 0.09 + 0.02 * level, Vector3(0, 0.5, 0), Color(0.55, 0.8, 1.0), Vector3.ONE, 2.0)
+
+
+## Étendard de guerre : une bannière par niveau autour d'un mât central.
+func _build_banners() -> void:
+	Models.spawn(_weapon, "castle/flag-banner-long", Vector3(0, 0, 0), 0.0, 0.5)
+	for k in level:
+		var a := TAU * k / 2.0 + PI / 4.0
+		Models.spawn(_weapon, "castle/flag", Vector3(cos(a) * 0.3, 0, sin(a) * 0.3), a, 0.7)
 
 
 ## Alchimiste : chaudron de fonte où bouillonne un poison vert lumineux.
@@ -182,13 +212,20 @@ func _process(delta: float) -> void:
 		b.position.y = 0.33 + phase * 0.14
 		b.scale = Vector3.ONE * (0.5 + phase)
 		b.visible = phase < 0.85
+	if _orb:
+		_orb.position.y = 0.5 + sin(_t * 2.0) * 0.05
 	if _attack_anim > 0.0:
 		_attack_anim = max(0.0, _attack_anim - delta)
 		_animate()
 	if _cooldown > 0.0:
 		return
 	var s := stats()
-	var pierce: float = s["pierce"]
+	# L'étendard n'attaque pas : il renforce les tours voisines (voir main.aura_for).
+	if kind == "banner":
+		return
+	var aura: Array = main.aura_for(self)
+	var boost: float = 1.0 + aura[0]
+	var pierce: float = minf(1.0, s["pierce"] + aura[1])
 	if kind == "pikemen":
 		var targets: Array = main.enemies_in_range(wpos, s["range"])
 		if targets.is_empty():
@@ -199,7 +236,7 @@ func _process(delta: float) -> void:
 			e.apply_slow(s["slow"], s["slow_time"])
 			if s["stun"] > 0.0 and randf() < s["stun"]:
 				e.apply_stun(s["stun_time"])
-			e.take_damage(s["damage"] * (2.0 if randf() < s["crit"] else 1.0), pierce)
+			e.take_damage(s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0), pierce)
 			# Éclair d'impact sur les ennemis touchés (limité pour rester lisible).
 			if shown < 4:
 				main.spawn_effect("strike", e.wpos)
@@ -208,27 +245,69 @@ func _process(delta: float) -> void:
 		_attack_anim = PIKE_ANIM
 		main.sfx.play("piques")
 		return
-	var target = main.first_enemy_in_range(wpos, s["range"])
+	var target = main.priority_target(wpos, s["range"]) if kind == "trebuchet" else main.first_enemy_in_range(wpos, s["range"])
 	if target == null:
 		return
 	_aim_at(target)
 	_cooldown = s["rate"]
 	_attack_anim = 0.3
 	if kind == "archer":
-		main.spawn_projectile("arrow", muzzle(), target, s["damage"] * (2.0 if randf() < s["crit"] else 1.0), pierce, 0.0)
+		main.spawn_projectile("arrow", muzzle(), target, s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0), pierce, 0.0)
 		# Volée : une seconde flèche sur un autre ennemi à portée.
 		if s["double"] > 0.0 and randf() < s["double"]:
 			for other in main.enemies_in_range(wpos, s["range"]):
 				if other != target:
-					main.spawn_projectile("arrow", muzzle(), other, s["damage"], pierce, 0.0)
+					main.spawn_projectile("arrow", muzzle(), other, s["damage"] * boost, pierce, 0.0)
 					break
 		main.sfx.play("arc", 0.12)
 	elif kind == "poison":
-		main.spawn_projectile("flask", muzzle(), target, s["damage"], s["poison_time"], s["splash"])
+		main.spawn_projectile("flask", muzzle(), target, s["damage"] * boost, s["poison_time"], s["splash"])
 		main.sfx.play("fiole")
-	else:
-		main.spawn_projectile("boulder", muzzle(), target, s["damage"], pierce, s["splash"], {"stun": s["stun"], "stun_time": s["stun_time"]})
+	elif kind == "mage":
+		_lightning(target, s, boost)
+	elif kind == "bombard":
+		var dmg: float = s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0)
+		main.spawn_projectile("cannonball", muzzle(), target, dmg, pierce, s["splash"], {"stun": s["stun"], "stun_time": s["stun_time"]})
 		main.sfx.play("catapulte", 0.06)
+	else:
+		# Catapulte et trébuchet : rocher en cloche, dégâts de zone.
+		main.spawn_projectile("boulder", muzzle(), target, s["damage"] * boost, pierce, s["splash"],
+			{"stun": s["stun"], "stun_time": s["stun_time"]})
+		main.sfx.play("catapulte", 0.06)
+
+
+## Éclair de la tour de mage : frappe la cible puis rebondit sur les ennemis proches,
+## en perdant un quart de sa force à chaque rebond. Dégâts magiques (spectres compris).
+func _lightning(target, s: Dictionary, boost: float) -> void:
+	var hit: Array = [target]
+	var cur = target
+	for k in int(s["chain"]):
+		var best = null
+		var best_d := INF
+		for e in main.enemies_in_range(cur.wpos, s["jump"]):
+			if hit.has(e):
+				continue
+			var d: float = e.wpos.distance_squared_to(cur.wpos)
+			if d < best_d:
+				best_d = d
+				best = e
+		if best == null:
+			break
+		hit.append(best)
+		cur = best
+	var pts: Array = [muzzle() + Vector3(0, 0.25, 0)]
+	var dmg: float = s["damage"] * boost
+	for e in hit:
+		pts.append(main.to_3d(e.wpos, 0.45))
+		var crit := 2.0 if randf() < s["crit"] else 1.0
+		if s["stun"] > 0.0 and randf() < s["stun"]:
+			e.apply_stun(s["stun_time"])
+		if s["frost"] > 0.0:
+			e.apply_slow(1.0 - s["frost"], 1.0)
+		e.take_damage(dmg * crit, 1.0, true)
+		dmg *= s["falloff"]
+	main.spawn_bolt(pts)
+	main.sfx.play("fleche", 0.15)
 
 
 ## Recul de l'arme au tir ; les piquiers bondissent en avant et piquent vers le bas.

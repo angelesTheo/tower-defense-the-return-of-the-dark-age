@@ -1,5 +1,5 @@
 ## Projectile 3D : carreau de baliste (trajectoire tendue), rocher (en cloche,
-## dégâts de zone) ou fiole de poison (en cloche, empoisonne une petite zone).
+## dégâts de zone), boulet de canon (une cible, éclats autour) ou fiole de poison (en cloche, empoisonne une petite zone).
 ## Pour la fiole, "pierce" porte la durée du poison et "damage" les dégâts par seconde. La logique de cible reste en coordonnées monde 2D.
 extends Node3D
 
@@ -39,9 +39,15 @@ func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, 
 		Kit.cyl(self, 0.025, 0.025, 0.07, Vector3(0, 0.05, 0), Color(0.75, 0.85, 0.8))
 		Kit.cyl(self, 0.03, 0.03, 0.025, Vector3(0, 0.12, 0), Color(0.5, 0.32, 0.18))
 	elif kind == "boulder":
-		_duration = 0.8
-		_arc = 1.6
+		# Les tirs lointains (trébuchet) volent plus longtemps et plus haut.
+		var dist := from.distance_to(main.to_3d(_dest_w))
+		_duration = maxf(0.8, dist / 4.5)
+		_arc = maxf(1.6, dist * 0.35)
 		Models.spawn(self, "td/weapon-ammo-boulder", Vector3.ZERO, randf() * TAU, 0.7)
+	elif kind == "cannonball":
+		_duration = maxf(0.25, from.distance_to(main.to_3d(_dest_w)) / 7.0)
+		_arc = 0.4
+		Models.spawn(self, "td/weapon-ammo-cannonball", Vector3.ZERO, 0.0, 0.6)
 	else:
 		_duration = maxf(0.12, from.distance_to(main.to_3d(_dest_w)) / 9.0)
 		_arc = 0.25
@@ -60,7 +66,7 @@ func _process(delta: float) -> void:
 	var p := _start.lerp(dest, _t) + Vector3(0, sin(_t * PI) * _arc, 0)
 	if kind == "arrow" and p.distance_squared_to(position) > 0.00001:
 		look_at(p + (p - position), Vector3.UP)
-	elif kind == "boulder" or kind == "flask":
+	elif kind == "boulder" or kind == "flask" or kind == "cannonball":
 		rotate_x(delta * 8.0)
 	position = p
 
@@ -71,12 +77,15 @@ func _impact() -> void:
 			e.apply_poison(damage, pierce)
 		main.spawn_effect("poison", _dest_w, int(splash))
 		main.sfx.play("poison")
-	elif kind == "boulder":
+	elif kind == "boulder" or kind == "cannonball":
 		var stun: float = extra.get("stun", 0.0)
 		for e in main.enemies_in_range(_dest_w, splash):
 			if stun > 0.0 and randf() < stun:
 				e.apply_stun(extra.get("stun_time", 0.5))
-			e.take_damage(damage, pierce)
+			# Le boulet de canon frappe sa cible de plein fouet ; les voisins
+			# ne prennent que les éclats.
+			var part := 1.0 if kind == "boulder" or e == target else 0.3
+			e.take_damage(damage * part, pierce)
 		main.spawn_effect("blast", _dest_w, int(splash))
 		main.sfx.play("rocher", 0.1)
 	elif is_instance_valid(target) and target.alive:
