@@ -9,8 +9,14 @@ const GOLD := Color(0.95, 0.75, 0.35)
 const INK := Color(0.16, 0.11, 0.07, 0.94)
 const EDGE := Color(0.6, 0.45, 0.26)
 const TEXT := Color(1.0, 0.93, 0.8)
+
 ## Taille des coins décorés de chaque cadre (pixels de texture, non étirés).
 const MARGIN := {"009": 10, "011": 12, "015": 4, "027": 14}
+
+static var _textures := {}
+static var _body: Font
+static var _title: Font
+static var _theme: Theme
 
 
 ## Un cadre à deux couches : fond teinté puis liseré teinté.
@@ -23,12 +29,6 @@ class Frame extends StyleBox:
 			fill.draw(to_canvas_item, rect)
 		if border:
 			border.draw(to_canvas_item, rect)
-
-
-static var _textures := {}
-static var _body: Font
-static var _title: Font
-static var _theme: Theme
 
 
 static func _texture(file: String) -> Texture2D:
@@ -110,7 +110,8 @@ static func theme() -> Theme:
 	style_button(probe)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		t.set_stylebox(state, "Button", probe.get_theme_stylebox(state))
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_disabled_color"]:
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
+			"font_disabled_color"]:
 		t.set_color(c, "Button", probe.get_theme_color(c))
 	probe.free()
 	t.set_stylebox("panel", "PanelContainer", frame("011", INK, EDGE, 14.0))

@@ -5,13 +5,13 @@
 extends RefCounted
 
 const GameData := preload("res://scripts/game_data.gd")
+const Achievements := preload("res://scripts/achievements.gd")
 
 const LEVELS_PER_CHAPTER := 10
 const SAVE_PATH := "user://progression.cfg"
 
-## Niveau choisi pour la prochaine partie (0 à 99).
-static var current := 0
-
+# Textes du récit et cartes générées (tools/level_design/gen.py) : lignes longues assumées.
+# gdlint: disable=max-line-length
 const CHAPTERS := [
 	{
 		"title": "La Forêt de Brumeval",
@@ -595,10 +595,12 @@ const LAYOUTS := [
 		"rivers": [], "lakes": [],
 		"decor": [["obsidian", Vector2i(11, 9)], ["crystals", Vector2i(0, 9)], ["statue", Vector2i(15, 2)], ["statue", Vector2i(5, 6)]]},
 ]
+# gdlint: enable=max-line-length
 
 ## Coût relatif de chaque ennemi pour composer les vagues.
 const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0,
 	"spectre": 6.0, "siege_tower": 55.0, "necromancer": 15.0, "champion": 18.0}
+
 ## Points de vie des ennemis, niveau par niveau. Réglés par mesure : le joueur de
 ## référence (tests/smart_bot.gd) doit gagner chaque niveau, avec une marge qui se
 ## resserre au fil de la campagne (il gagnerait encore avec des ennemis 50 % plus
@@ -606,27 +608,34 @@ const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0
 ## 10 % au chapitre 3), avec un niveau de répit tous les trois niveaux.
 const HP_SCALE := [1.36, 2.5, 1.42, 2.9, 1.54, 1.65, 1.66, 1.55, 4.31, 1.6,
 	1.7, 1.91, 5.6, 3.45, 2.93, 2.37, 3.12, 4.4, 2.18, 3.7,
-	3.45, 2.8, 4.5, 1.83, 2.6, 4.74, 3.15, 4.64, 5.6, 9.5,
+	3.45, 2.8, 4.5, 1.83, 2.6, 4.46, 3.15, 4.64, 5.6, 9.5,
 	3.77, 7.77, 3.85, 3.75, 3.55, 3.54, 4.85, 5.15, 4.17, 4.89,
 	6.1, 6.31, 5.45, 2.44, 2.59, 1.81, 2.12, 3.68, 2.33, 2.87,
-	8.68, 8.96, 5.44, 6.43, 1.72, 5.68, 7.06, 4.8, 4.09, 10.42,
+	8.68, 8.96, 5.44, 6.43, 1.62, 5.68, 7.06, 4.8, 3.84, 10.42,
 	5.62, 4.75, 3.76, 4.46, 4.05, 1.17, 6.54, 6.7, 4.18, 3.07,
 	5.96, 7.35, 10.76, 6.11, 5.5, 4.26, 3.27, 6.1, 3.55, 6.77,
-	3.69, 4.63, 4.79, 6.06, 3.74, 4.3, 5.7, 5.83, 3.34, 4.91,
-	7.46, 5.11, 5.42, 3.56, 6.04, 6.17, 2.59, 6.77, 7.98, 10.09]
+	3.69, 4.63, 4.79, 6.06, 3.74, 4.3, 5.7, 5.48, 3.34, 4.91,
+	7.46, 5.11, 5.42, 3.56, 6.04, 6.17, 2.59, 6.77, 7.5, 9.48]
+
 ## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
 ## ennemis des chapitres 4 à 7 arrive au 3e niveau du chapitre, avec la tour qui le
 ## contre (voir Skills.TOWER_UNLOCK).
 const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7,
 	"spectre": 32, "siege_tower": 42, "necromancer": 52, "champion": 62}
+
 ## Intervalle entre deux apparitions, par type.
 const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0, "warlord": 1.0,
 	"spectre": 0.7, "siege_tower": 6.0, "necromancer": 2.5, "champion": 1.3}
+
 ## Ennemis des chapitres 4 à 7 : ils apparaissent dès la 2e vague (la tour de siège
 ## dès la 3e), et plus souvent dans le chapitre qui les présente.
 const NEW_ENEMIES := ["spectre", "siege_tower", "necromancer", "champion"]
 
+## Niveau choisi pour la prochaine partie (0 à 99).
+static var current := 0
+
 static var _cache := {}
+
 ## Tests automatiques : niveaux considérés comme terminés (voir Achievements.sandbox).
 static var sandbox_unlocked := 0
 
@@ -680,7 +689,8 @@ static func get_level(i: int) -> Dictionary:
 		"decor": layout["decor"],
 		"waves": _make_waves(i, rng, lanes.size(), reach),
 		# Chaque entrée de plus demande des tours de plus : un peu d'or en renfort.
-		"gold": GameData.START_GOLD + 30 * mini(chapter_of(i), 5) + 25 * (lanes.size() - 1) + ((60 + 40 * mini(chapter_of(i), 5)) if is_chapter_end(i) else 0),
+		"gold": GameData.START_GOLD + 30 * mini(chapter_of(i),
+				5) + 25 * (lanes.size() - 1) + ((60 + 40 * mini(chapter_of(i), 5)) if is_chapter_end(i) else 0),
 		"lives": GameData.START_LIVES,
 		"hp_mult": HP_SCALE[i],
 		"music": "res://assets/audio/niveau_%02d.ogg" % (i + 1),
@@ -702,11 +712,11 @@ static func _lane_length(pts: Array) -> int:
 static func _water(layout: Dictionary) -> Array:
 	var path := {}
 	for lane in layout["lanes"]:
-		for t in _tiles(lane):
+		for t in polyline_tiles(lane):
 			path[t] = true
 	var out := {}
 	for river in layout["rivers"]:
-		for t in _tiles(river):
+		for t in polyline_tiles(river):
 			if not path.has(t) and t.x >= 0 and t.y >= 0 and t.x < 16 and t.y < 11:
 				out[t] = true
 	for r in layout["lakes"]:
@@ -716,8 +726,8 @@ static func _water(layout: Dictionary) -> Array:
 	return out.keys()
 
 
-## Toutes les cases d'une polyligne.
-static func _tiles(pts: Array) -> Array:
+## Toutes les cases d'une polyligne (chemin ou rivière), dans l'ordre, coins compris.
+static func polyline_tiles(pts: Array) -> Array:
 	var out: Array = [pts[0]]
 	for k in range(1, pts.size()):
 		var a: Vector2i = pts[k - 1]
@@ -782,7 +792,8 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 			elif not extra.is_empty() and rng.randf() < 0.22:
 				special = extra[rng.randi() % extra.size()]
 			# Un ennemi très lourd (tour de siège) vient seul s'il dépasse la part de la vague.
-			if special != "" and not used.has(special) and share >= ENEMY_COST[special] * (0.25 if special == featured else 0.45):
+			if special != "" and not used.has(special) \
+					and share >= ENEMY_COST[special] * (0.25 if special == featured else 0.45):
 				kind = special
 				share = maxf(share, ENEMY_COST[special])
 			# Un ennemi trop cher pour la part de la vague est remplacé par un plus faible.
@@ -791,7 +802,8 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 			used[kind] = true
 			var cnt := maxi(1, int(round(share / ENEMY_COST[kind])))
 			# Avec plusieurs entrées, les groupes se répartissent entre elles.
-			groups.append({"type": kind, "count": cnt, "interval": INTERVAL[kind], "delay": delay, "lane": (g + w) % n_lanes})
+			groups.append({"type": kind, "count": cnt, "interval": INTERVAL[kind], "delay": delay,
+					"lane": (g + w) % n_lanes})
 			delay += 3.0 + cnt * INTERVAL[kind] * 0.5
 		waves.append(groups)
 	# Boss de fin de chapitre.
@@ -805,7 +817,8 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 		# peu moins résistant, pour que le total reste à la portée d'une bonne défense.
 		if i == count() - 1:
 			last[last.size() - 1]["hp"] = 0.6
-			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1), "hp": 0.6})
+			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1),
+					"hp": 0.6})
 	return waves
 
 
@@ -813,7 +826,7 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 
 ## Nombre de niveaux terminés (le niveau suivant est débloqué).
 static func unlocked() -> int:
-	if load("res://scripts/achievements.gd").sandbox:
+	if Achievements.sandbox:
 		return sandbox_unlocked
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
@@ -823,11 +836,11 @@ static func unlocked() -> int:
 
 ## Niveaux ouverts sur la carte : tous en mode admin.
 static func open_count() -> int:
-	return count() if load("res://scripts/achievements.gd").is_admin() else unlocked()
+	return count() if Achievements.is_admin() else unlocked()
 
 
 static func mark_won(i: int) -> void:
-	if load("res://scripts/achievements.gd").sandbox:
+	if Achievements.sandbox:
 		return
 	if i + 1 <= unlocked():
 		return

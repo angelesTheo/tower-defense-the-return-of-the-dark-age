@@ -61,7 +61,8 @@ func _test_data() -> void:
 		check(per_tower.get(kind, 0) >= 10, "%s : au moins 10 compétences (%d)" % [kind, per_tower.get(kind, 0)])
 		total += cost_tower.get(kind, 0)
 	var campaign_stars := 3 * Levels.count()
-	check(total <= campaign_stars, "tout l'arbre (%d étoiles) s'achète avec les %d étoiles de la campagne" % [total, campaign_stars])
+	check(total <= campaign_stars,
+			"tout l'arbre (%d étoiles) s'achète avec les %d étoiles de la campagne" % [total, campaign_stars])
 	for s in Skills.LIST:
 		for r in s[5]:
 			check(ids.has(r), "%s : prérequis %s existe" % [s[0], r])
@@ -171,7 +172,8 @@ func _test_rules() -> void:
 		Skills.buy(s[0])
 	Achievements.admin = false
 	check(Skills.stars_left() < 0, "sans correction, le compte d'étoiles serait négatif")
-	check(Skills.fit_to_stars() and Skills.spent() == 0 and Skills.stars_left() == 5, "admin désactivé : compétences rendues, compte positif")
+	check(Skills.fit_to_stars() and Skills.spent() == 0 and Skills.stars_left() == 5,
+			"admin désactivé : compétences rendues, compte positif")
 	check(not Skills.fit_to_stars(), "aucune remise à zéro quand le compte est bon")
 	Skills.reset()
 
@@ -192,7 +194,8 @@ func _test_save() -> void:
 	Skills.buy("pi_degats")
 	Achievements._cfg = null
 	Skills.clear_cache()
-	check(Skills.owned("pi_portee") and Skills.owned("pi_degats") and Skills.stars_left() == 4, "compétences retrouvées après rechargement")
+	check(Skills.owned("pi_portee") and Skills.owned("pi_degats") and Skills.stars_left() == 4,
+			"compétences retrouvées après rechargement")
 	Skills.reset()
 	Achievements._cfg = null
 	check(not Skills.owned("pi_portee") and Skills.stars_left() == 6, "réinitialisation enregistrée sur le disque")
@@ -249,16 +252,19 @@ func _enemy_near(m, tw, kind := "soldier"):
 func _test_effects() -> void:
 	Levels.sandbox_unlocked = 8
 	_set_stars(90)
-	_own_only(["pi_prix", "pi_portee", "pi_ralenti", "pi_embuscade", "ar_prix", "ar_ingenieurs", "po_degats", "po_duree", "po_corrosion", "po_contagion"])
+	_own_only(["pi_prix", "pi_portee", "pi_ralenti", "pi_embuscade", "ar_prix", "ar_ingenieurs", "po_degats",
+			"po_duree", "po_corrosion", "po_contagion"])
 	var m = await _new_game(7)
 	for kind in GameData.TOWER_ORDER:
-		check(m.tower_available(kind) == (Skills.TOWER_UNLOCK[kind] <= 7), "%s disponible au niveau 8 : %s" % [kind, Skills.TOWER_UNLOCK[kind] <= 7])
+		check(m.tower_available(kind) == (Skills.TOWER_UNLOCK[kind] <= 7),
+				"%s disponible au niveau 8 : %s" % [kind, Skills.TOWER_UNLOCK[kind] <= 7])
 
 	# Prix de construction, d'amélioration et revente.
 	var g0: int = m.gold
 	var pk = _build(m, "pikemen")
 	check(pk != null and g0 - m.gold == 75, "Recrues : piquiers à 75 or (payé %d)" % (g0 - m.gold))
-	check(is_equal_approx(pk.stats()["range"], GameData.TOWERS["pikemen"]["levels"][0]["range"] * 1.15), "Piques longues : portée +15 % en jeu")
+	check(is_equal_approx(pk.stats()["range"], GameData.TOWERS["pikemen"]["levels"][0]["range"] * 1.15),
+			"Piques longues : portée +15 % en jeu")
 	var ar = _build(m, "archer")
 	check(ar.spent == 60, "Charpentiers : archers à 60 or")
 	check(ar.upgrade_cost() == 50, "Ingénieurs : amélioration à 50 or au lieu de 65 (%d)" % ar.upgrade_cost())
@@ -273,7 +279,8 @@ func _test_effects() -> void:
 	pk._cooldown = 0.0
 	pk._process(0.0)
 	var base: Dictionary = GameData.TOWERS["pikemen"]["levels"][0]
-	check(is_equal_approx(e._slow_factor, base["slow"] - 0.1), "Crocs-en-jambe : ralentissement plus fort (%.2f)" % e._slow_factor)
+	check(is_equal_approx(e._slow_factor, base["slow"] - 0.1),
+			"Crocs-en-jambe : ralentissement plus fort (%.2f)" % e._slow_factor)
 	check(is_equal_approx(e._slow_timer, base["slow_time"] + 0.5), "Embuscade : +0,5 s de ralentissement")
 
 	# Critique et étourdissement des piquiers (chances forcées à 100 % pour le test).
@@ -347,7 +354,8 @@ func _test_effects() -> void:
 	var flask = m._fx.get_child(m._fx.get_child_count() - 1)
 	g.wpos = po.wpos + Vector2(reach * 3.0, 0)
 	flask._process(0.01)
-	check(flask._dest_w.distance_to(po.wpos) <= reach + 0.01, "Fiole : ne retombe pas hors de portée (%.0f px)" % flask._dest_w.distance_to(po.wpos))
+	check(flask._dest_w.distance_to(po.wpos) <= reach + 0.01,
+			"Fiole : ne retombe pas hors de portée (%.0f px)" % flask._dest_w.distance_to(po.wpos))
 	flask.queue_free()
 
 	# Onde de choc de la catapulte (rocher).
@@ -379,7 +387,8 @@ func _test_new_towers() -> void:
 	var sp = _enemy_near(m, mg, "spectre")
 	var hp0: float = sp.hp
 	sp.take_damage(100.0, 1.0)
-	check(is_equal_approx(hp0 - sp.hp, 100.0 * GameData.ETHEREAL_FACTOR), "spectre : dégâts physiques réduits (%.1f)" % (hp0 - sp.hp))
+	check(is_equal_approx(hp0 - sp.hp, 100.0 * GameData.ETHEREAL_FACTOR),
+			"spectre : dégâts physiques réduits (%.1f)" % (hp0 - sp.hp))
 	hp0 = sp.hp
 	sp.take_damage(100.0, 1.0, true)
 	check(is_equal_approx(hp0 - sp.hp, 100.0), "spectre : dégâts magiques entiers")
@@ -400,7 +409,8 @@ func _test_new_towers() -> void:
 	check(is_equal_approx(hs[1] - b.hp, dmg * 0.75), "éclair : 1er rebond à 75 %")
 	check(is_equal_approx(hs[2] - c.hp, dmg * 0.75 * 0.75), "éclair : 2e rebond à 56 %")
 	check(far.hp == hs[3], "éclair : un ennemi trop loin n'est pas touché")
-	check(Skills.stats("mage", 0)["chain"] == 2 and Skills.stats("mage", 2)["chain"] == 4, "rebonds : 2 au niveau 1, 4 au niveau 3")
+	check(Skills.stats("mage", 0)["chain"] == 2 and Skills.stats("mage", 2)["chain"] == 4,
+			"rebonds : 2 au niveau 1, 4 au niveau 3")
 	for e in m.enemies.duplicate():
 		e.queue_free()
 	m.enemies.clear()
@@ -412,10 +422,12 @@ func _test_new_towers() -> void:
 	var bl: Dictionary = GameData.TOWERS["banner"]["levels"][0]
 	var aura: Array = m.aura_for(ar)
 	check(ar.wpos.distance_to(bn.wpos) <= bl["range"], "l'archer est à portée de l'étendard")
-	check(is_equal_approx(aura[0], bl["aura_dmg"]) and is_equal_approx(aura[1], bl["aura_pierce"]), "étendard : +%d %% de dégâts, +%d %% d'armure ignorée" % [bl["aura_dmg"] * 100, bl["aura_pierce"] * 100])
+	check(is_equal_approx(aura[0], bl["aura_dmg"]) and is_equal_approx(aura[1], bl["aura_pierce"]),
+			"étendard : +%d %% de dégâts, +%d %% d'armure ignorée" % [bl["aura_dmg"] * 100, bl["aura_pierce"] * 100])
 	check(m.aura_for(bn) == [0.0, 0.0], "l'étendard ne se renforce pas lui-même")
 	_own_only(["ba_force"])
-	check(is_equal_approx(Skills.stats("banner", 0)["aura_dmg"], bl["aura_dmg"] + 0.05), "Cri de guerre : +5 % de bonus")
+	check(is_equal_approx(Skills.stats("banner", 0)["aura_dmg"], bl["aura_dmg"] + 0.05),
+			"Cri de guerre : +5 % de bonus")
 	_own_only([])
 	var n_proj: int = m._fx.get_child_count()
 	bn._cooldown = 0.0

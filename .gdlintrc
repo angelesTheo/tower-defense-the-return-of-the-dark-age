@@ -1,0 +1,11 @@
+# Règles de style vérifiées par gdlint (paquet Python gdtoolkit 4) : `gdlint scripts tests`.
+# Valeurs par défaut de gdlint, sauf :
+# - lignes de 120 caractères (les textes du récit et les cartes générées en sont exemptés
+#   dans levels.gd par « gdlint: disable=max-line-length ») ;
+# - main.gd expose l'état de la partie aux tours, ennemis et à l'interface (plus de 20 méthodes) ;
+# - hud.gd et map_builder.gd dépassent 1000 lignes (à découper plus tard en écrans et en scènes) ;
+# - les « match » qui renvoient une valeur par cas comptent plus de 6 « return ».
+max-line-length: 120
+max-public-methods: 40
+max-file-lines: 1500
+max-returns: 10

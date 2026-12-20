@@ -26,14 +26,56 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const TILE := GameData.TILE
 const COLS := 16
 const ROWS := 11
+
 ## Hauteur du dessus des tuiles d'herbe.
 const GROUND_Y := 0.2
 const PATH_Y := 0.2
 
-## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
-var show_intro := true
 ## Secondes entre la fin du combat et l'écran de victoire ou de défaite.
 const END_SCREEN_DELAY := 2.2
+
+## Lancement automatique des vagues : temps de préparation avant la première,
+## puis pause entre deux vagues. Le joueur peut toujours lancer plus tôt.
+const FIRST_WAVE_WAIT := 30.0
+const NEXT_WAVE_WAIT := 20.0
+
+# --- Scène : caméra, lumière, environnement -------------------------------
+
+## Ambiance lumineuse de chaque chapitre : forêt claire, automne doré, terres de cendre.
+## Ciel et lumière de chaque paysage.
+const MOODS := {
+	"forest": {"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9),
+			"sky_bottom": Color(0.3, 0.38, 0.45),
+		"ambient": Color(0.62, 0.66, 0.75), "ambient_energy": 0.55, "sun": Color(1.0, 0.96, 0.88), "sun_energy": 1.0},
+	"autumn": {"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58),
+			"sky_bottom": Color(0.4, 0.33, 0.3),
+		"ambient": Color(0.68, 0.64, 0.62), "ambient_energy": 0.55, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 1.0},
+	"ash": {"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
+		"ambient": Color(0.56, 0.52, 0.66), "ambient_energy": 0.6, "sun": Color(0.95, 0.82, 0.86), "sun_energy": 0.9},
+	"swamp": {"sky_top": Color(0.32, 0.4, 0.36), "horizon": Color(0.62, 0.68, 0.58),
+			"sky_bottom": Color(0.25, 0.3, 0.26),
+		"ambient": Color(0.6, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(0.92, 0.95, 0.85), "sun_energy": 0.85},
+	"snow": {"sky_top": Color(0.5, 0.62, 0.82), "horizon": Color(0.88, 0.92, 0.98),
+			"sky_bottom": Color(0.6, 0.65, 0.72),
+		"ambient": Color(0.7, 0.74, 0.82), "ambient_energy": 0.6, "sun": Color(1.0, 0.98, 0.95), "sun_energy": 0.95},
+	"coast": {"sky_top": Color(0.3, 0.58, 0.88), "horizon": Color(0.78, 0.88, 0.94),
+			"sky_bottom": Color(0.3, 0.45, 0.55),
+		"ambient": Color(0.64, 0.68, 0.74), "ambient_energy": 0.55, "sun": Color(1.0, 0.97, 0.9), "sun_energy": 1.05},
+	"ruins": {"sky_top": Color(0.4, 0.6, 0.85), "horizon": Color(0.98, 0.88, 0.7), "sky_bottom": Color(0.45, 0.4, 0.32),
+		"ambient": Color(0.7, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(1.0, 0.93, 0.8), "sun_energy": 1.05},
+	"graveyard": {"sky_top": Color(0.1, 0.12, 0.22), "horizon": Color(0.36, 0.4, 0.55),
+			"sky_bottom": Color(0.1, 0.1, 0.14),
+		"ambient": Color(0.5, 0.55, 0.7), "ambient_energy": 0.65, "sun": Color(0.75, 0.82, 1.0), "sun_energy": 0.75},
+	"burnt": {"sky_top": Color(0.25, 0.16, 0.14), "horizon": Color(0.85, 0.42, 0.2),
+			"sky_bottom": Color(0.2, 0.12, 0.1),
+		"ambient": Color(0.66, 0.56, 0.5), "ambient_energy": 0.6, "sun": Color(1.0, 0.78, 0.6), "sun_energy": 0.95},
+	"citadel": {"sky_top": Color(0.08, 0.05, 0.12), "horizon": Color(0.45, 0.15, 0.3),
+			"sky_bottom": Color(0.06, 0.04, 0.08),
+		"ambient": Color(0.55, 0.48, 0.66), "ambient_energy": 0.65, "sun": Color(0.9, 0.75, 0.9), "sun_energy": 0.85},
+}
+
+## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
+var show_intro := true
 
 ## Données du niveau en cours (chemin, château, vagues, chapitre…), voir levels.gd.
 var level: Dictionary = {}
@@ -48,12 +90,15 @@ var victory := false
 var lanes: Array = []
 var path_points := PackedVector2Array()
 var path_tiles := {}
+
 ## Liaisons du chemin entre cases voisines (case -> {case voisine: true}) :
 ## sert à choisir les tuiles de route (virage, croisement, embranchement).
 var path_links := {}
+
 ## Cases d'eau (rivières, lacs) : on ne peut pas y construire.
 var water := {}
 var blocked := {}
+
 ## Petits détails de décor par case, retirés quand on y construit une tour.
 var tile_decor := {}
 var towers := {}
@@ -64,14 +109,18 @@ var selected_tower = null
 var hover_tile := Vector2i(-100, -100)
 
 var camera: Camera3D
-var _spawn_queue: Array = []
-var _wave_time := 0.0
-## Lancement automatique des vagues : temps de préparation avant la première,
-## puis pause entre deux vagues. Le joueur peut toujours lancer plus tôt.
-const FIRST_WAVE_WAIT := 30.0
-const NEXT_WAVE_WAIT := 20.0
 var wave_countdown := FIRST_WAVE_WAIT
 var auto_waves := true
+
+## Succès obtenus pendant la partie, rappelés sur l'écran de fin.
+var new_achievements: Array = []
+var hud
+
+## Bruitages des tours (voir sfx.gd).
+var sfx
+
+var _spawn_queue: Array = []
+var _wave_time := 0.0
 var _units: Node3D
 var _fx: Node3D
 var _cursor: MeshInstance3D
@@ -79,19 +128,16 @@ var _range_disc: MeshInstance3D
 var _range_ring: MeshInstance3D
 var _spinners: Array = []
 var _hint: MeshInstance3D
+
 ## Aperçu translucide de la tour à construire, sous le curseur.
 var _ghost: Node3D
 var _ghost_kind := ""
 var _ghost_ok := true
+
 ## Pour les succès : tours construites pendant la partie, et leurs types.
 var _built_count := 0
 var _kinds_built := {}
-## Succès obtenus pendant la partie, rappelés sur l'écran de fin.
-var new_achievements: Array = []
 var _hint_t := 0.0
-var hud
-## Bruitages des tours (voir sfx.gd).
-var sfx
 
 
 func _ready() -> void:
@@ -104,6 +150,7 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 	MapBuilder.build(self, world)
+	_preload_enemies()
 	_units = Node3D.new()
 	_fx = Node3D.new()
 	add_child(_units)
@@ -116,33 +163,6 @@ func _ready() -> void:
 	add_child(hud)
 	state_changed.emit()
 
-
-# --- Scène : caméra, lumière, environnement -------------------------------
-
-## Ambiance lumineuse de chaque chapitre : forêt claire, automne doré, terres de cendre.
-## Ciel et lumière de chaque paysage.
-const MOODS := {
-	"forest": {"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9), "sky_bottom": Color(0.3, 0.38, 0.45),
-		"ambient": Color(0.62, 0.66, 0.75), "ambient_energy": 0.55, "sun": Color(1.0, 0.96, 0.88), "sun_energy": 1.0},
-	"autumn": {"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58), "sky_bottom": Color(0.4, 0.33, 0.3),
-		"ambient": Color(0.68, 0.64, 0.62), "ambient_energy": 0.55, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 1.0},
-	"ash": {"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
-		"ambient": Color(0.56, 0.52, 0.66), "ambient_energy": 0.6, "sun": Color(0.95, 0.82, 0.86), "sun_energy": 0.9},
-	"swamp": {"sky_top": Color(0.32, 0.4, 0.36), "horizon": Color(0.62, 0.68, 0.58), "sky_bottom": Color(0.25, 0.3, 0.26),
-		"ambient": Color(0.6, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(0.92, 0.95, 0.85), "sun_energy": 0.85},
-	"snow": {"sky_top": Color(0.5, 0.62, 0.82), "horizon": Color(0.88, 0.92, 0.98), "sky_bottom": Color(0.6, 0.65, 0.72),
-		"ambient": Color(0.7, 0.74, 0.82), "ambient_energy": 0.6, "sun": Color(1.0, 0.98, 0.95), "sun_energy": 0.95},
-	"coast": {"sky_top": Color(0.3, 0.58, 0.88), "horizon": Color(0.78, 0.88, 0.94), "sky_bottom": Color(0.3, 0.45, 0.55),
-		"ambient": Color(0.64, 0.68, 0.74), "ambient_energy": 0.55, "sun": Color(1.0, 0.97, 0.9), "sun_energy": 1.05},
-	"ruins": {"sky_top": Color(0.4, 0.6, 0.85), "horizon": Color(0.98, 0.88, 0.7), "sky_bottom": Color(0.45, 0.4, 0.32),
-		"ambient": Color(0.7, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(1.0, 0.93, 0.8), "sun_energy": 1.05},
-	"graveyard": {"sky_top": Color(0.1, 0.12, 0.22), "horizon": Color(0.36, 0.4, 0.55), "sky_bottom": Color(0.1, 0.1, 0.14),
-		"ambient": Color(0.5, 0.55, 0.7), "ambient_energy": 0.65, "sun": Color(0.75, 0.82, 1.0), "sun_energy": 0.75},
-	"burnt": {"sky_top": Color(0.25, 0.16, 0.14), "horizon": Color(0.85, 0.42, 0.2), "sky_bottom": Color(0.2, 0.12, 0.1),
-		"ambient": Color(0.66, 0.56, 0.5), "ambient_energy": 0.6, "sun": Color(1.0, 0.78, 0.6), "sun_energy": 0.95},
-	"citadel": {"sky_top": Color(0.08, 0.05, 0.12), "horizon": Color(0.45, 0.15, 0.3), "sky_bottom": Color(0.06, 0.04, 0.08),
-		"ambient": Color(0.55, 0.48, 0.66), "ambient_energy": 0.65, "sun": Color(0.9, 0.75, 0.9), "sun_energy": 0.85},
-}
 
 func _setup_scene() -> void:
 	var env := Environment.new()
@@ -193,14 +213,6 @@ func to_3d(w: Vector2, y := PATH_Y) -> Vector3:
 	return Vector3(w.x / TILE, y, w.y / TILE)
 
 
-func from_3d(p: Vector3) -> Vector2:
-	return Vector2(p.x * TILE, p.z * TILE)
-
-
-func tile_at(world: Vector2) -> Vector2i:
-	return Vector2i(floori(world.x / TILE), floori(world.y / TILE))
-
-
 func tile_center(t: Vector2i) -> Vector2:
 	return Vector2(t.x * TILE + TILE / 2.0, t.y * TILE + TILE / 2.0)
 
@@ -221,6 +233,30 @@ func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
 	_spinners.append([node, axis, speed])
 
 
+## Charge d'avance les modèles et animations des ennemis du niveau (en en construisant
+## un de chaque type, aussitôt libéré) : sinon la première apparition de chaque type
+## fige le jeu de 10 à 35 ms en pleine vague.
+func _preload_enemies() -> void:
+	var kinds := {}
+	for wave in level["waves"]:
+		for group in wave:
+			var d: Dictionary = GameData.ENEMIES[group["type"]]
+			kinds[group["type"]] = true
+			if d.has("raise"):
+				kinds[d["raise"]["kind"]] = true
+			for follower in d.get("spawn_on_death", {}):
+				kinds[follower] = true
+	for kind in kinds:
+		var e = EnemyScript.new()
+		e.setup(kind, 1.0, lanes[0], self)
+		e.free()
+
+
+## Nœuds du décor animés par add_spinner (à ne pas figer dans un MultiMesh).
+func spinner_nodes() -> Array:
+	return _spinners.map(func(entry: Array): return entry[0])
+
+
 # --- Carte -----------------------------------------------------------------
 
 func _build_path() -> void:
@@ -228,21 +264,13 @@ func _build_path() -> void:
 		var lane := PackedVector2Array()
 		# Les ennemis partent loin dans la forêt, hors de l'écran, et arrivent par la route.
 		lane.append(tile_center(spawn_tile(pts[0])))
-		for i in pts.size():
-			lane.append(tile_center(pts[i]))
-			if i == 0:
-				continue
-			var a: Vector2i = pts[i - 1]
-			var b: Vector2i = pts[i]
-			var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
-			var t := a
-			while true:
-				path_tiles[t] = true
-				if t != b:
-					_link(t, t + step)
-				if t == b:
-					break
-				t += step
+		for p in pts:
+			lane.append(tile_center(p))
+		var tiles: Array = Levels.polyline_tiles(pts)
+		for k in tiles.size():
+			path_tiles[tiles[k]] = true
+			if k > 0:
+				_link(tiles[k - 1], tiles[k])
 		lanes.append(lane)
 	path_points = lanes[0]
 	for t in level["water"]:
@@ -297,7 +325,8 @@ func entry_dir(entry: Vector2i) -> Vector2i:
 func spawn_tile(entry: Vector2i) -> Vector2i:
 	var d := entry_dir(entry)
 	var t := entry
-	while t.x >= MapBuilder.RING_MIN.x - 3 and t.x <= MapBuilder.RING_MAX.x + 3 and t.y >= MapBuilder.RING_MIN.y - 3 and t.y <= MapBuilder.RING_MAX.y + 3:
+	while t.x >= MapBuilder.RING_MIN.x - 3 and t.x <= MapBuilder.RING_MAX.x + 3 \
+			and t.y >= MapBuilder.RING_MIN.y - 3 and t.y <= MapBuilder.RING_MAX.y + 3:
 		t += d
 	return t
 
@@ -404,13 +433,14 @@ func _tint_ghost(node: Node, tint: Color) -> void:
 		return
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in mi.mesh.get_surface_count():
-		var base: Material = mi.get_meta("ghost_base_%d" % i) if mi.has_meta("ghost_base_%d" % i) else mi.get_active_material(i)
-		mi.set_meta("ghost_base_%d" % i, base)
+		var meta := "ghost_base_%d" % i
+		var base: Material = mi.get_meta(meta) if mi.has_meta(meta) else mi.get_active_material(i)
+		mi.set_meta(meta, base)
 		var m := base.duplicate() as BaseMaterial3D
 		if m == null:
 			continue
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(m.albedo_color.r * tint.r, m.albedo_color.g * tint.g, m.albedo_color.b * tint.b, m.albedo_color.a * tint.a)
+		m.albedo_color = m.albedo_color * tint
 		mi.set_surface_override_material(i, m)
 	mi.material_override = null
 
@@ -466,7 +496,8 @@ func try_build(t: Vector2i, kind: String) -> bool:
 	var kinds_now := {}
 	for other in towers.values():
 		kinds_now[other.kind] = true
-	_notify(Achievements.add("built") + Achievements.add("built_" + kind) + Achievements.best("best_kinds", kinds_now.size()))
+	_notify(Achievements.add("built") + Achievements.add("built_" + kind) + Achievements.best("best_kinds",
+			kinds_now.size()))
 	_update_indicators()
 	state_changed.emit()
 	return true
@@ -531,7 +562,8 @@ func start_next_wave() -> void:
 	_spawn_queue.clear()
 	for group in level["waves"][wave_index]:
 		for i in int(group["count"]):
-			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"], "lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0))})
+			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"],
+					"lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0))})
 	_spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
 	_wave_time = 0.0
 	wave_index += 1
@@ -714,7 +746,8 @@ func spawn_bolt(points: Array) -> void:
 	_fx.add_child(fx)
 
 
-func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float, extra := {}) -> void:
+func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float,
+		extra := {}) -> void:
 	var p = ProjectileScript.new()
 	_fx.add_child(p)
 	p.setup(kind, self, from, target, damage, pierce, splash)

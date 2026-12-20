@@ -12,23 +12,34 @@ const Achievements := preload("res://scripts/achievements.gd")
 const StarRow := preload("res://scripts/star_row.gd")
 const Skills := preload("res://scripts/skills.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
+
 ## Volume de la musique au maximum du curseur.
 const MUSIC_DB := -6.0
 const GOLD := Color(0.95, 0.75, 0.35)
+
+## Couleur de chaque chapitre (forêt, automne, cendre).
+const CHAPTER_COLORS := [Color(0.55, 0.8, 0.45), Color(0.95, 0.6, 0.3), Color(0.75, 0.5, 0.9),
+	Color(0.5, 0.78, 0.6), Color(0.65, 0.85, 1.0), Color(0.35, 0.75, 0.9), Color(0.95, 0.8, 0.45),
+	Color(0.62, 0.66, 0.88), Color(1.0, 0.48, 0.3), Color(0.88, 0.38, 0.62)]
+
+## Noms courts des tours, pour les boutons du panneau (deux par ligne).
+const SHORT_NAMES := {"pikemen": "Piquiers", "archer": "Archers", "catapult": "Catapulte", "poison": "Alchimiste",
+	"mage": "Mage", "bombard": "Bombarde", "trebuchet": "Trébuchet", "banner": "Étendard"}
+
+## Chapitres affichés par page sur la carte de la campagne.
+const CHAPTERS_PER_PAGE := 3
+
+# --- Arbre de compétences ------------------------------------------------------
+
+const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 0.8, 0.45),
+		"catapult": Color(0.95, 0.65, 0.3), "poison": Color(0.7, 0.9, 0.35),
+	"mage": Color(0.75, 0.55, 1.0), "bombard": Color(0.9, 0.45, 0.35), "trebuchet": Color(0.85, 0.75,
+			0.5), "banner": Color(1.0, 0.85, 0.35)}
 
 ## Ce qu'affiche la scène au prochain chargement : "" (accueil), "brief" (récit du
 ## niveau), "play" (partie directe, après « Rejouer »), "map" (carte des niveaux),
 ## "tutorial" (premier niveau avec le tutoriel).
 static var start_mode := ""
-## Couleur de chaque chapitre (forêt, automne, cendre).
-const CHAPTER_COLORS := [Color(0.55, 0.8, 0.45), Color(0.95, 0.6, 0.3), Color(0.75, 0.5, 0.9),
-	Color(0.5, 0.78, 0.6), Color(0.65, 0.85, 1.0), Color(0.35, 0.75, 0.9), Color(0.95, 0.8, 0.45),
-	Color(0.62, 0.66, 0.88), Color(1.0, 0.48, 0.3), Color(0.88, 0.38, 0.62)]
-## Noms courts des tours, pour les boutons du panneau (deux par ligne).
-const SHORT_NAMES := {"pikemen": "Piquiers", "archer": "Archers", "catapult": "Catapulte", "poison": "Alchimiste",
-	"mage": "Mage", "bombard": "Bombarde", "trebuchet": "Trébuchet", "banner": "Étendard"}
-## Chapitres affichés par page sur la carte de la campagne.
-const CHAPTERS_PER_PAGE := 3
 
 var main
 
@@ -66,9 +77,11 @@ var _end_buttons: HBoxContainer
 var _track := ""
 var _fade: Tween
 var _msg_timer := 0.0
+
 ## Décompte affiché au-dessus de la carte dans les 5 dernières secondes avant une vague.
 var _countdown: Label
 var _countdown_shown := -1
+
 ## Bandeau « Succès obtenu » et sa file d'attente.
 var _ach_banner: PanelContainer
 var _ach_title: Label
@@ -226,9 +239,11 @@ func _show_achievements() -> void:
 	var t := _label("Succès", 34, GOLD)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(_label("Obtenus : %d / %d" % [Achievements.unlocked_count(), Achievements.LIST.size()], 17, Color(0.85, 0.8, 0.7)))
+	head.add_child(_label("Obtenus : %d / %d" % [Achievements.unlocked_count(), Achievements.LIST.size()], 17,
+			Color(0.85, 0.8, 0.7)))
 	head.add_child(StarRow.new().setup(1, 1, 18))
-	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17, Color(0.85, 0.8, 0.7)))
+	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17,
+			Color(0.85, 0.8, 0.7)))
 	vb.add_child(head)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1160, 560)
@@ -275,12 +290,6 @@ func _close_achievements() -> void:
 	_ach_overlay.visible = false
 
 
-# --- Arbre de compétences ------------------------------------------------------
-
-const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 0.8, 0.45), "catapult": Color(0.95, 0.65, 0.3), "poison": Color(0.7, 0.9, 0.35),
-	"mage": Color(0.75, 0.55, 1.0), "bombard": Color(0.9, 0.45, 0.35), "trebuchet": Color(0.85, 0.75, 0.5), "banner": Color(1.0, 0.85, 0.35)}
-
-
 ## Arbre de compétences : un onglet par tour, compétences rangées par palier (prix en
 ## étoiles). Un clic achète la compétence si les étoiles et les prérequis le permettent.
 func _show_skills() -> void:
@@ -316,7 +325,9 @@ func _show_skills() -> void:
 	vb.add_child(tabs)
 	for kind in GameData.TOWER_ORDER:
 		var known := Skills.tower_known(kind)
-		var label: String = GameData.TOWERS[kind]["name"] if known else "%s (niveau %d)" % [GameData.TOWERS[kind]["name"], Skills.TOWER_UNLOCK[kind] + 1]
+		var label: String = GameData.TOWERS[kind]["name"]
+		if not known:
+			label = "%s (niveau %d)" % [label, Skills.TOWER_UNLOCK[kind] + 1]
 		var b := _button(label, func() -> void:
 			_skills_tab = kind
 			_show_skills())
@@ -354,7 +365,11 @@ func _skill_card(s: Array) -> Control:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(266, 100)
-	var bg := Color(0.3, 0.2, 0.06, 0.98) if got else (Color(0.2, 0.14, 0.08, 0.96) if ok else Color(0.11, 0.1, 0.1, 0.92))
+	var bg := Color(0.11, 0.1, 0.1, 0.92)
+	if got:
+		bg = Color(0.3, 0.2, 0.06, 0.98)
+	elif ok:
+		bg = Color(0.2, 0.14, 0.08, 0.96)
 	var edge: Color = GOLD if got else (TOWER_COLORS[s[1]] if ok else Color(0.35, 0.3, 0.26))
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var sb := UiSkin.frame("015", bg.lightened(0.12) if state == "hover" and ok else bg, edge, 4.0)
@@ -370,7 +385,8 @@ func _skill_card(s: Array) -> Control:
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(top)
-	var title_label := _label(s[2], 17, Color(1.0, 0.86, 0.45) if got else (Color(1.0, 0.95, 0.85) if reqs else Color(0.6, 0.57, 0.55)))
+	var title_label := _label(s[2], 17, Color(1.0, 0.86,
+			0.45) if got else (Color(1.0, 0.95, 0.85) if reqs else Color(0.6, 0.57, 0.55)))
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(title_label)
@@ -422,7 +438,8 @@ func _show_admin() -> void:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
 	if Achievements.is_admin():
-		info.text = "Le mode admin est actif : tous les niveaux et toutes les tours sont ouverts, 99 étoiles de plus pour les compétences.\nEn partie : G = +1000 or, V = victoire immédiate."
+		info.text = ("Le mode admin est actif : tous les niveaux et toutes les tours sont ouverts, "
+				+ "99 étoiles de plus pour les compétences.\nEn partie : G = +1000 or, V = victoire immédiate.")
 		var off := _button("Désactiver", func() -> void:
 			Achievements.set_admin(false)
 			Skills.clear_cache()
@@ -696,7 +713,9 @@ func _show_new_tower() -> bool:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t)
 	var why: String = Skills.TOWER_INTRO[kind].split(". ", true, 1)[1]
-	for txt in [why, d["desc"], "Touche %d ou bouton « %s » du panneau. Ses compétences sont maintenant dans l'écran Compétences." % [GameData.TOWER_ORDER.find(kind) + 1, d["name"]]]:
+	var how := "Touche %d ou bouton « %s » du panneau. " % [GameData.TOWER_ORDER.find(kind) + 1, d["name"]] \
+			+ "Ses compétences sont maintenant dans l'écran Compétences."
+	for txt in [why, d["desc"], how]:
 		var l := _label(txt, 18 if txt == why else 16, Color(0.95, 0.91, 0.84) if txt == why else Color(0.8, 0.76, 0.7))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -759,15 +778,18 @@ func _build_intro() -> Control:
 	t.add_theme_constant_override("outline_size", 10)
 	vb.add_child(t)
 	var story := _label(
-		"Les armées du Seigneur des Ténèbres sortent de la forêt et marchent sur votre château. " +
-		"Trois chapitres, trente batailles : menez la reconquête, de la Forêt de Brumeval aux Terres de Cendre.", 18, Color(0.92, 0.88, 0.8))
+		"Les armées du Seigneur des Ténèbres sortent de la forêt et marchent sur votre château. "
+				+ "Dix chapitres, cent batailles : menez la reconquête, de la Forêt de Brumeval "
+				+ "jusqu'à la Citadelle des Ténèbres.",
+		18, Color(0.92, 0.88, 0.8))
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size = Vector2(480, 0)
 	vb.add_child(story)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
-	var entries := [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19], ["Succès", _show_achievements, 40, 17]]
+	var entries := [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19],
+			["Succès", _show_achievements, 40, 17]]
 	# Dans un navigateur, quitter ne ferait rien : on ferme simplement l'onglet.
 	if not OS.has_feature("web"):
 		entries.append(["Quitter", get_tree().quit.bind(0), 40, 17])
@@ -783,7 +805,8 @@ func _build_intro() -> Control:
 		vol.custom_minimum_size = Vector2(300, 0)
 		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		vb.add_child(vol)
-	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Musique originale", 12, Color(0.65, 0.6, 0.7))
+	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · "
+			+ "Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Musique originale", 12, Color(0.65, 0.6, 0.7))
 	credits.position = Vector2(90, 684)
 	root.add_child(credits)
 	# Accès discret au mode admin, en bas à droite (pour tester les niveaux).
@@ -992,10 +1015,12 @@ func show_end(won: bool) -> void:
 		_end_stars.add_child(StarRow.new().setup(Achievements.stars_for(main.lives, lv["lives"]), 3, 46))
 		_end_title.text = "Victoire !"
 		_end_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-		var txt := "Niveau %d, %s : le château tient bon.\nVies restantes : %d / %d" % [i + 1, lv["title"], main.lives, lv["lives"]]
+		var txt := "Niveau %d, %s : le château tient bon.\nVies restantes : %d / %d" % [i + 1, lv["title"], main.lives,
+				lv["lives"]]
 		if Levels.is_chapter_end(i):
 			var ch: int = lv["chapter"]
-			txt += "\n\nFin du chapitre %d · %s\n%s" % [ch + 1, Levels.CHAPTERS[ch]["title"], Levels.CHAPTERS[ch]["outro"]]
+			txt += "\n\nFin du chapitre %d · %s\n%s" % [ch + 1, Levels.CHAPTERS[ch]["title"],
+					Levels.CHAPTERS[ch]["outro"]]
 			if i == Levels.count() - 1:
 				_end_title.text = "L'Âge Sombre est vaincu !"
 		_end_text.text = txt + _achievements_text()
@@ -1005,7 +1030,8 @@ func show_end(won: bool) -> void:
 	else:
 		_end_title.text = "Défaite"
 		_end_title.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25))
-		_end_text.text = "Le château est tombé à la vague %d sur %d." % [main.wave_index, main.total_waves()] + _achievements_text()
+		_end_text.text = "Le château est tombé à la vague %d sur %d." % [main.wave_index,
+				main.total_waves()] + _achievements_text()
 		buttons.append(["Réessayer", _replay, true])
 	buttons.append(["Carte des niveaux", _goto_map, false])
 	for e in buttons:
@@ -1053,7 +1079,8 @@ func refresh() -> void:
 	elif main.build_kind != "":
 		var d: Dictionary = GameData.TOWERS[main.build_kind]
 		_info_title.text = d["name"]
-		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind, Skills.stats(main.build_kind, 0)) + "\nCliquez sur une case libre."
+		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind,
+				Skills.stats(main.build_kind, 0)) + "\nCliquez sur une case libre."
 		_upgrade_button.visible = false
 		_sell_button.visible = false
 	else:
@@ -1078,9 +1105,11 @@ func _tower_button_text(kind: String) -> String:
 
 func _stats_text(_kind: String, s: Dictionary) -> String:
 	if s.has("aura_dmg"):
-		return "Ne tire pas : renforce les tours proches\nDégâts : +%d %%   Armure ignorée : +%d %%\nPortée : %d" % [int(round(s["aura_dmg"] * 100)), int(round(s["aura_pierce"] * 100)), s["range"]]
+		return "Ne tire pas : renforce les tours proches\nDégâts : +%d %%   Armure ignorée : +%d %%\nPortée : %d" % [
+				int(round(s["aura_dmg"] * 100)), int(round(s["aura_pierce"] * 100)), s["range"]]
 	if s.has("poison_time"):
-		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
+		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [
+				s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
 	var t := "Dégâts : %d   Portée : %d\nCadence : %.2f s" % [s["damage"], s["range"], s["rate"]]
 	if s.has("splash"):
 		t += "\nZone : %d" % s["splash"]
@@ -1145,9 +1174,11 @@ func _show_map() -> void:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
 	head.add_theme_constant_override("separation", 14)
-	head.add_child(_label("Niveaux gagnés : %d / %d" % [mini(done, Levels.count()), Levels.count()], 17, Color(0.85, 0.8, 0.7)))
+	head.add_child(_label("Niveaux gagnés : %d / %d" % [mini(done, Levels.count()), Levels.count()], 17,
+			Color(0.85, 0.8, 0.7)))
 	head.add_child(StarRow.new().setup(1, 1, 18))
-	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17, Color(0.85, 0.8, 0.7)))
+	head.add_child(_label("%d / %d" % [Achievements.total_stars(), Levels.count() * Achievements.MAX_STARS], 17,
+			Color(0.85, 0.8, 0.7)))
 	var sk := _button("Compétences", _show_skills)
 	sk.custom_minimum_size = Vector2(150, 34)
 	_style_menu_button(sk, true)
@@ -1176,7 +1207,10 @@ func _show_map() -> void:
 	prev.disabled = _map_page == 0
 	_style_menu_button(prev, false)
 	nav.add_child(prev)
-	var pl := _label("Chapitres %d à %d  ·  page %d / %d" % [first_ch + 1, last_ch + 1, _map_page + 1, pages] if last_ch > first_ch else "Chapitre %d  ·  page %d / %d" % [first_ch + 1, _map_page + 1, pages], 16, Color(0.85, 0.8, 0.7))
+	var chapters := "Chapitre %d" % (first_ch + 1)
+	if last_ch > first_ch:
+		chapters = "Chapitres %d à %d" % [first_ch + 1, last_ch + 1]
+	var pl := _label("%s  ·  page %d / %d" % [chapters, _map_page + 1, pages], 16, Color(0.85, 0.8, 0.7))
 	pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1301,7 +1335,8 @@ func _build_brief() -> Control:
 			news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			news.custom_minimum_size = Vector2(640, 0)
 			vb.add_child(news)
-	vb.add_child(_label("%d vagues   ·   %d pièces d'or   ·   %d vies" % [main.total_waves(), lv["gold"], lv["lives"]], 15, Color(0.75, 0.7, 0.65)))
+	vb.add_child(_label("%d vagues   ·   %d pièces d'or   ·   %d vies" % [main.total_waves(), lv["gold"], lv["lives"]],
+			15, Color(0.75, 0.7, 0.65)))
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
 	vb.add_child(hb)

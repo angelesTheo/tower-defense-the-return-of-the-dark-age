@@ -5,8 +5,10 @@ extends RefCounted
 const TILE := 40
 const START_GOLD := 235
 const START_LIVES := 20
+
 ## Part du prix total rendue à la revente d'une tour.
 const SELL_RATIO := 0.7
+
 ## Points de vie supplémentaires par vague (0.2 = +20 % par vague).
 const HP_GROWTH_PER_WAVE := 0.2
 
@@ -77,7 +79,8 @@ const TOWERS := {
 	# Boulet de canon : énormes dégâts sur une cible, toute petite zone.
 	"bombard": {
 		"name": "Bombarde",
-		"desc": "Canon lent : un boulet énorme sur une seule cible, qui perce l'armure. Fait pour abattre les tours de siège.",
+		"desc": "Canon lent : un boulet énorme sur une seule cible, qui perce l'armure. "
+				+ "Fait pour abattre les tours de siège.",
 		"cost": 160,
 		"pierce": 0.8,
 		"levels": [
@@ -102,7 +105,8 @@ const TOWERS := {
 	# "aura_pierce" d'armure ignorée (le meilleur étendard compte, ils ne s'additionnent pas).
 	"banner": {
 		"name": "Étendard de guerre",
-		"desc": "N'attaque pas : les tours proches frappent plus fort et percent mieux l'armure. Indispensable contre les champions.",
+		"desc": "N'attaque pas : les tours proches frappent plus fort et percent mieux l'armure. "
+				+ "Indispensable contre les champions.",
 		"cost": 110,
 		"pierce": 0.0,
 		"support": true,
@@ -120,19 +124,26 @@ const ETHEREAL_FACTOR := 0.25
 ## "lives" = vies perdues si l'ennemi atteint le château.
 const ENEMIES := {
 	"peasant": {"name": "Pillard", "hp": 28.0, "speed": 68.0, "armor": 0.0, "reward": 4, "lives": 1, "radius": 9.0},
-	"soldier": {"name": "Homme d'armes", "hp": 60.0, "speed": 52.0, "armor": 1.0, "reward": 6, "lives": 1, "radius": 10.0},
+	"soldier": {"name": "Homme d'armes", "hp": 60.0, "speed": 52.0, "armor": 1.0, "reward": 6, "lives": 1,
+			"radius": 10.0},
 	"rider": {"name": "Éclaireur", "hp": 55.0, "speed": 100.0, "armor": 1.0, "reward": 8, "lives": 2, "radius": 11.0},
-	"knight": {"name": "Chevalier noir", "hp": 170.0, "speed": 38.0, "armor": 7.0, "reward": 14, "lives": 2, "radius": 12.0},
+	"knight": {"name": "Chevalier noir", "hp": 170.0, "speed": 38.0, "armor": 7.0, "reward": 14, "lives": 2,
+			"radius": 12.0},
 	"ram": {"name": "Bélier", "hp": 650.0, "speed": 26.0, "armor": 10.0, "reward": 45, "lives": 5, "radius": 16.0},
-	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1500.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 10, "radius": 18.0},
+	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1500.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 10,
+			"radius": 18.0},
 	# Chapitre 4 : spectres, que seule la magie blesse vraiment.
-	"spectre": {"name": "Spectre", "hp": 90.0, "speed": 60.0, "armor": 0.0, "reward": 10, "lives": 2, "radius": 10.0, "ethereal": true},
+	"spectre": {"name": "Spectre", "hp": 90.0, "speed": 60.0, "armor": 0.0, "reward": 10, "lives": 2, "radius": 10.0,
+			"ethereal": true},
 	# Chapitre 5 : tours de siège, énormes ; libèrent des hommes d'armes en tombant.
-	"siege_tower": {"name": "Tour de siège", "hp": 1300.0, "speed": 18.0, "armor": 12.0, "reward": 70, "lives": 6, "radius": 18.0, "spawn_on_death": {"soldier": 4}},
+	"siege_tower": {"name": "Tour de siège", "hp": 1300.0, "speed": 18.0, "armor": 12.0, "reward": 70, "lives": 6,
+			"radius": 18.0, "spawn_on_death": {"soldier": 4}},
 	# Chapitre 6 : nécromanciens, qui relèvent les morts autour d'eux.
-	"necromancer": {"name": "Nécromancien", "hp": 210.0, "speed": 30.0, "armor": 3.0, "reward": 22, "lives": 3, "radius": 11.0, "raise": {"every": 4.0, "count": 2, "kind": "peasant"}},
+	"necromancer": {"name": "Nécromancien", "hp": 210.0, "speed": 30.0, "armor": 3.0, "reward": 22, "lives": 3,
+			"radius": 11.0, "raise": {"every": 4.0, "count": 2, "kind": "peasant"}},
 	# Chapitre 7 : champions en armure lourde.
-	"champion": {"name": "Champion", "hp": 380.0, "speed": 36.0, "armor": 18.0, "reward": 24, "lives": 3, "radius": 13.0},
+	"champion": {"name": "Champion", "hp": 380.0, "speed": 36.0, "armor": 18.0, "reward": 24, "lives": 3,
+			"radius": 13.0},
 }
 
 ## Les vagues, chemins et châteaux de chaque niveau sont définis dans levels.gd.

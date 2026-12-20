@@ -2,12 +2,15 @@
 extends Node3D
 
 const Kit := preload("res://scripts/mesh_kit.gd")
+const Models := preload("res://scripts/models.gd")
 
 var kind := "blast"
 var value := 0
 var main
+
 ## Éclair : points 3D (dans le repère de la scène) à relier.
 var points: Array = []
+
 var _t := 0.0
 var _duration := 0.6
 var _node: Node3D
@@ -36,7 +39,8 @@ func _ready() -> void:
 					for j in range(1, 6):
 						var p := a.lerp(b, j / 5.0)
 						if j < 5:
-							p += Vector3(randf_range(-0.08, 0.08), randf_range(-0.06, 0.06), randf_range(-0.08, 0.08))
+							var rng := Models.visual_rng
+							p += Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.06, 0.06), rng.randf_range(-0.08, 0.08))
 						var off := Vector3(0, 0.015 * pass_i, 0)
 						im.surface_add_vertex(prev + off)
 						im.surface_add_vertex(p + off)
@@ -72,7 +76,8 @@ func _ready() -> void:
 			_mat = StandardMaterial3D.new()
 			_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_mat.albedo_color = {"blast": Color(0.85, 0.7, 0.5, 0.5), "poison": Color(0.45, 0.95, 0.3, 0.55), "strike": Color(1.0, 0.95, 0.7, 0.8)}.get(kind, Color(1, 1, 1, 0.5))
+			_mat.albedo_color = {"blast": Color(0.85, 0.7, 0.5, 0.5), "poison": Color(0.45, 0.95, 0.3, 0.55),
+					"strike": Color(1.0, 0.95, 0.7, 0.8)}.get(kind, Color(1, 1, 1, 0.5))
 			mi.material_override = _mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.position.y = 0.05
@@ -97,6 +102,11 @@ func _process(delta: float) -> void:
 		(_node as Label3D).modulate.a = a
 		(_node as Label3D).outline_modulate.a = a
 	else:
-		var r := (float(value) / 40.0 if kind == "blast" or kind == "poison" else (0.3 if kind == "strike" else 0.6)) * (0.3 + 0.7 * _t)
+		var size := 0.6
+		if kind == "blast" or kind == "poison":
+			size = float(value) / 40.0
+		elif kind == "strike":
+			size = 0.3
+		var r := size * (0.3 + 0.7 * _t)
 		_node.scale = Vector3(r, 1, r)
 		_mat.albedo_color.a = 0.5 * a

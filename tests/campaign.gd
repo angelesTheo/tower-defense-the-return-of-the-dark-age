@@ -5,7 +5,6 @@
 ## (plus le bot gagne encore avec des ennemis renforcés, plus le niveau est facile).
 extends "res://tests/simulate.gd"
 
-const Levels := preload("res://scripts/levels.gd")
 const SmartBot := preload("res://tests/smart_bot.gd")
 const STARS_PER_LEVEL := 2.5
 
@@ -54,7 +53,8 @@ func _run() -> void:
 		var kit := ""
 		for tw in m.towers.values():
 			kit += " %s%d" % [tw.kind.substr(0, 2), tw.level + 1]
-		_check(m.game_over and m.victory, "niveau %2d %-28s vies %2d/%d, vague %d/%d, %d tours :%s" % [i + 1, m.level["title"], m.lives, m.level["lives"], m.wave_index, m.total_waves(), m.towers.size(), kit])
+		_check(m.game_over and m.victory, "niveau %2d %-28s vies %2d/%d, vague %d/%d, %d tours :%s" % [i + 1,
+				m.level["title"], m.lives, m.level["lives"], m.wave_index, m.total_waves(), m.towers.size(), kit])
 		Levels.get_level(i)["hp_mult"] = base_mult
 		m.queue_free()
 		await process_frame

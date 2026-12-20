@@ -17,7 +17,8 @@ const LIST := [
 	["etoiles_180", "Héros du royaume", "Gagner 180 étoiles.", "stars", 180],
 	["etoiles_300", "Légende du royaume", "Gagner les 300 étoiles de la campagne.", "stars", 300],
 	["parfait", "Sans une égratignure", "Gagner un niveau sans perdre une seule vie.", "perfect_levels", 1],
-	["parfait_chapitre", "Rempart parfait", "Obtenir 3 étoiles sur les 10 niveaux d'un chapitre.", "best_perfect_chapter", 1],
+	["parfait_chapitre", "Rempart parfait", "Obtenir 3 étoiles sur les 10 niveaux d'un chapitre.",
+			"best_perfect_chapter", 1],
 	["chapitre_1", "La forêt libérée", "Terminer le chapitre 1.", "chapters", 1],
 	["chapitre_2", "Les Marches reprises", "Terminer le chapitre 2.", "chapters", 2],
 	["chapitre_3", "La Tour d'Obsidienne abattue", "Terminer le chapitre 3.", "chapters", 3],
@@ -53,14 +54,17 @@ const LIST := [
 	["defaite", "La défaite instruit", "Perdre un niveau.", "defeats", 1],
 ]
 
+const ADMIN_PASSWORD := "12345"
+const ADMIN_STARS := 99
+
 static var _cfg: ConfigFile
+
 ## Mode admin (mot de passe 12345) : tous les niveaux et toutes les tours ouverts,
 ## étoiles illimitées pour l'arbre de compétences, raccourcis de test en partie.
 static var admin := false
+
 ## Bac à sable des tests automatiques : rien n'est lu ni écrit sur le disque.
 static var sandbox := false
-const ADMIN_PASSWORD := "12345"
-const ADMIN_STARS := 99
 
 
 static func _data() -> ConfigFile:

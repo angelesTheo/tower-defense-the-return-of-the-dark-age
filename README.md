@@ -201,6 +201,16 @@ cimetière, terre brûlée, obsidienne), change l'eau des lacs et des mares, les
 les cols, arbres tordus dans les marais) et la lumière et le ciel (`map_builder.gd` et `MOODS`
 dans `main.gd`).
 
+### Performances
+
+Le décor ne bouge pas : une fois la carte construite, `MapBuilder._batch_static` regroupe toutes
+les copies d'un même modèle (tuiles, arbres, rochers, murailles…) dans un seul `MultiMesh`.
+Une carte se dessine en environ 130 appels au lieu de 900, avec 300 nœuds au lieu de 3 400.
+Restent à part les ailes de moulin (animées) et les détails d'herbe qui disparaissent quand on
+construit. Les formes simples de `mesh_kit.gd` sont partagées entre objets de même taille, et
+chaque niveau charge d'avance ses types d'ennemis (`main._preload_enemies`) : leur première
+apparition ne fige plus le jeu. La logique d'une partie chargée coûte environ 0,2 ms par image.
+
 ## Musique
 
 La musique d'ambiance (`assets/audio/ambiance.ogg`) est une composition originale entièrement
@@ -293,6 +303,17 @@ choisit la plus rentable (dégâts utiles contre les prochaines vagues × part d
 prix), ou économise. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
 les points de vie des ennemis et `types` limite les tours (`archer`, `catapult,poison`…, ou
 `simple` pour l'ancien joueur à plan fixe).
+
+### Style du code
+
+Le code suit le guide de style GDScript de Godot (ordre des déclarations, noms, retraits),
+vérifié par [gdlint](https://github.com/Scony/godot-gdscript-toolkit) avec les réglages de
+`.gdlintrc` :
+
+```
+pip install "gdtoolkit==4.*"
+gdlint scripts tests
+```
 
 ## Équilibrage
 

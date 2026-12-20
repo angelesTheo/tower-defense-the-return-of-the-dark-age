@@ -9,26 +9,34 @@ const Skills := preload("res://scripts/skills.gd")
 
 ## Échelle des tours : assez basses pour ne pas masquer le chemin.
 const SCALE := 0.72
+
 ## Durée du coup de pique (aller-retour).
 const PIKE_ANIM := 0.4
+
 ## Angle des piques : levées au repos, abaissées à l'horizontale pour l'estoc.
 const PIKE_REST := 12.0
 const PIKE_THRUST := 80.0
+
 ## Étages par niveau et arme posée au sommet.
 const LOOKS := {
 	"archer": {"stack": [["td/tower-round-bottom-a"], ["td/tower-round-bottom-a", "td/tower-round-middle-a"],
-		["td/tower-round-bottom-b", "td/tower-round-middle-a", "td/tower-round-top-a"]], "weapon": "td/weapon-ballista"},
+		["td/tower-round-bottom-b", "td/tower-round-middle-a",
+				"td/tower-round-top-a"]], "weapon": "td/weapon-ballista"},
 	"catapult": {"stack": [["td/tower-square-bottom-a"], ["td/tower-square-bottom-a", "td/tower-square-middle-a"],
-		["td/tower-square-bottom-b", "td/tower-square-middle-a", "td/tower-square-top-a"]], "weapon": "td/weapon-catapult"},
+		["td/tower-square-bottom-b", "td/tower-square-middle-a",
+				"td/tower-square-top-a"]], "weapon": "td/weapon-catapult"},
 	"pikemen": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]], "weapon": ""},
 	"poison": {"stack": [["td/tower-square-bottom-c"], ["td/tower-square-bottom-c", "td/tower-square-middle-c"],
 		["td/tower-square-bottom-c", "td/tower-square-middle-c", "td/tower-square-top-c"]], "weapon": "cauldron"},
 	"mage": {"stack": [["td/tower-round-bottom-c"], ["td/tower-round-bottom-c", "td/tower-round-middle-c"],
 		["td/tower-round-bottom-c", "td/tower-round-middle-c", "td/tower-round-top-c"]], "weapon": "crystal"},
 	"bombard": {"stack": [["td/tower-square-bottom-b"], ["td/tower-square-bottom-b", "td/tower-square-middle-b"],
-		["td/tower-square-bottom-b", "td/tower-square-middle-b", "td/tower-square-top-b"]], "weapon": "td/weapon-cannon"},
-	"trebuchet": {"stack": [["td/tower-round-base"], ["td/tower-square-bottom-a"], ["td/tower-square-bottom-b"]], "weapon": "trebuchet"},
-	"banner": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]], "weapon": "banner"},
+		["td/tower-square-bottom-b", "td/tower-square-middle-b",
+				"td/tower-square-top-b"]], "weapon": "td/weapon-cannon"},
+	"trebuchet": {"stack": [["td/tower-round-base"], ["td/tower-square-bottom-a"], ["td/tower-square-bottom-b"]],
+			"weapon": "trebuchet"},
+	"banner": {"stack": [["td/tower-round-base"], ["td/tower-round-base"], ["td/tower-round-base"]],
+			"weapon": "banner"},
 }
 
 ## Hauteur de chaque étage (mesurée sur les modèles), pour les empiler.
@@ -132,7 +140,8 @@ func _build_cauldron() -> void:
 	liquid.material_override = Kit.mat(Color(0.45, 0.95, 0.25), 1.2)
 	_bubbles.clear()
 	for k in 3:
-		var b := Kit.sphere(_weapon, 0.06, Vector3((k - 1) * 0.09, 0.33, (k % 2) * 0.07 - 0.035), Color(0.6, 1.0, 0.4), Vector3.ONE, 1.5)
+		var b := Kit.sphere(_weapon, 0.06, Vector3((k - 1) * 0.09, 0.33, (k % 2) * 0.07 - 0.035), Color(0.6, 1.0, 0.4),
+				Vector3.ONE, 1.5)
 		_bubbles.append(b)
 
 
@@ -223,13 +232,13 @@ func _process(delta: float) -> void:
 	# L'étendard n'attaque pas : il renforce les tours voisines (voir main.aura_for).
 	if kind == "banner":
 		return
-	var aura: Array = main.aura_for(self)
-	var boost: float = 1.0 + aura[0]
-	var pierce: float = minf(1.0, s["pierce"] + aura[1])
 	if kind == "pikemen":
 		var targets: Array = main.enemies_in_range(wpos, s["range"])
 		if targets.is_empty():
 			return
+		var bonus := _with_banners(s)
+		var boost := bonus.x
+		var pierce := bonus.y
 		_aim_at(targets[0])
 		var shown := 0
 		for e in targets:
@@ -245,14 +254,19 @@ func _process(delta: float) -> void:
 		_attack_anim = PIKE_ANIM
 		main.sfx.play("piques")
 		return
-	var target = main.priority_target(wpos, s["range"]) if kind == "trebuchet" else main.first_enemy_in_range(wpos, s["range"])
+	var target = main.priority_target(wpos, s["range"]) if kind == "trebuchet" \
+			else main.first_enemy_in_range(wpos, s["range"])
 	if target == null:
 		return
+	var bonus := _with_banners(s)
+	var boost := bonus.x
+	var pierce := bonus.y
 	_aim_at(target)
 	_cooldown = s["rate"]
 	_attack_anim = 0.3
 	if kind == "archer":
-		main.spawn_projectile("arrow", muzzle(), target, s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0), pierce, 0.0)
+		main.spawn_projectile("arrow", muzzle(), target, s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0),
+				pierce, 0.0)
 		# Volée : une seconde flèche sur un autre ennemi à portée.
 		if s["double"] > 0.0 and randf() < s["double"]:
 			for other in main.enemies_in_range(wpos, s["range"]):
@@ -268,13 +282,21 @@ func _process(delta: float) -> void:
 		_lightning(target, s, boost)
 	elif kind == "bombard":
 		var dmg: float = s["damage"] * boost * (2.0 if randf() < s["crit"] else 1.0)
-		main.spawn_projectile("cannonball", muzzle(), target, dmg, pierce, s["splash"], {"stun": s["stun"], "stun_time": s["stun_time"], "origin": wpos, "reach": s["range"]})
+		main.spawn_projectile("cannonball", muzzle(), target, dmg, pierce, s["splash"],
+				{"stun": s["stun"], "stun_time": s["stun_time"], "origin": wpos, "reach": s["range"]})
 		main.sfx.play("catapulte", 0.06)
 	else:
 		# Catapulte et trébuchet : rocher en cloche, dégâts de zone.
 		main.spawn_projectile("boulder", muzzle(), target, s["damage"] * boost, pierce, s["splash"],
 			{"stun": s["stun"], "stun_time": s["stun_time"], "origin": wpos, "reach": s["range"]})
 		main.sfx.play("catapulte", 0.06)
+
+
+## Multiplicateur de dégâts (x) et perforation (y), bonus des étendards voisins compris.
+## Calculé seulement au moment de tirer : main.aura_for parcourt toutes les tours.
+func _with_banners(s: Dictionary) -> Vector2:
+	var aura: Array = main.aura_for(self)
+	return Vector2(1.0 + aura[0], minf(1.0, s["pierce"] + aura[1]))
 
 
 ## Éclair de la tour de mage : frappe la cible puis rebondit sur les ennemis proches,

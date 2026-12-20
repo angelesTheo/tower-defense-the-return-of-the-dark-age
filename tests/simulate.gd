@@ -5,6 +5,8 @@
 extends SceneTree
 
 const GameData := preload("res://scripts/game_data.gd")
+const Levels := preload("res://scripts/levels.gd")
+
 var failures := 0
 
 
@@ -37,7 +39,8 @@ func _play(m, bot: bool) -> void:
 
 ## Stratégie simple : suivre un plan de construction, sinon améliorer la tour la moins chère.
 func _spend(m) -> void:
-	var plan := ["pikemen", "archer", "archer", "pikemen", "catapult", "poison", "archer", "pikemen", "catapult", "poison", "archer", "catapult", "pikemen", "poison"]
+	var plan := ["pikemen", "archer", "archer", "pikemen", "catapult", "poison", "archer", "pikemen", "catapult",
+			"poison", "archer", "catapult", "pikemen", "poison"]
 	# On saute les tours pas encore débloquées à ce niveau.
 	plan = plan.filter(func(k): return m.tower_available(k))
 	var spots := _best_spots(m)
@@ -64,16 +67,8 @@ func _best_spots(m) -> Array:
 	var lane_tiles: Array = []
 	for pts in m.level["lanes"]:
 		var tiles := {}
-		for i in range(1, pts.size()):
-			var a: Vector2i = pts[i - 1]
-			var b: Vector2i = pts[i]
-			var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
-			var t := a
-			while true:
-				tiles[t] = true
-				if t == b:
-					break
-				t += step
+		for t in Levels.polyline_tiles(pts):
+			tiles[t] = true
 		lane_tiles.append(tiles)
 	var cands: Array = []
 	for x in m.COLS:
@@ -149,7 +144,8 @@ func _run() -> void:
 	knight.apply_poison(10.0, 1.0)
 	for i in 70:
 		await process_frame
-	_check(absf((hp0 - knight.hp) - 10.0) < 0.5 and not knight.is_poisoned(), "le poison ignore l'armure (%.1f dégâts)" % (hp0 - knight.hp))
+	_check(absf((hp0 - knight.hp) - 10.0) < 0.5 and not knight.is_poisoned(),
+			"le poison ignore l'armure (%.1f dégâts)" % (hp0 - knight.hp))
 	m.queue_free()
 	await process_frame
 
@@ -161,7 +157,8 @@ func _run() -> void:
 
 	m = await _new_game()
 	await _play(m, true)
-	_check(m.game_over and m.victory, "avec le joueur automatique : victoire (vies %d, vague %d, %d tours)" % [m.lives, m.wave_index, m.towers.size()])
+	_check(m.game_over and m.victory, "avec le joueur automatique : victoire (vies %d, vague %d, %d tours)" % [m.lives,
+			m.wave_index, m.towers.size()])
 	m.queue_free()
 	paused = false
 	print("Terminé : %d échec(s)" % failures)

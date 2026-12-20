@@ -4,10 +4,12 @@ extends Control
 
 const GameData := preload("res://scripts/game_data.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
+
 ## Case conseillée pour la première tour (herbe libre au bord du chemin).
 const FIRST_TILE := Vector2i(4, 7)
 
 var main
+
 var _step := 0
 var _title: Label
 var _text: Label
@@ -15,6 +17,7 @@ var _next: Button
 var _count: Label
 
 ## [titre, texte, condition pour passer à l'étape suivante ("" = bouton Suivant)].
+# gdlint: disable=max-line-length
 var _steps := [
 	["Bienvenue, commandant !",
 		"Les armées des Ténèbres sortent de la forêt, à gauche, et suivent la route jusqu'à votre château, à droite.\nChaque ennemi qui l'atteint vous coûte des vies : à zéro, le château tombe.", ""],
@@ -33,6 +36,7 @@ var _steps := [
 	["À vous de jouer !",
 		"Tenez toutes les vagues pour remporter le niveau, puis poursuivez la campagne depuis la carte des niveaux.\nAstuce : Vitesse x2 et x3 accélèrent les longues vagues.", ""],
 ]
+# gdlint: enable=max-line-length
 
 
 func _ready() -> void:

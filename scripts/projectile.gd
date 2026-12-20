@@ -1,6 +1,8 @@
 ## Projectile 3D : carreau de baliste (trajectoire tendue), rocher (en cloche,
-## dégâts de zone), boulet de canon (une cible, éclats autour) ou fiole de poison (en cloche, empoisonne une petite zone).
-## Pour la fiole, "pierce" porte la durée du poison et "damage" les dégâts par seconde. La logique de cible reste en coordonnées monde 2D.
+## dégâts de zone), boulet de canon (une cible, éclats autour) ou fiole de poison (en cloche, empoisonne une petite
+## zone).
+## Pour la fiole, "pierce" porte la durée du poison et "damage" les dégâts par seconde. La logique de cible reste en
+## coordonnées monde 2D.
 extends Node3D
 
 const Models := preload("res://scripts/models.gd")
@@ -12,6 +14,7 @@ var target
 var damage := 0.0
 var pierce := 0.0
 var splash := 0.0
+
 ## Effets en plus des compétences (étourdissement des rochers), et pour les tirs
 ## en cloche "origin" et "reach" : position et portée de la tour qui a tiré.
 var extra := {}
@@ -23,7 +26,8 @@ var _duration := 0.3
 var _arc := 0.3
 
 
-func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, p_pierce: float, p_splash: float) -> void:
+func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, p_pierce: float,
+		p_splash: float) -> void:
 	kind = p_kind
 	main = main_node
 	target = p_target
@@ -44,7 +48,7 @@ func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, 
 		var dist := from.distance_to(main.to_3d(_dest_w))
 		_duration = maxf(0.8, dist / 4.5)
 		_arc = maxf(1.6, dist * 0.35)
-		Models.spawn(self, "td/weapon-ammo-boulder", Vector3.ZERO, randf() * TAU, 0.7)
+		Models.spawn(self, "td/weapon-ammo-boulder", Vector3.ZERO, Models.visual_rng.randf() * TAU, 0.7)
 	elif kind == "cannonball":
 		_duration = maxf(0.25, from.distance_to(main.to_3d(_dest_w)) / 7.0)
 		_arc = 0.4

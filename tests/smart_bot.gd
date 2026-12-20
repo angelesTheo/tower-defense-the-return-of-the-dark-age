@@ -8,14 +8,19 @@ extends RefCounted
 
 const GameData := preload("res://scripts/game_data.gd")
 const Skills := preload("res://scripts/skills.gd")
+const Levels := preload("res://scripts/levels.gd")
 const TILE := 40.0
+
 ## Effet de zone moyen : nombre d'ennemis touchés par coup en moyenne.
 const AOE := {"archer": 1.0, "catapult": 2.2, "pikemen": 2.4, "poison": 2.0,
 	"mage": 1.0, "bombard": 1.3, "trebuchet": 2.0, "banner": 0.0}
+
 ## Part des rebonds de l'éclair qui trouvent vraiment un ennemi.
 const CHAIN_HIT := 0.8
+
 ## Bonus de ralentissement des piquiers (les autres tours tirent plus longtemps).
 const SLOW_BONUS := 1.25
+
 ## Types de tours autorisés (pour mesurer la force de chaque tour seule).
 static var allowed: Array = GameData.TOWER_ORDER
 
@@ -57,16 +62,8 @@ static func lane_tiles(m) -> Array:
 	var out: Array = []
 	for pts in m.level["lanes"]:
 		var tiles := {}
-		for i in range(1, pts.size()):
-			var a: Vector2i = pts[i - 1]
-			var b: Vector2i = pts[i]
-			var step := Vector2i(signi(b.x - a.x), signi(b.y - a.y))
-			var t := a
-			while true:
-				tiles[t] = true
-				if t == b:
-					break
-				t += step
+		for t in Levels.polyline_tiles(pts):
+			tiles[t] = true
 		out.append(tiles)
 	return out
 
@@ -199,7 +196,8 @@ static func step(m) -> bool:
 				var cv := coverage(o.tile, o.stats()["range"], lanes)
 				var val: float = eff_dps(o.kind, o.level, mix) * cov_value(cv, lane_w, dfd)
 				if d <= s1["range"]:
-					bgain += val * ((s1["aura_dmg"] + 0.5 * s1["aura_pierce"]) - ((s0["aura_dmg"] + 0.5 * s0["aura_pierce"]) if d <= s0["range"] else 0.0))
+					var before: float = (s0["aura_dmg"] + 0.5 * s0["aura_pierce"]) if d <= s0["range"] else 0.0
+					bgain += val * ((s1["aura_dmg"] + 0.5 * s1["aura_pierce"]) - before)
 			var bsc := bgain / float(tw.upgrade_cost())
 			if bsc > best_score:
 				best_score = bsc
