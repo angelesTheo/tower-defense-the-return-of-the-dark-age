@@ -6,6 +6,7 @@ const GameData := preload("res://scripts/game_data.gd")
 const Skills := preload("res://scripts/skills.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const Levels := preload("res://scripts/levels.gd")
+const DefeatTips := preload("res://scripts/defeat_tips.gd")
 
 ## Clés d'effet utilisées par chaque tour (une compétence ne doit pas en viser d'autres).
 const KEYS_BY_TOWER := {
@@ -384,6 +385,7 @@ func _test_effects() -> void:
 	_own_only([])
 	await _test_new_towers()
 	await _test_layout()
+	await _test_guidance()
 
 
 ## Le panneau de droite et la carte des niveaux tiennent dans l'écran, même dans le pire
@@ -415,6 +417,35 @@ func _test_layout() -> void:
 	m.queue_free()
 	paused = false
 	_own_only([])
+
+
+## Gain affiché avant une amélioration, et explication d'une défaite.
+func _test_guidance() -> void:
+	for kind in GameData.ENEMIES:
+		check(DefeatTips.TIPS.has(kind), "indice de défaite pour %s" % kind)
+	check(DefeatTips.worst_first({"peasant": 3, "ram": 1}) == ["ram", "peasant"],
+			"l'indice porte sur l'ennemi qui coûte le plus de vies")
+	var m = await _new_game(4)
+	var tw = _build(m, "archer")
+	m.select_tower(tw)
+	check(m.hud._info_text.text.contains("Dégâts : 11 → 17"), "amélioration : gain affiché avant de payer")
+	m.upgrade_selected()
+	m.upgrade_selected()
+	check(not m.hud._info_text.text.contains("→"), "niveau max : aucun gain affiché")
+	# Un éclaireur qui atteint le château est compté, puis nommé sur l'écran de défaite.
+	m.sell_selected()
+	m.lives = 1
+	var e = m._spawn_enemy("rider")
+	e.reached_end.emit(e)
+	e.queue_free()
+	check(m.game_over and not m.victory and m.leaks == {"rider": 1}, "ennemi passé compté")
+	m.hud.show_end(false)
+	check(m.hud._end_text.text.contains("Éclaireur × 1") and m.hud._end_text.text.contains(DefeatTips.TIPS["rider"]),
+			"écran de défaite : ennemi nommé et indice")
+	# Laisse passer l'écran de fin programmé par la défaite avant de quitter la partie.
+	await create_timer(m.END_SCREEN_DELAY + 0.1, true, false, true).timeout
+	m.queue_free()
+	paused = false
 
 
 ## Tours et ennemis des chapitres 4 à 10 (mode admin pour tout ouvrir).

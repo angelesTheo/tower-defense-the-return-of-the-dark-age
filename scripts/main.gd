@@ -114,6 +114,9 @@ var auto_waves := true
 
 ## Succès obtenus pendant la partie, rappelés sur l'écran de fin.
 var new_achievements: Array = []
+
+## Ennemis qui ont atteint le château pendant la partie { type: nombre }, pour l'écran de défaite.
+var leaks := {}
 var hud
 
 ## Bruitages des tours (voir sfx.gd).
@@ -642,6 +645,7 @@ func _on_enemy_escaped(e) -> void:
 	enemies.erase(e)
 	if game_over:
 		return
+	leaks[e.kind] = leaks.get(e.kind, 0) + 1
 	lives = max(0, lives - e.lives_cost)
 	hud.flash("Le château est touché ! -%d" % e.lives_cost)
 	state_changed.emit()
