@@ -172,7 +172,8 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
 - `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
-- `tests/campaign.gd` : le joueur automatique joue les 30 niveaux (vérifie l'équilibrage).
+- `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
+- `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
 
 ## Graphismes
 
@@ -303,6 +304,23 @@ choisit la plus rentable (dégâts utiles contre les prochaines vagues × part d
 prix), ou économise. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
 les points de vie des ennemis et `types` limite les tours (`archer`, `catapult,poison`…, ou
 `simple` pour l'ancien joueur à plan fixe).
+
+### Joueurs simulés au comportement humain
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/human_campaign.gd -- moyen 0 0 99 5 resultats/moyen_0.jsonl
+python3 tools/human_report.py resultats/*.jsonl
+```
+
+Arguments : profil (`debutant`, `moyen`, `habitue`), numéro du joueur, premier et dernier niveau,
+essais par niveau, fichier de résultats. Le joueur de référence sait si un niveau est *gagnable* ;
+ces joueurs-là (`tests/human_bot.gd`) montrent comment un humain le *vit* : ils cliquent avec une
+souris simulée, mettent du temps à décider, comparent quelques cases à l'œil, cliquent parfois à
+côté, ne connaissent pas les vagues à venir, gagnent et dépensent leurs propres étoiles, et
+corrigent leur défense après une défaite. Leurs réglages sont des hypothèses, pas des mesures
+sur de vrais joueurs : les écarts entre niveaux sont plus sûrs que les pourcentages eux-mêmes.
+`tools/human_report.py` résume les parties et signale les murs, les pics de difficulté et les
+niveaux sans danger.
 
 ### Style du code
 
