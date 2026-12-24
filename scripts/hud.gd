@@ -41,6 +41,9 @@ const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 
 ## "tutorial" (premier niveau avec le tutoriel).
 static var start_mode := ""
 
+## Vitesse choisie par le joueur, reprise au niveau suivant (jusqu'à la fermeture du jeu).
+static var chosen_speed := 1.0
+
 var main
 
 var _gold_label: Label
@@ -129,6 +132,7 @@ func _ready() -> void:
 		_show_map()
 	elif mode == "play":
 		_play_track(main.level["music"])
+		Engine.time_scale = chosen_speed
 	elif mode == "tutorial":
 		_start_game(true)
 	else:
@@ -489,7 +493,8 @@ func _show_admin() -> void:
 	hb.add_theme_constant_override("separation", 10)
 	if Achievements.is_admin():
 		info.text = ("Le mode admin est actif : tous les niveaux et toutes les tours sont ouverts, "
-				+ "99 étoiles de plus pour les compétences.\nEn partie : G = +1000 or, V = victoire immédiate.")
+				+ "99 étoiles de plus pour les compétences.\nEn partie : G = +1000 or, V = victoire immédiate.\n"
+				+ "Les victoires, étoiles et succès ne sont pas enregistrés.")
 		var off := _button("Désactiver", func() -> void:
 			Achievements.set_admin(false)
 			Skills.clear_cache()
@@ -593,15 +598,16 @@ func _build_panel() -> void:
 	vb.add_theme_constant_override("separation", 5)
 	panel.add_child(vb)
 
-	var title := _label("The Return of the\nDark Age", 24, Color(0.95, 0.75, 0.35))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(title)
-	vb.add_child(HSeparator.new())
+	# Pas de titre du jeu ici : avec les 8 tours et la fiche d'une tour, chaque ligne
+	# compte pour que le panneau tienne dans l'écran (voir tests/skills_test.gd).
+	var purse := HBoxContainer.new()
+	vb.add_child(purse)
 	_gold_label = _label("", 18, Color(1.0, 0.85, 0.3))
+	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lives_label = _label("", 18, Color(0.95, 0.45, 0.4))
 	_wave_label = _label("", 18)
-	vb.add_child(_gold_label)
-	vb.add_child(_lives_label)
+	purse.add_child(_gold_label)
+	purse.add_child(_lives_label)
 	vb.add_child(_wave_label)
 	vb.add_child(HSeparator.new())
 
@@ -880,6 +886,7 @@ func _style_menu_button(b: Button, main_button: bool) -> void:
 ## pendant la pause et l'accueil, et démarre en fondu.
 func _start_music() -> void:
 	_volume = Settings.load_volume()
+	_muted = Settings.load_muted()
 	_sfx_volume = Settings.load_sfx()
 	_music = AudioStreamPlayer.new()
 	_music.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -899,7 +906,7 @@ func _play_track(path: String) -> void:
 	if stream is AudioStreamOggVorbis:
 		stream.loop = true
 	_music.stream = stream
-	_music.volume_db = -40.0
+	_music.volume_db = minf(-40.0, _target_db())
 	_music.play()
 	if _fade:
 		_fade.kill()
@@ -945,14 +952,14 @@ func _on_volume_slider(value: float) -> void:
 
 func set_music_volume(v: float) -> void:
 	_volume = clampf(v, 0.0, 1.0)
-	_muted = false
+	_set_muted(false)
 	Settings.save_volume(_volume)
 	_apply_volume()
 
 
 func _on_sfx_slider(value: float) -> void:
 	_sfx_volume = clampf(value / 100.0, 0.0, 1.0)
-	_muted = false
+	_set_muted(false)
 	Settings.save_sfx(_sfx_volume)
 	_apply_volume()
 	# Petit tir d'essai pour entendre le réglage.
@@ -981,8 +988,15 @@ func _sync_volume_widgets() -> void:
 
 ## Touche M : coupe ou remet le son sans perdre le réglage.
 func toggle_music() -> void:
-	_muted = not _muted
+	_set_muted(not _muted)
 	_apply_volume()
+
+
+## La coupure du son est enregistrée : elle reste d'un niveau à l'autre.
+func _set_muted(on: bool) -> void:
+	if on != _muted:
+		_muted = on
+		Settings.save_muted(on)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1023,18 +1037,21 @@ func _start_game(tutorial := false) -> void:
 	main.camera.h_offset = 1.55
 	get_tree().paused = false
 	if not tutorial:
+		Engine.time_scale = chosen_speed
 		_show_new_tower()
 	if tutorial:
 		_tutorial = TutorialScript.new()
 		_tutorial.main = main
 		add_child(_tutorial)
+	refresh()
 
 
 func _cycle_speed() -> void:
 	if main.game_over:
 		return
 	var s := Engine.time_scale
-	Engine.time_scale = 2.0 if s < 1.5 else (3.0 if s < 2.5 else 1.0)
+	chosen_speed = 2.0 if s < 1.5 else (3.0 if s < 2.5 else 1.0)
+	Engine.time_scale = chosen_speed
 	refresh()
 
 
@@ -1073,6 +1090,8 @@ func show_end(won: bool) -> void:
 					Levels.CHAPTERS[ch]["outro"]]
 			if i == Levels.count() - 1:
 				_end_title.text = "L'Âge Sombre est vaincu !"
+		if Achievements.is_admin():
+			txt += "\n\nMode admin : cette victoire n'est pas enregistrée."
 		_end_text.text = txt + _achievements_text()
 		if i + 1 < Levels.count():
 			buttons.append(["Niveau suivant", _next_level, true])
@@ -1131,7 +1150,7 @@ func refresh() -> void:
 		var d: Dictionary = GameData.TOWERS[main.build_kind]
 		_info_title.text = d["name"]
 		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind,
-				Skills.stats(main.build_kind, 0)) + "\nCliquez sur une case libre."
+				Skills.stats(main.build_kind, 0))
 		_upgrade_button.visible = false
 		_sell_button.visible = false
 	else:
@@ -1216,9 +1235,9 @@ func _show_map() -> void:
 	var done := Levels.unlocked()
 	var open := Levels.open_count()
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(60, 34)
+	vb.position = Vector2(60, 18)
 	vb.custom_minimum_size = Vector2(1160, 0)
-	vb.add_theme_constant_override("separation", 14)
+	vb.add_theme_constant_override("separation", 10)
 	_map_overlay.add_child(vb)
 	var head := HBoxContainer.new()
 	var t := _label("Carte de la campagne", 34, GOLD)

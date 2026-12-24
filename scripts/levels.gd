@@ -842,7 +842,8 @@ static func open_count() -> int:
 
 
 static func mark_won(i: int) -> void:
-	if Achievements.sandbox:
+	# En mode admin, une victoire de test n'ouvre pas les niveaux de la vraie campagne.
+	if Achievements.sandbox or Achievements.is_admin():
 		return
 	if i + 1 <= unlocked():
 		return

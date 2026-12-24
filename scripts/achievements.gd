@@ -137,13 +137,16 @@ static func stat(key: String) -> int:
 
 ## Ajoute n à une statistique cumulée. Renvoie les succès obtenus du coup.
 static func add(key: String, n := 1) -> Array:
+	# Le mode admin ne compte ni statistiques, ni succès, ni étoiles.
+	if is_admin():
+		return []
 	_data().set_value("stats", key, stat(key) + n)
 	return _check(key)
 
 
 ## Garde le meilleur résultat pour une statistique.
 static func best(key: String, value: int) -> Array:
-	if value <= stat(key):
+	if is_admin() or value <= stat(key):
 		return []
 	_data().set_value("stats", key, value)
 	return _check(key)
@@ -188,6 +191,8 @@ static func _check(key: String) -> Array:
 ## s : lives, max_lives, level, chapter, chapter_end (bool), built (tours construites
 ## pendant la partie), kinds_used (types de tours construits pendant la partie).
 static func level_won(s: Dictionary) -> Array:
+	if is_admin():
+		return []
 	var got := []
 	var stars := stars_for(s["lives"], s["max_lives"])
 	if stars > best_stars(s["level"]):

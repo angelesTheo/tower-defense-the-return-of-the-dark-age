@@ -199,6 +199,19 @@ func _test_save() -> void:
 	Skills.reset()
 	Achievements._cfg = null
 	check(not Skills.owned("pi_portee") and Skills.stars_left() == 6, "réinitialisation enregistrée sur le disque")
+	# Une victoire en mode admin (touche V) ne touche pas à la vraie progression.
+	var done := Levels.unlocked()
+	Achievements.admin = true
+	Levels.mark_won(done + 49)
+	Achievements.level_won({"lives": 20, "max_lives": 20, "level": done + 49, "chapter": 4, "chapter_end": true,
+			"built": 1, "kinds_used": 1})
+	Achievements.add("kills", 100)
+	Achievements.admin = false
+	check(Levels.unlocked() == done, "admin : aucun niveau ouvert dans la vraie progression")
+	check(Achievements.total_stars() == 6 and Achievements.unlocked_count() == 0 and Achievements.stat("kills") == 0,
+			"admin : ni étoile, ni succès, ni statistique")
+	Levels.mark_won(done)
+	check(Levels.unlocked() == done + 1, "hors admin : la victoire ouvre le niveau suivant")
 	# Restauration du fichier d'origine.
 	if backup.is_empty():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -370,6 +383,38 @@ func _test_effects() -> void:
 	m.queue_free()
 	_own_only([])
 	await _test_new_towers()
+	await _test_layout()
+
+
+## Le panneau de droite et la carte des niveaux tiennent dans l'écran, même dans le pire
+## cas : les huit tours affichées et toutes les compétences acquises.
+func _test_layout() -> void:
+	_own_only(Skills.LIST.map(func(s: Array): return s[0]))
+	var screen := float(ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var m = await _new_game(Levels.count() - 1)
+	for kind in GameData.TOWER_ORDER:
+		m.select_build(kind)
+		await process_frame
+		var choosing: float = m.hud._panel.get_combined_minimum_size().y
+		var tw = _build(m, kind)
+		m.select_tower(tw)
+		var selected := 0.0
+		for lvl in 3:
+			await process_frame
+			selected = maxf(selected, m.hud._panel.get_combined_minimum_size().y)
+			m.upgrade_selected()
+		check(maxf(choosing, selected) <= screen, "%s : le panneau tient dans l'écran (%d puis %d / %d)" % [kind,
+				choosing, selected, screen])
+	for page in 4:
+		m.hud._map_page = page
+		m.hud._show_map()
+		await process_frame
+		var column: Control = m.hud._map_overlay.get_child(0)
+		var bottom := column.position.y + column.get_combined_minimum_size().y
+		check(bottom <= screen, "carte, page %d : le bouton Retour est dans l'écran (%d / %d)" % [page + 1, bottom, screen])
+	m.queue_free()
+	paused = false
+	_own_only([])
 
 
 ## Tours et ennemis des chapitres 4 à 10 (mode admin pour tout ouvrir).
