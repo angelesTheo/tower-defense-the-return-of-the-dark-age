@@ -1051,7 +1051,7 @@ func show_end(won: bool) -> void:
 		_end_title.text = "Défaite"
 		_end_title.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25))
 		_end_text.text = "Le château est tombé à la vague %d sur %d.\n" % [main.wave_index, main.total_waves()] \
-				+ DefeatTips.text(main.leaks, main.gold) + _achievements_text()
+				+ DefeatTips.text(main.leaks, main.final_gold) + _achievements_text()
 		buttons.append(["Réessayer", _replay, true])
 	buttons.append(["Carte des niveaux", _goto_map, false])
 	for e in buttons:
@@ -1139,7 +1139,8 @@ func _stats_text(s: Dictionary, next := {}) -> String:
 	if s.has("splash"):
 		t += "\nZone : %s" % _gain(s, next, "splash")
 	if s.has("slow"):
-		t += "\nRalentit à %s %%" % _gain(s, next, "slow", "%d", 100.0)
+		t += "\nRalentit à %s %% (%s s)" % [_gain(s, next, "slow", "%d", 100.0),
+				_gain(s, next, "slow_time", "%.1f")]
 	if s.has("chain"):
 		t += "\nRebonds : %s (%d %% de force)" % [_gain(s, next, "chain"), int(round(s["falloff"] * 100))]
 	if s.get("frost", 0.0) > 0.0:

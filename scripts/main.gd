@@ -117,6 +117,9 @@ var new_achievements: Array = []
 
 ## Ennemis qui ont atteint le château pendant la partie { type: nombre }, pour l'écran de défaite.
 var leaks := {}
+
+## Or au moment où la partie se termine (les tours tirent encore pendant le bandeau de fin).
+var final_gold := 0
 var hud
 
 ## Bruitages des tours (voir sfx.gd).
@@ -655,6 +658,7 @@ func _on_enemy_escaped(e) -> void:
 
 func _finish(won: bool) -> void:
 	game_over = true
+	final_gold = gold
 	victory = won
 	if won:
 		Levels.mark_won(level["index"])

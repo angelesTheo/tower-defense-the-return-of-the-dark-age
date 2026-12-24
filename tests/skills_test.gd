@@ -429,6 +429,10 @@ func _test_guidance() -> void:
 	var tw = _build(m, "archer")
 	m.select_tower(tw)
 	check(m.hud._info_text.text.contains("Dégâts : 11 → 17"), "amélioration : gain affiché avant de payer")
+	var pk = _build(m, "pikemen")
+	m.select_tower(pk)
+	check(m.hud._info_text.text.contains("(1.2 → 1.4 s)"), "piquiers : durée du ralentissement affichée")
+	m.select_tower(tw)
 	m.upgrade_selected()
 	m.upgrade_selected()
 	check(not m.hud._info_text.text.contains("→"), "niveau max : aucun gain affiché")
@@ -439,7 +443,10 @@ func _test_guidance() -> void:
 	e.reached_end.emit(e)
 	e.queue_free()
 	check(m.game_over and not m.victory and m.leaks == {"rider": 1}, "ennemi passé compté")
+	# Un ennemi abattu pendant le bandeau de fin rapporte encore de l'or : il ne compte pas.
+	m.gold += 5000
 	m.hud.show_end(false)
+	check(m.hud._end_text.text.contains("%d pièces d'or" % m.final_gold), "or restant relevé au moment de la défaite")
 	check(m.hud._end_text.text.contains("Éclaireur × 1") and m.hud._end_text.text.contains(DefeatTips.TIPS["rider"]),
 			"écran de défaite : ennemi nommé et indice")
 	# Laisse passer l'écran de fin programmé par la défaite avant de quitter la partie.
