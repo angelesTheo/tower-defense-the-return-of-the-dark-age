@@ -56,6 +56,9 @@ var level := 0
 var spent := 0
 var main
 
+## Ennemi visé en priorité (voir GameData.TARGET_MODES et main.find_target).
+var target_mode := "first"
+
 var _data: Dictionary
 var _cooldown := 0.0
 var _attack_anim := 0.0
@@ -77,6 +80,7 @@ func setup(tower_kind: String, main_node, t: Vector2i) -> void:
 	wpos = main.tile_center(t)
 	position = main.tile_3d(t)
 	_data = GameData.TOWERS[kind]
+	target_mode = _data.get("target", "first")
 	spent = Skills.cost(kind)
 	Kit.blob(self, 0.46, Vector3(0.06, 0, 0.06))
 	_rebuild()
@@ -184,6 +188,11 @@ func max_level() -> int:
 	return _data["levels"].size() - 1
 
 
+## Les piquiers frappent tout le monde et l'étendard ne tire pas : ils n'ont pas de cible à choisir.
+func can_target() -> bool:
+	return kind != "pikemen" and kind != "banner"
+
+
 func can_upgrade() -> bool:
 	return level < max_level()
 
@@ -254,8 +263,7 @@ func _process(delta: float) -> void:
 		_attack_anim = PIKE_ANIM
 		main.sfx.play("piques")
 		return
-	var target = main.priority_target(wpos, s["range"]) if kind == "trebuchet" \
-			else main.first_enemy_in_range(wpos, s["range"])
+	var target = main.find_target(self, s["range"])
 	if target == null:
 		return
 	var bonus := _with_banners(s)
@@ -276,7 +284,7 @@ func _process(delta: float) -> void:
 		main.sfx.play("arc", 0.12)
 	elif kind == "poison":
 		main.spawn_projectile("flask", muzzle(), target, s["damage"] * boost, s["poison_time"], s["splash"],
-			{"origin": wpos, "reach": s["range"]})
+			{"origin": wpos, "reach": s["range"], "melt": s["melt"]})
 		main.sfx.play("fiole")
 	elif kind == "mage":
 		_lightning(target, s, boost)

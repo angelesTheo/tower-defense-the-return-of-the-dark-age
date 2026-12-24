@@ -25,6 +25,7 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Poser plusieurs tours d'affilée | `Maj` + clic gauche | |
 | Sélectionner une tour | clic gauche sur la tour | |
 | Améliorer / vendre la tour sélectionnée | boutons du panneau | `U` / `Suppr` |
+| Changer la cible de la tour sélectionnée (le plus avancé, le plus fort, le plus faible) | bouton « Cible » | `C` |
 | Annuler | clic droit | `Échap` |
 | Pause : reprendre, recommencer, carte des niveaux, menu principal | bouton « Pause » | `Échap` ou `P` |
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
@@ -109,11 +110,14 @@ fait toujours avec les seuls piquiers (sauf en mode admin).
 - **Piquiers** (90 or, dès le niveau 1) : courte portée, frappent tous les ennemis proches et les ralentissent.
 - **Tour d'archers** (70 or, niveau 3, avec les éclaireurs rapides) : tirs rapides à longue portée, faible contre les armures.
 - **Catapulte** (125 or, niveau 6, avec les chevaliers noirs) : lente, dégâts de zone, perce une grande partie de l'armure.
-- **Alchimiste** (100 or, niveau 8, avec les béliers) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure.
+- **Alchimiste** (100 or, niveau 8, avec les béliers) : fioles de poison en petite zone, dégâts continus qui ignorent l'armure. Le poison ronge aussi 40 à 70 % de l'armure : toutes les autres tours frappent plus fort. Vise d'abord les ennemis pas encore empoisonnés. Seul, il tue lentement : à associer à d'autres tours.
 - **Tour de mage** (130 or, niveau 33, avec les spectres) : éclair magique qui rebondit d'ennemi en ennemi (2 à 4 rebonds, chacun un peu plus faible) ; seule à blesser pleinement les spectres.
 - **Bombarde** (160 or, niveau 43, avec les tours de siège) : canon lent, très gros dégâts sur une cible et éclats autour.
 - **Trébuchet** (180 or, niveau 53, avec les nécromanciens) : très longue portée, vise en priorité les nécromanciens, puis l'ennemi le plus résistant.
 - **Étendard de guerre** (110 or, niveau 63, avec les champions) : ne tire pas ; les tours proches font 20 à 40 % de dégâts en plus et percent mieux l'armure (seul le meilleur étendard compte).
+
+Chaque tour qui tire a sa cible au choix : l'ennemi le plus avancé (par défaut), le plus fort (par
+défaut pour le trébuchet) ou le plus faible.
 
 Touches `1` à `8` pour choisir une tour ; le panneau les range sur deux colonnes.
 

@@ -532,6 +532,17 @@ func upgrade_selected() -> void:
 	state_changed.emit()
 
 
+## Passe la tour choisie à la cible suivante : le plus avancé, le plus fort, le plus faible.
+func cycle_target() -> void:
+	var tw = selected_tower
+	if game_over or not is_instance_valid(tw) or not tw.can_target():
+		return
+	var modes: Array = GameData.TARGET_MODES.keys()
+	tw.target_mode = modes[(modes.find(tw.target_mode) + 1) % modes.size()]
+	hud.flash("Cette tour vise l'ennemi le plus %s." % GameData.TARGET_MODES[tw.target_mode])
+	state_changed.emit()
+
+
 func sell_selected() -> void:
 	var tw = selected_tower
 	if game_over or not is_instance_valid(tw):
@@ -711,22 +722,24 @@ func enemies_in_range(pos: Vector2, radius: float) -> Array:
 	return out
 
 
-## Renvoie l'ennemi le plus avancé sur le chemin à portée, ou null.
-func first_enemy_in_range(pos: Vector2, radius: float):
+## Cible d'une tour selon le choix du joueur (GameData.TARGET_MODES), ou null si personne
+## n'est à portée. À égalité, l'ennemi le plus avancé l'emporte.
+## L'alchimiste vise d'abord ceux qui ne sont pas encore empoisonnés, car ses fioles ne se
+## cumulent pas. Le trébuchet réglé sur « le plus fort » vise d'abord les nécromanciens.
+func find_target(tw, radius: float):
 	var best = null
-	for e in enemies_in_range(pos, radius):
-		if best == null or e.progress > best.progress:
-			best = e
-	return best
-
-
-## Cible du trébuchet : un nécromancien d'abord, sinon l'ennemi le plus résistant.
-func priority_target(pos: Vector2, radius: float):
-	var best = null
-	var best_score := -1.0
-	for e in enemies_in_range(pos, radius):
-		var score: float = e.hp + (1.0e6 if e.kind == "necromancer" else 0.0)
-		if score > best_score:
+	var best_score := -INF
+	for e in enemies_in_range(tw.wpos, radius):
+		var score := 0.0
+		if tw.target_mode == "strong":
+			score = e.hp
+			if tw.kind == "trebuchet" and e.kind == "necromancer":
+				score += 1.0e6
+		elif tw.target_mode == "weak":
+			score = -e.hp
+		if tw.kind == "poison" and e.is_poisoned():
+			score -= 1.0e7
+		if best == null or score > best_score or (score == best_score and e.progress > best.progress):
 			best_score = score
 			best = e
 	return best
@@ -840,5 +853,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				start_next_wave()
 			KEY_U:
 				upgrade_selected()
+			KEY_C:
+				cycle_target()
 			KEY_DELETE, KEY_BACKSPACE:
 				sell_selected()

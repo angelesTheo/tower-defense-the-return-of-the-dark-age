@@ -100,6 +100,9 @@ var _anim_speed := 1.0
 var _poison_dps := 0.0
 var _poison_timer := 0.0
 
+## Part de l'armure rongée par le poison en cours.
+var _poison_melt := 0.0
+
 ## Vrai si le poison vient d'une fiole (il peut alors se transmettre par contagion).
 var _poison_spreads := false
 var _poison_fx: MeshInstance3D
@@ -359,6 +362,7 @@ func _process(delta: float) -> void:
 			return
 		if _poison_timer <= 0.0:
 			_poison_dps = 0.0
+			_poison_melt = 0.0
 			_poison_fx.visible = false
 	if _raise_timer > 0.0:
 		_raise_timer -= delta
@@ -410,7 +414,8 @@ func take_damage(amount: float, pierce: float, magic := false) -> void:
 	# Petit sursaut visuel quand l'ennemi est touché.
 	_hit_flash = 0.08
 	_body.scale = Vector3.ONE * _base_scale() * 1.12
-	var dmg: float = max(1.0, amount - armor * (1.0 - pierce))
+	# Le poison de l'alchimiste ronge l'armure : les autres tours frappent plus fort.
+	var dmg: float = max(1.0, amount - armor * (1.0 - _poison_melt) * (1.0 - pierce))
 	# Les armes ordinaires traversent les spectres sans presque les blesser.
 	if ethereal and not magic:
 		dmg *= GameData.ETHEREAL_FACTOR
@@ -421,7 +426,8 @@ func take_damage(amount: float, pierce: float, magic := false) -> void:
 
 
 ## Empoisonne l'ennemi : dégâts continus qui ignorent l'armure.
-func apply_poison(dps: float, duration: float, spreads := true) -> void:
+## "melt" est la part d'armure rongée tant que dure le poison.
+func apply_poison(dps: float, duration: float, spreads := true, melt := 0.0) -> void:
 	if not alive:
 		return
 	# Seul le poison d'une fiole se transmet : celui reçu par contagion s'arrête là,
@@ -431,6 +437,7 @@ func apply_poison(dps: float, duration: float, spreads := true) -> void:
 	if ethereal:
 		dps *= GameData.ETHEREAL_FACTOR
 	_poison_dps = maxf(_poison_dps, dps)
+	_poison_melt = maxf(_poison_melt, melt)
 	_poison_timer = maxf(_poison_timer, duration)
 	if _poison_fx == null:
 		# Nuage toxique vert aux pieds de l'ennemi.
@@ -462,7 +469,7 @@ func _die() -> void:
 	if is_poisoned() and _poison_spreads and Skills.contagion() > 0.0:
 		for other in _main.enemies_in_range(wpos, Skills.contagion()):
 			if other != self:
-				other.apply_poison(_poison_dps * 0.7, 2.5, false)
+				other.apply_poison(_poison_dps * 0.7, 2.5, false, _poison_melt)
 	died.emit(self)
 	# Tour de siège : les soldats cachés à l'intérieur sautent à terre.
 	var d: Dictionary = GameData.ENEMIES[kind]

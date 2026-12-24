@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 func _impact() -> void:
 	if kind == "flask":
 		for e in main.enemies_in_range(_dest_w, splash):
-			e.apply_poison(damage, pierce)
+			e.apply_poison(damage, pierce, true, extra.get("melt", 0.0))
 		main.spawn_effect("poison", _dest_w, int(splash))
 		main.sfx.play("poison")
 	elif kind == "boulder" or kind == "cannonball":
