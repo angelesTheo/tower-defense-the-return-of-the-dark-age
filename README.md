@@ -350,3 +350,8 @@ niveau mesuré, et achète des compétences avec les étoiles qu'un bon joueur a
 (2,5 par niveau terminé). Avec ces réglages il gagne les 100 niveaux, souvent en perdant des vies
 à partir du chapitre 2, et perd une partie des niveaux dès que les ennemis ont +10 à +50 %
 de points de vie : un joueur qui n'investit pas ses étoiles devra recommencer certains niveaux.
+
+Les joueurs simulés au comportement humain ont ensuite montré que 25 niveaux, surtout les niveaux
+32 à 43 où arrivent les spectres, bloquaient trop de monde : leurs `HP_SCALE` ont été réduits de
+15 à 52 %. Avant ce réglage, 13 niveaux bloquaient au moins un tiers des joueurs simulés après cinq
+essais ; il n'y en a plus aucun.
