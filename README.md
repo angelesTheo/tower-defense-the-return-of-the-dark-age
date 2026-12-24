@@ -164,8 +164,8 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
-- `scripts/hud.gd` : interface, page d'accueil, carte des niveaux, récits, volume, musique,
-  écrans de victoire et de défaite.
+- `scripts/hud.gd` : interface, bandeau de la prochaine vague, page d'accueil, carte des niveaux,
+  récits, volume, musique, écrans de victoire et de défaite.
 - `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
 - `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
 - `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).

@@ -126,6 +126,14 @@ func _run() -> void:
 	var m = await _new_game()
 	_check(m.gold == GameData.START_GOLD and m.lives == GameData.START_LIVES, "état initial")
 	_check(not m.can_build(Vector2i(2, 3)), "impossible de construire sur le chemin")
+	var announced := 0
+	for n in m.next_wave_foes().values():
+		announced += n
+	m.start_next_wave()
+	_check(announced > 0 and announced == m._spawn_queue.size(), "la vague annoncée est celle qui arrive")
+	m.queue_free()
+	await process_frame
+	m = await _new_game()
 	_check(not m.try_build(Vector2i(3, 3), "archer"), "pas d'archers au niveau 1 (ils arrivent au niveau 3)")
 	_check(m.try_build(Vector2i(3, 3), "pikemen"), "construction de piquiers")
 	_check(m.gold == GameData.START_GOLD - 90, "l'or est débité")

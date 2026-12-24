@@ -5,6 +5,7 @@
 ##  - joue avec la souris : il clique sur les boutons du panneau et sur la carte ;
 ##  - met du temps à décider et à déplacer sa souris, et a des moments d'inattention ;
 ##  - ne connaît que les ennemis déjà vus (ou ceux des essais précédents, de mémoire) ;
+##    il ne lit pas encore le bandeau « Prochaine vague » du jeu ;
 ##  - juge à l'œil : il ne compare que quelques cases et se trompe sur la valeur des tours ;
 ##  - clique parfois à côté ;
 ##  - réagit quand le château est touché, et apprend de ses défaites.

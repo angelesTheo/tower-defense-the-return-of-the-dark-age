@@ -82,6 +82,11 @@ var _msg_timer := 0.0
 var _countdown: Label
 var _countdown_shown := -1
 
+## Bandeau « Prochaine vague » en bas de la carte.
+var _preview: PanelContainer
+var _preview_foes: Label
+var _preview_tip: Label
+
 ## Bandeau « Succès obtenu » et sa file d'attente.
 var _ach_banner: PanelContainer
 var _ach_title: Label
@@ -105,6 +110,7 @@ func _ready() -> void:
 			n.theme = UiSkin.theme())
 	_build_panel()
 	_build_countdown()
+	_build_wave_preview()
 	_build_achievement_banner()
 	_end_overlay = _build_overlay()
 	_pause_overlay = _build_pause()
@@ -135,6 +141,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	# Sur la page d'accueil, la caméra balaie doucement la carte.
 	_panel.visible = not _menu_open()
+	_preview.visible = _panel.visible and not main.game_over and main.wave_index < main.total_waves()
 	if _menu_open():
 		_title_time += delta
 		main.camera.h_offset = 1.55 + sin(_title_time * 0.25) * 0.9
@@ -157,6 +164,49 @@ func _build_countdown() -> void:
 	_countdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_countdown.visible = false
 	add_child(_countdown)
+
+
+## Bandeau en bas de la carte, sur la forêt : il ne cache aucune case constructible et
+## laisse passer les clics.
+func _build_wave_preview() -> void:
+	_preview = PanelContainer.new()
+	var style := UiSkin.frame("011", Color(0.13, 0.09, 0.05, 0.9), UiSkin.EDGE, 8.0)
+	style.content_margin_left = 20.0
+	style.content_margin_right = 20.0
+	_preview.add_theme_stylebox_override("panel", style)
+	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_preview)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview.add_child(vb)
+	_preview_foes = _label("", 17)
+	_preview_tip = _label("", 14, GOLD)
+	for l in [_preview_foes, _preview_tip]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(l)
+
+
+## Composition de la prochaine vague, et tour conseillée contre son ennemi le plus dangereux.
+func _refresh_wave_preview() -> void:
+	var foes: Dictionary = main.next_wave_foes()
+	if foes.is_empty():
+		return
+	var parts: Array = []
+	for kind in foes:
+		var n: int = foes[kind]
+		parts.append("%d %s" % [n, GameData.ENEMY_PLURALS[kind] if n > 1 else GameData.ENEMIES[kind]["name"]])
+	_preview_foes.text = "Prochaine vague (%d/%d) :  %s" % [main.wave_index + 1, main.total_waves(), "  ·  ".join(parts)]
+	_preview_tip.visible = false
+	for c in GameData.COUNTERS:
+		if foes.has(c[0]) and main.tower_available(c[1]):
+			_preview_tip.text = "Contre les %s : %s" % [GameData.ENEMY_PLURALS[c[0]].to_lower(), GameData.TOWERS[c[1]]["name"]]
+			_preview_tip.visible = true
+			break
+	# Centré sur la carte, posé sur le bas de l'écran quelle que soit la longueur du texte.
+	var wanted := _preview.get_combined_minimum_size()
+	_preview.size = wanted
+	_preview.position = Vector2((PANEL_X - wanted.x) / 2.0, 716.0 - wanted.y)
 
 
 ## Bandeau « Victoire ! » ou « Le château est tombé » juste avant l'écran de fin.
@@ -1052,6 +1102,7 @@ func _achievements_text() -> String:
 
 
 func refresh() -> void:
+	_refresh_wave_preview()
 	_gold_label.text = "Or : %d" % main.gold
 	_lives_label.text = "Vies : %d" % main.lives
 	_wave_label.text = "Niveau %d · Vague %d/%d" % [main.level["index"] + 1, main.wave_index, main.total_waves()]
