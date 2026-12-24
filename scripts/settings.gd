@@ -30,3 +30,17 @@ static func save_sfx(v: float) -> void:
 	cfg.load(PATH)
 	cfg.set_value("son", "effets", v)
 	cfg.save(PATH)
+
+
+static func load_muted() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return false
+	return bool(cfg.get_value("son", "muet", false))
+
+
+static func save_muted(on: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	cfg.set_value("son", "muet", on)
+	cfg.save(PATH)

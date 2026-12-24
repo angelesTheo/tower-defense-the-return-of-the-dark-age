@@ -28,7 +28,7 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Annuler | clic droit | `Échap` |
 | Pause : reprendre, recommencer, carte des niveaux, menu principal | bouton « Pause » | `Échap` ou `P` |
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
-| Vitesse x1 / x2 / x3 | bouton en bas du panneau | |
+| Vitesse x1 / x2 / x3 (gardée au niveau suivant) | bouton en bas du panneau | |
 | Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
 | Couper / remettre le son | | `M` |
 
@@ -130,7 +130,7 @@ Bouton **Admin** en bas à droite de l'accueil, mot de passe `12345`. Il ouvre l
 les huit tours, ajoute 99 étoiles pour les compétences, et donne deux raccourcis en partie :
 `G` pour +1000 pièces d'or, `V` pour gagner le niveau tout de suite. Il reste actif d'une
 partie à l'autre jusqu'à ce qu'on le désactive au même endroit ; la vraie progression n'est pas
-modifiée.
+modifiée : victoires, étoiles et succès ne sont pas enregistrés tant qu'il est actif.
 
 ### Ennemis
 
