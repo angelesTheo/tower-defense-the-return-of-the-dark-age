@@ -94,6 +94,9 @@ Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), 
 
 Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
 Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
+Quand une tour est sélectionnée, le panneau montre ce que l'amélioration change (« Dégâts : 11 → 17 »).
+Après une défaite, l'écran de fin nomme les ennemis qui sont passés et donne un indice sur le plus
+dangereux, sans dire quelle tour construire (`scripts/defeat_tips.gd`).
 La revente rend 70 % de l'or investi dans la tour.
 
 ### Tours (3 niveaux chacune)

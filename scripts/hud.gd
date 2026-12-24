@@ -11,6 +11,7 @@ const UiSkin := preload("res://scripts/ui_skin.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const StarRow := preload("res://scripts/star_row.gd")
 const Skills := preload("res://scripts/skills.gd")
+const DefeatTips := preload("res://scripts/defeat_tips.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
 
 ## Volume de la musique au maximum du curseur.
@@ -1099,8 +1100,8 @@ func show_end(won: bool) -> void:
 	else:
 		_end_title.text = "Défaite"
 		_end_title.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25))
-		_end_text.text = "Le château est tombé à la vague %d sur %d." % [main.wave_index,
-				main.total_waves()] + _achievements_text()
+		_end_text.text = "Le château est tombé à la vague %d sur %d.\n" % [main.wave_index, main.total_waves()] \
+				+ DefeatTips.text(main.leaks, main.final_gold) + _achievements_text()
 		buttons.append(["Réessayer", _replay, true])
 	buttons.append(["Carte des niveaux", _goto_map, false])
 	for e in buttons:
@@ -1136,7 +1137,7 @@ func refresh() -> void:
 	if is_instance_valid(tw):
 		var s: Dictionary = tw.stats()
 		_info_title.text = "%s — niv. %d/%d" % [tw.display_name(), tw.level + 1, tw.max_level() + 1]
-		_info_text.text = _stats_text(tw.kind, s)
+		_info_text.text = _stats_text(s, Skills.stats(tw.kind, tw.level + 1) if tw.can_upgrade() else {})
 		_upgrade_button.visible = true
 		_sell_button.visible = true
 		if tw.can_upgrade():
@@ -1149,8 +1150,7 @@ func refresh() -> void:
 	elif main.build_kind != "":
 		var d: Dictionary = GameData.TOWERS[main.build_kind]
 		_info_title.text = d["name"]
-		_info_text.text = d["desc"] + "\n" + _stats_text(main.build_kind,
-				Skills.stats(main.build_kind, 0))
+		_info_text.text = d["desc"] + "\n" + _stats_text(Skills.stats(main.build_kind, 0))
 		_upgrade_button.visible = false
 		_sell_button.visible = false
 	else:
@@ -1173,28 +1173,46 @@ func _tower_button_text(kind: String) -> String:
 	return "%d %s %d" % [GameData.TOWER_ORDER.find(kind) + 1, SHORT_NAMES[kind], Skills.cost(kind)]
 
 
-func _stats_text(_kind: String, s: Dictionary) -> String:
+## Statistiques d'une tour. Avec "next" (celles du niveau suivant), chaque valeur qui change
+## s'affiche « avant → après » : on voit ce qu'apporte l'amélioration avant de la payer.
+func _stats_text(s: Dictionary, next := {}) -> String:
 	if s.has("aura_dmg"):
-		return "Ne tire pas : renforce les tours proches\nDégâts : +%d %%   Armure ignorée : +%d %%\nPortée : %d" % [
-				int(round(s["aura_dmg"] * 100)), int(round(s["aura_pierce"] * 100)), s["range"]]
+		return "Ne tire pas : renforce les tours proches\nDégâts : +%s %%\nArmure ignorée : +%s %%\nPortée : %s" % [
+				_gain(s, next, "aura_dmg", "%d", 100.0), _gain(s, next, "aura_pierce", "%d", 100.0),
+				_gain(s, next, "range")]
 	if s.has("poison_time"):
-		return "Poison : %d/s pendant %.1f s\nPortée : %d   Cadence : %.2f s\nZone : %d, ignore l'armure" % [
-				s["damage"], s["poison_time"], s["range"], s["rate"], s["splash"]]
-	var t := "Dégâts : %d   Portée : %d\nCadence : %.2f s" % [s["damage"], s["range"], s["rate"]]
+		return "Poison : %s/s\nDurée : %s s\nPortée : %s\nCadence : %s s\nZone : %s, ignore l'armure" % [
+				_gain(s, next, "damage"), _gain(s, next, "poison_time", "%.1f"), _gain(s, next, "range"),
+				_gain(s, next, "rate", "%.2f"), _gain(s, next, "splash")]
+	# Avec les flèches, dégâts et portée ne tiennent plus sur la même ligne.
+	var t := "Dégâts : %s%sPortée : %s\nCadence : %s s" % [_gain(s, next, "damage"), "   " if next.is_empty() else "\n",
+			_gain(s, next, "range"), _gain(s, next, "rate", "%.2f")]
 	if s.has("splash"):
-		t += "\nZone : %d" % s["splash"]
+		t += "\nZone : %s" % _gain(s, next, "splash")
 	if s.has("slow"):
-		t += "\nRalentit à %d %%" % int(s["slow"] * 100)
+		t += "\nRalentit à %s %% (%s s)" % [_gain(s, next, "slow", "%d", 100.0),
+				_gain(s, next, "slow_time", "%.1f")]
 	if s.has("chain"):
-		t += "\nRebonds : %d (%d %% de force gardée)" % [int(s["chain"]), int(round(s["falloff"] * 100))]
-		t += "\nMagique : blesse les spectres"
+		t += "\nRebonds : %s (%d %% de force)" % [_gain(s, next, "chain"), int(round(s["falloff"] * 100))]
 	if s.get("frost", 0.0) > 0.0:
 		t += "\nGivre : ralentit de %d %%" % int(round(s["frost"] * 100))
 	if s.get("crit", 0.0) > 0.0:
-		t += "\nCritique : %d %%" % int(s["crit"] * 100)
+		t += "\nCritique : %d %%" % int(round(s["crit"] * 100))
 	if s.get("stun", 0.0) > 0.0:
-		t += "\nÉtourdit : %d %%" % int(s["stun"] * 100)
+		t += "\nÉtourdit : %d %%" % int(round(s["stun"] * 100))
 	return t
+
+
+## Valeur d'une statistique, suivie de « → valeur au niveau suivant » si elle change.
+func _gain(s: Dictionary, next: Dictionary, key: String, format := "%d", factor := 1.0) -> String:
+	var values := []
+	for d in [s, next]:
+		if d.has(key):
+			var v: float = d[key] * factor
+			values.append(format % (roundi(v) if format == "%d" else v))
+	if values.size() == 2 and values[0] != values[1]:
+		return "%s → %s" % values
+	return values[0]
 
 
 # --- Campagne : carte des niveaux et récit avant chaque niveau ------------
