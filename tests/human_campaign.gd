@@ -39,7 +39,14 @@ func _run() -> void:
 	var first := int(args[2]) if args.size() > 2 else 0
 	var last := int(args[3]) if args.size() > 3 else Levels.count() - 1
 	var tries := int(args[4]) if args.size() > 4 else 5
-	var out: FileAccess = FileAccess.open(args[5], FileAccess.WRITE) if args.size() > 5 else null
+	var out: FileAccess = null
+	if args.size() > 5:
+		DirAccess.make_dir_recursive_absolute(args[5].get_base_dir())
+		out = FileAccess.open(args[5], FileAccess.WRITE)
+		if out == null:
+			printerr("Impossible d'écrire les résultats dans %s" % args[5])
+			quit(1)
+			return
 	var human := HumanBot.new(profile, hash("%s-%d" % [profile, player]))
 	var used := {}
 	# En partant du milieu de la campagne : deux étoiles par niveau précédent, déjà dépensées
