@@ -341,9 +341,9 @@ gdlint scripts tests
 ## Équilibrage
 
 Le but : rater, changer de stratégie, puis gagner. La difficulté se règle par mesure, avec les
-joueurs simulés au comportement humain. Cible au premier essai, à partir du niveau 11 : environ
-une réussite sur deux pour un joueur moyen et une sur quatre pour un débutant, sans que personne
-reste bloqué. Les niveaux 1 à 3 restent accueillants, un niveau sur trois est un peu plus facile
+joueurs simulés au comportement humain. Mesuré au premier essai, à partir du niveau 11 : environ
+sept réussites sur dix pour un joueur moyen et moins d'une sur deux pour un débutant, qui gagne
+en un peu plus de deux essais. Plus dur, des joueurs moyens restent bloqués. Les niveaux 1 à 3 restent accueillants, un niveau sur trois est un peu plus facile
 et le dernier de chaque chapitre plus dur. Le joueur de référence vérifie que tout est gagnable.
 Les points de vie de chaque niveau sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une
 valeur rend le niveau plus dur. Les tours ont chacune un rôle (archers : rapides et longue
