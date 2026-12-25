@@ -15,6 +15,13 @@ const TILE := 40.0
 const AOE := {"archer": 1.0, "catapult": 2.2, "pikemen": 2.4, "poison": 2.0,
 	"mage": 1.0, "bombard": 1.3, "trebuchet": 2.0, "banner": 0.0}
 
+## Part des fioles qui touchent vraiment des ennemis pas encore empoisonnés. Mesuré sur des
+## convois : l'alchimiste empoisonne environ « durée / cadence » ennemis en même temps.
+const POISON_SPREAD := 0.35
+
+## Part du temps où les cibles des tours voisines sont vraiment empoisonnées.
+const MELT_UPTIME := 0.6
+
 ## Part des rebonds de l'éclair qui trouvent vraiment un ennemi.
 const CHAIN_HIT := 0.8
 
@@ -27,13 +34,13 @@ static var allowed: Array = GameData.TOWER_ORDER
 
 ## Dégâts utiles par seconde d'une tour d'un type et d'un niveau, contre un mélange
 ## d'ennemis { type: part des points de vie }.
-static func eff_dps(kind: String, lvl: int, mix: Dictionary) -> float:
+static func eff_dps(kind: String, lvl: int, mix: Dictionary, melt := 0.0) -> float:
 	var s: Dictionary = Skills.stats(kind, lvl)
 	var total := 0.0
 	if kind == "banner":
 		return 0.0
 	for ek in mix:
-		var armor: float = GameData.ENEMIES[ek]["armor"]
+		var armor: float = GameData.ENEMIES[ek]["armor"] * (1.0 - melt)
 		var per_s: float
 		if kind == "poison":
 			per_s = s["damage"]
@@ -45,6 +52,9 @@ static func eff_dps(kind: String, lvl: int, mix: Dictionary) -> float:
 			per_s *= GameData.ETHEREAL_FACTOR
 		total += mix[ek] * per_s
 	var aoe: float = AOE[kind]
+	if kind == "poison":
+		# Une fiole agit encore pendant que la suivante touche d'autres ennemis.
+		aoe *= POISON_SPREAD * s["poison_time"] / s["rate"]
 	if kind == "mage":
 		# La cible puis chaque rebond, de plus en plus faible.
 		var f := 1.0
@@ -55,6 +65,31 @@ static func eff_dps(kind: String, lvl: int, mix: Dictionary) -> float:
 	if kind == "pikemen":
 		v *= SLOW_BONUS
 	return v
+
+
+## Intérêt d'un alchimiste de plus (de 0 à 1). Seul, il tue trop lentement : il lui faut
+## des tours à épauler. Et les poisons ne se cumulent pas : le deuxième apporte bien moins.
+static func poison_share(m) -> float:
+	var alchemists := 0
+	for tw in m.towers.values():
+		if tw.kind == "poison":
+			alchemists += 1
+	if m.towers.size() - alchemists < 5 * (alchemists + 1):
+		return 0.0
+	return 1.0 / (1.0 + 2.0 * alchemists)
+
+
+## Dégâts que gagnent les tours proches d'un alchimiste, qui ronge l'armure de leurs cibles.
+static func melt_gain(m, tile: Vector2i, lvl: int, mix: Dictionary) -> float:
+	var s: Dictionary = Skills.stats("poison", lvl)
+	var gain := 0.0
+	for tw in m.towers.values():
+		if tw.kind == "poison" or tw.kind == "banner" or Vector2(tw.tile - tile).length() * TILE > s["range"]:
+			continue
+		gain += eff_dps(tw.kind, tw.level, mix, s["melt"]) - eff_dps(tw.kind, tw.level, mix)
+		# La compétence Corrosion renforce aussi tous les coups reçus.
+		gain += eff_dps(tw.kind, tw.level, mix) * Skills.corrode()
+	return gain * MELT_UPTIME
 
 
 ## Cases de chemin de chaque voie (une table par voie).
@@ -178,7 +213,10 @@ static func step(m) -> bool:
 				if not m.can_build(tile):
 					continue
 				var cov := coverage(tile, rng, lanes)
-				var score := dps * cov_value(cov, lane_w, dfd) / float(price)
+				var power := dps
+				if kind == "poison":
+					power = (dps + melt_gain(m, tile, 0, mix)) * poison_share(m)
+				var score := power * cov_value(cov, lane_w, dfd) / float(price)
 				if score > best_score:
 					best_score = score
 					best = ["build", kind, tile, price]
@@ -204,6 +242,11 @@ static func step(m) -> bool:
 				best = ["upgrade", tw, null, tw.upgrade_cost()]
 			continue
 		var gain := eff_dps(tw.kind, tw.level + 1, mix) - eff_dps(tw.kind, tw.level, mix)
+		if tw.kind == "poison":
+			# Mieux vaut d'abord d'autres tours, à qui l'armure rongée profitera.
+			if m.towers.size() < 6 + 3 * tw.level:
+				continue
+			gain += melt_gain(m, tw.tile, tw.level + 1, mix) - melt_gain(m, tw.tile, tw.level, mix)
 		var cov := coverage(tw.tile, Skills.stats(tw.kind, tw.level + 1)["range"], lanes)
 		var score := gain * cov_value(cov, lane_w, dfd) / float(tw.upgrade_cost())
 		if score > best_score:

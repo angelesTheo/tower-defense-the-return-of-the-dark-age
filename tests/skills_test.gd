@@ -386,6 +386,7 @@ func _test_effects() -> void:
 	await _test_new_towers()
 	await _test_layout()
 	await _test_guidance()
+	await _test_targets()
 
 
 ## Le panneau de droite et la carte des niveaux tiennent dans l'écran, même dans le pire
@@ -524,10 +525,10 @@ func _test_new_towers() -> void:
 	big.hp = 200000.0
 	var nec = _enemy_near(m, tb, "necromancer")
 	nec.hp = 50.0
-	check(m.priority_target(tb.wpos, 300.0) == nec, "trébuchet : le nécromancien d'abord, même presque mort")
+	check(m.find_target(tb, 300.0) == nec, "trébuchet : le nécromancien d'abord, même presque mort")
 	nec.queue_free()
 	m.enemies.erase(nec)
-	check(m.priority_target(tb.wpos, 300.0) == big, "sinon l'ennemi le plus résistant")
+	check(m.find_target(tb, 300.0) == big, "sinon l'ennemi le plus résistant")
 	for e in m.enemies.duplicate():
 		e.queue_free()
 	m.enemies.clear()
@@ -552,3 +553,66 @@ func _test_new_towers() -> void:
 	check(bb != null, "bombarde construite")
 	m.queue_free()
 	Achievements.admin = false
+
+
+## Cible au choix du joueur, et alchimiste : poison réparti, armure rongée.
+func _test_targets() -> void:
+	_own_only([])
+	var m = await _new_game(Levels.count() - 1)
+	var ar = _build(m, "archer")
+	# [ennemi, points de vie, avance sur le chemin]
+	var ahead = _enemy_near(m, ar)
+	var tough = _enemy_near(m, ar)
+	var feeble = _enemy_near(m, ar)
+	ahead.hp = 500.0
+	ahead.progress = 300.0
+	tough.hp = 900.0
+	tough.progress = 200.0
+	feeble.hp = 50.0
+	feeble.progress = 100.0
+	check(m.find_target(ar, 200.0) == ahead, "cible par défaut : le plus avancé")
+	m.select_tower(ar)
+	for want in [["fort", tough], ["faible", feeble], ["avancé", ahead]]:
+		m.hud._target_button.pressed.emit()
+		check(m.find_target(ar, 200.0) == want[1], "cible : le plus %s" % want[0])
+		check(m.hud._target_button.text == "Cible : " + want[0], "bouton : cible %s" % want[0])
+	ar.target_mode = "strong"
+	m.upgrade_selected()
+	check(ar.target_mode == "strong", "la cible choisie est gardée après une amélioration")
+	for kind in GameData.TOWER_ORDER:
+		var tw = _build(m, kind)
+		m.select_tower(tw)
+		var before: String = tw.target_mode
+		m.cycle_target()
+		var fixed: bool = kind in ["pikemen", "banner"]
+		check(m.hud._target_button.visible != fixed and (tw.target_mode == before) == fixed,
+				"%s : cible au choix %s" % [kind, not fixed])
+
+	# Alchimiste : la fiole suivante va à ceux qui ne sont pas encore empoisonnés.
+	var po = _build(m, "poison")
+	for e in [ahead, tough, feeble]:
+		e.wpos = po.wpos + Vector2(12, 0)
+	check(m.find_target(po, 200.0) == ahead, "alchimiste : le plus avancé d'abord")
+	ahead.apply_poison(1.0, 3.0)
+	check(m.find_target(po, 200.0) == tough, "alchimiste : passe à un ennemi pas encore empoisonné")
+	tough.apply_poison(1.0, 3.0)
+	feeble.apply_poison(1.0, 3.0)
+	check(m.find_target(po, 200.0) == ahead, "alchimiste : tous empoisonnés, retour au plus avancé")
+
+	# Le poison ronge l'armure tant qu'il dure.
+	var melt: float = GameData.TOWERS["poison"]["levels"][0]["melt"]
+	tough.armor = 10.0
+	var hp0: float = tough.hp
+	tough.take_damage(20.0, 0.0)
+	check(is_equal_approx(hp0 - tough.hp, 10.0), "armure entière sans fiole d'alchimiste")
+	m.spawn_projectile("flask", Vector3.ZERO, tough, 0.0, 3.0, 10.0, {"melt": melt})
+	m._fx.get_child(m._fx.get_child_count() - 1)._impact()
+	hp0 = tough.hp
+	tough.take_damage(20.0, 0.0)
+	check(is_equal_approx(hp0 - tough.hp, 20.0 - 10.0 * (1.0 - melt)), "fiole : armure rongée (%.1f)" % (hp0 - tough.hp))
+	tough._process(5.0)
+	hp0 = tough.hp
+	tough.take_damage(20.0, 0.0)
+	check(is_equal_approx(hp0 - tough.hp, 10.0), "armure revenue quand le poison s'arrête")
+	m.queue_free()
+	await process_frame

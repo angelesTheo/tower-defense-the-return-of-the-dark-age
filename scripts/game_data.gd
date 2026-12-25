@@ -12,6 +12,10 @@ const SELL_RATIO := 0.7
 ## Points de vie supplémentaires par vague (0.2 = +20 % par vague).
 const HP_GROWTH_PER_WAVE := 0.2
 
+## Cibles au choix du joueur pour chaque tour qui tire : identifiant et nom affiché
+## (« Cible : avancé », ou « l'ennemi le plus avancé » en toutes lettres).
+const TARGET_MODES := {"first": "avancé", "strong": "fort", "weak": "faible"}
+
 const TOWER_ORDER := ["pikemen", "archer", "catapult", "poison", "mage", "bombard", "trebuchet", "banner"]
 
 ## "rate" = secondes entre deux attaques. "pierce" = part de l'armure ignorée.
@@ -50,16 +54,17 @@ const TOWERS := {
 		],
 	},
 	# "damage" = dégâts de poison par seconde, pendant "poison_time" secondes,
-	# sans tenir compte de l'armure. Plusieurs fioles ne se cumulent pas : la plus forte l'emporte.
+	# sans tenir compte de l'armure. "melt" = part de l'armure rongée pendant ce temps, ce qui
+	# aide toutes les autres tours. Plusieurs fioles ne se cumulent pas : la plus forte l'emporte.
 	"poison": {
 		"name": "Alchimiste",
-		"desc": "Lance des fioles de poison : dégâts continus qui ignorent l'armure, en petite zone.",
+		"desc": "Son poison ignore l'armure et la ronge : les autres tours frappent plus fort. Lent à tuer seul.",
 		"cost": 100,
 		"pierce": 1.0,
 		"levels": [
-			{"damage": 10.0, "range": 120.0, "rate": 1.6, "splash": 45.0, "poison_time": 4.0, "upgrade": 0},
-			{"damage": 15.0, "range": 130.0, "rate": 1.4, "splash": 50.0, "poison_time": 4.5, "upgrade": 85},
-			{"damage": 22.0, "range": 140.0, "rate": 1.2, "splash": 55.0, "poison_time": 5.0, "upgrade": 150},
+			{"damage": 10.0, "range": 120.0, "rate": 1.6, "splash": 45.0, "poison_time": 4.0, "melt": 0.4, "upgrade": 0},
+			{"damage": 15.0, "range": 130.0, "rate": 1.4, "splash": 50.0, "poison_time": 4.5, "melt": 0.55, "upgrade": 85},
+			{"damage": 22.0, "range": 140.0, "rate": 1.2, "splash": 55.0, "poison_time": 5.0, "melt": 0.7, "upgrade": 150},
 		],
 	},
 	# Éclair magique : ignore l'armure, rebondit sur "chain" ennemis (75 % des dégâts à
@@ -93,6 +98,7 @@ const TOWERS := {
 	"trebuchet": {
 		"name": "Trébuchet",
 		"desc": "Portée immense. Vise d'abord les nécromanciens, puis l'ennemi le plus résistant.",
+		"target": "strong",
 		"cost": 180,
 		"pierce": 0.5,
 		"levels": [

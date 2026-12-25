@@ -56,6 +56,7 @@ var _info_title: Label
 var _info_text: Label
 var _upgrade_button: Button
 var _sell_button: Button
+var _target_button: Button
 var _msg_label: Label
 var _wave_button: Button
 var _speed_button: Button
@@ -606,7 +607,13 @@ func _build_panel() -> void:
 	_upgrade_button = _button("Améliorer", main.upgrade_selected)
 	_sell_button = _button("Vendre", main.sell_selected)
 	vb.add_child(_upgrade_button)
-	vb.add_child(_sell_button)
+	# Vente et cible sur la même ligne : le panneau n'a plus de hauteur à perdre.
+	var row := HBoxContainer.new()
+	vb.add_child(row)
+	_target_button = _button("", main.cycle_target)
+	for b in [_target_button, _sell_button]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1095,17 +1102,25 @@ func refresh() -> void:
 		else:
 			_upgrade_button.text = "Niveau max"
 			_upgrade_button.disabled = true
-		_sell_button.text = "Vendre — +%d or (Suppr)" % tw.sell_value()
+		_target_button.visible = tw.can_target()
+		if tw.can_target():
+			_target_button.text = "Cible : %s" % GameData.TARGET_MODES[tw.target_mode]
+			_target_button.tooltip_text = "Vise l'ennemi le plus %s à portée.\nCliquez pour changer (touche C)." \
+					% GameData.TARGET_MODES[tw.target_mode]
+		_sell_button.text = ("Vendre +%d" if tw.can_target() else "Vendre — +%d or (Suppr)") % tw.sell_value()
+		_sell_button.tooltip_text = "Vendre la tour pour %d or (touche Suppr)" % tw.sell_value()
 	elif main.build_kind != "":
 		var d: Dictionary = GameData.TOWERS[main.build_kind]
 		_info_title.text = d["name"]
 		_info_text.text = d["desc"] + "\n" + _stats_text(Skills.stats(main.build_kind, 0))
 		_upgrade_button.visible = false
+		_target_button.visible = false
 		_sell_button.visible = false
 	else:
 		_info_title.text = ""
 		_info_text.text = "Choisissez une tour à construire, ou cliquez sur une tour pour l'améliorer."
 		_upgrade_button.visible = false
+		_target_button.visible = false
 		_sell_button.visible = false
 	if main.wave_running:
 		_wave_button.text = "Vague %d en cours…" % main.wave_index
@@ -1130,9 +1145,10 @@ func _stats_text(s: Dictionary, next := {}) -> String:
 				_gain(s, next, "aura_dmg", "%d", 100.0), _gain(s, next, "aura_pierce", "%d", 100.0),
 				_gain(s, next, "range")]
 	if s.has("poison_time"):
-		return "Poison : %s/s\nDurée : %s s\nPortée : %s\nCadence : %s s\nZone : %s, ignore l'armure" % [
+		return "Poison : %s/s\nDurée : %s s\nPortée : %s\nCadence : %s s\nZone : %s\nArmure rongée : %s %%" % [
 				_gain(s, next, "damage"), _gain(s, next, "poison_time", "%.1f"), _gain(s, next, "range"),
-				_gain(s, next, "rate", "%.2f"), _gain(s, next, "splash")]
+				_gain(s, next, "rate", "%.2f"), _gain(s, next, "splash"),
+				_gain(s, next, "melt", "%d", 100.0)]
 	# Avec les flèches, dégâts et portée ne tiennent plus sur la même ligne.
 	var t := "Dégâts : %s%sPortée : %s\nCadence : %s s" % [_gain(s, next, "damage"), "   " if next.is_empty() else "\n",
 			_gain(s, next, "range"), _gain(s, next, "rate", "%.2f")]
