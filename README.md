@@ -1,11 +1,21 @@
 # The Return of the Dark Age
 
-Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4** (GDScript).
+Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4.7** (GDScript).
 Les armées du Seigneur des Ténèbres marchent sur votre château : construisez des tours
 le long du chemin et repoussez-les au fil d'une campagne de **10 chapitres et 100 niveaux**,
 chacun avec son histoire, sa carte, ses vagues et sa musique.
 
-![Capture d'écran](docs/capture.png)
+![Niveau 45, dans les Cols de Givre](docs/capture.png)
+
+![Niveau 15, dans les Marches d'Automne](docs/capture_automne.png)
+
+**En bref** : 100 niveaux, 8 tours à 3 niveaux chacune, 80 compétences, 10 types d'ennemis,
+300 étoiles et 41 succès à obtenir, une musique différente par niveau.
+
+**Sommaire** : [Lancer le jeu](#lancer-le-jeu) · [Comment jouer](#comment-jouer) ·
+[Organisation du code](#organisation-du-code) · [Graphismes](#graphismes) · [Musique](#musique) ·
+[Bruitages](#bruitages) · [Mettre en ligne](#mettre-en-ligne-itchio) · [Tests](#tests) ·
+[Équilibrage](#équilibrage)
 
 ## Lancer le jeu
 
@@ -20,7 +30,7 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 
 | Action | Souris | Clavier |
 | --- | --- | --- |
-| Choisir une tour à construire | bouton du panneau de droite | `1`, `2`, `3`, `4` |
+| Choisir une tour à construire | bouton du panneau de droite | `1` à `8` |
 | Poser la tour | clic gauche sur une case d'herbe libre | |
 | Poser plusieurs tours d'affilée | `Maj` + clic gauche | |
 | Sélectionner une tour | clic gauche sur la tour | |
@@ -35,6 +45,19 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 
 Les vagues partent aussi toutes seules : 30 s de préparation avant la première, puis 20 s entre deux
 vagues, avec un décompte à l'écran pendant les 5 dernières secondes (arrêté pendant le tutoriel).
+
+### Règles de base
+
+- Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus qui augmente
+  de vague en vague. Un niveau compte de 6 à 13 vagues.
+- On commence chaque niveau avec 20 vies. Un ennemi qui atteint le château en coûte de 1 à 10
+  selon son type (5 pour un bélier, 10 pour un boss) ; à zéro, la partie est perdue.
+- Un bandeau en bas de la carte annonce la **prochaine vague** : le nombre d'ennemis de chaque type
+  et un indice sur le plus redoutable, sans dire quelle tour construire.
+- Quand une tour est sélectionnée, le panneau montre ce que l'amélioration change (« Dégâts : 11 → 17 »).
+- La revente rend 70 % de l'or investi dans la tour.
+- Après une défaite, l'écran de fin nomme les ennemis qui sont passés et donne un indice sur le plus
+  dangereux, là encore sans nommer de tour (`scripts/defeat_tips.gd`).
 
 ### Campagne
 
@@ -54,8 +77,9 @@ vagues, avec un décompte à l'écran pendant les 5 dernières secondes (arrêt�
 Chaque chapitre compte 10 niveaux et se conclut par un boss (Malgrave le nécromancien, le
 Seigneur des Ténèbres, puis ses généraux : la Reine des Brumes, Vorgrim le Briseur, l'Amiral
 Noyé, le Champion-Roi, le Fossoyeur, le Héraut de la Fin, et enfin le Seigneur renaissant
-avec ses deux ombres au niveau 100). La carte de la campagne montre 3 chapitres par page. Un court récit précède chaque niveau, et une introduction et une conclusion
-encadrent chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
+avec ses deux ombres au niveau 100). La carte de la campagne montre 3 chapitres
+par page. Un court récit précède chaque niveau, et une introduction et une conclusion encadrent
+chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
 sauvegardée (`user://progression.cfg`). Après une victoire : **Niveau suivant**, **Rejouer** ou
 **Carte des niveaux**.
 
@@ -92,13 +116,6 @@ colonnades, statues, mausolées, camps de guerre et machines brisées… Le châ
 Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), `check.py`
 (vérifie chaque carte et l'affiche en ASCII) et `gen.py` (place le décor et écrit le bloc
 `LAYOUTS` à recopier dans `levels.gd`). À lancer depuis ce dossier : `python3 gen.py`.
-
-Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus.
-Un ennemi qui atteint le château coûte des vies (davantage pour les béliers et le boss).
-Quand une tour est sélectionnée, le panneau montre ce que l'amélioration change (« Dégâts : 11 → 17 »).
-Après une défaite, l'écran de fin nomme les ennemis qui sont passés et donne un indice sur le plus
-dangereux, sans dire quelle tour construire (`scripts/defeat_tips.gd`).
-La revente rend 70 % de l'or investi dans la tour.
 
 ### Tours (3 niveaux chacune)
 
@@ -142,9 +159,10 @@ modifiée : victoires, étoiles et succès ne sont pas enregistrés tant qu'il e
 ### Ennemis
 
 Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
-béliers (énormes points de vie) et, à la fin de chaque chapitre, le Seigneur des Ténèbres.
+béliers (énormes points de vie) et, à la fin de chaque chapitre, un boss très résistant.
 Les ennemis plus coriaces apparaissent au fil de la campagne (éclaireurs au niveau 3,
-chevaliers noirs au niveau 6, béliers au niveau 8). Puis un nouvel ennemi par chapitre :
+chevaliers noirs au niveau 6, béliers au niveau 8). Puis un nouvel ennemi dans chacun
+des chapitres 4 à 7 :
 
 - **spectres** (niveau 33) : les armes ordinaires ne leur font que 25 % de dégâts, le poison aussi ;
 - **tours de siège** (niveau 43) : énormes et lentes, très blindées, elles libèrent 4 hommes d'armes en tombant ;
@@ -162,11 +180,12 @@ pour les chevaliers noirs (tous deux CC0).
 
 ## Organisation du code
 
-- `scripts/skills.gd` : arbre de compétences (40 compétences) et niveau de déblocage des tours.
+- `scripts/skills.gd` : arbre de compétences (80 compétences) et niveau de déblocage des tours.
 - `scripts/achievements.gd` : étoiles, succès, statistiques et mode admin.
 - `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
 - `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
+- `scripts/defeat_tips.gd` : indices de l'écran de défaite ; `scripts/star_row.gd` : rangée d'étoiles.
 - `scripts/ui_skin.gd` : habillage de l'interface (cadres du pack Kenney Fantasy UI Borders).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
@@ -179,8 +198,11 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
 - `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
+- `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
+- `tools/` : outils de fabrication (cartes, musique, bruitages, cadres de l'interface, bilan des tests).
+- `.claude/skills/` : guides de développement pour l'assistant Claude ; ils ne font pas partie du jeu.
 
 ## Graphismes
 
@@ -229,11 +251,12 @@ externe. Pour la régénérer après avoir modifié la partition :
 python3 tools/compose_music.py assets/audio/ambiance.ogg
 ```
 
-Chaque niveau a aussi sa propre boucle (`assets/audio/niveau_01.ogg` à `niveau_30.ogg`), composée
+Chaque niveau a aussi sa propre boucle (`assets/audio/niveau_01.ogg` à `niveau_100.ogg`), composée
 par `tools/compose_levels.py` : tonalité, mode, tempo, accords, mélodie et instrument soliste
 (flûte, vièle, chalumeau, cor) changent d'un niveau à l'autre, avec une couleur par chapitre
 (modes clairs en forêt, tambourin en automne, phrygien et tambours de guerre sur les Terres de
-Cendre). L'accueil et la carte gardent la musique d'ambiance.
+Cendre, vièle entraînante sur la côte, rythme martial sur les Plaines Brûlées…). Le niveau du boss
+est plus rapide et plus percussif. L'accueil et la carte gardent la musique d'ambiance.
 
 ```
 python3 tools/compose_levels.py assets/audio
@@ -245,7 +268,8 @@ Chaque tour a ses sons d'attaque, tirés du **Sonniss #GameAudioGDC Bundle 2026*
 usage commercial sans attribution obligatoire) : tir à l'arc et impact de la flèche, coup de bois de
 la catapulte et fracas du rocher, élan puis impact sourd des piquiers (avec un frottement d'étoffe du pack
 [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio), CC0), fiole lancée puis liquide qui
-éclate pour l'alchimiste. `tools/prepare_sfx.py` extrait le bon passage de chaque fichier source,
+éclate pour l'alchimiste. Les tours suivantes n'ont pas encore de sons à elles : le mage reprend
+l'impact de la flèche, la bombarde et le trébuchet ceux de la catapulte. `tools/prepare_sfx.py` extrait le bon passage de chaque fichier source,
 ajoute des fondus, égalise le volume et écrit des `.ogg` mono légers dans `assets/audio/sfx/`.
 En jeu, chaque son est coupé en fondu après 0,7 s, limité en cadence, et réglable avec le curseur
 « Effets ».
@@ -258,8 +282,8 @@ python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBun
 
 Chaque niveau gagné rapporte des étoiles : **3** sans perdre une seule vie, **2** en gardant au
 moins la moitié des vies, **1** sinon. La meilleure note est gardée et affichée sur la carte de
-la campagne (90 étoiles en tout). 27 **succès** récompensent les étoiles, l'avancée dans la
-campagne, les ennemis abattus (dont béliers et Seigneur des Ténèbres), les tours construites,
+la campagne (300 étoiles en tout). 41 **succès** récompensent les étoiles, l'avancée dans la
+campagne, les ennemis abattus (béliers, spectres, tours de siège, champions, boss…), les tours construites,
 améliorées ou revendues, l'or gagné, et quelques défis (gagner avec 4 tours au plus, avec un seul
 type de tour, avec une seule vie, lancer les vagues en avance…). Un bandeau annonce chaque succès
 obtenu, et l'écran « Succès » (accueil et carte) montre l'avancement de chacun. Le tout est
@@ -290,14 +314,10 @@ Le test vérifie la construction, l'amélioration et la revente, le poison, qu'u
 est perdue, et qu'un joueur automatique simple gagne le premier niveau.
 
 ```
-godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
-```
-
-```
 godot --headless --fixed-fps 60 --path . -s tests/skills_test.gd
 ```
 
-Vérifie l'arbre de compétences (environ 640 contrôles) : données (10 compétences par tour,
+Vérifie l'arbre de compétences (environ 690 contrôles) : données (10 compétences par tour,
 prérequis valides, descriptions conformes aux effets, chaque compétence a un effet réel),
 règles d'achat (étoiles, prérequis, tours verrouillées, réinitialisation, mode admin),
 sauvegarde sur disque, et effets en partie (prix, portée, ralentissement, critique,
@@ -305,13 +325,17 @@ sauvegarde sur disque, et effets en partie (prix, portée, ralentissement, criti
 nouvelles tours et ennemis (spectres et dégâts magiques, rebonds de l'éclair, étendard,
 cible prioritaire du trébuchet, morts relevés par le nécromancien, soldats de la tour de siège).
 
+```
+godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
+```
+
 Le joueur de référence (`tests/smart_bot.gd`) joue les niveaux 1 à 100 (vitesse x4) et doit tous
 les gagner, en essayant jusqu'à huit stratégies (dépenser vite ou économiser, se passer de
 certaines tours) : perdre avec la première est normal. À chaque instant il compare toutes les constructions et améliorations possibles et
 choisit la plus rentable (dégâts utiles contre les prochaines vagues × part du chemin couverte ÷
-prix), ou dépense tout de suite. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
+prix), ou dépense tout de suite. Arguments en plus : `-- premier dernier vitesse pv types série`, où `pv` multiplie
 les points de vie des ennemis et `types` limite les tours (`archer`, `catapult,poison`…, ou
-`simple` pour l'ancien joueur à plan fixe).
+`simple` pour l'ancien joueur à plan fixe, `all` pour toutes) et `série` change les tirages au hasard.
 
 ### Joueurs simulés au comportement humain
 
@@ -346,21 +370,13 @@ gdlint scripts tests
 
 Le but : rater, changer de stratégie, puis gagner. La difficulté se règle par mesure, avec les
 joueurs simulés au comportement humain. Mesuré au premier essai, à partir du niveau 11 : environ
-sept réussites sur dix pour un joueur moyen et moins d'une sur deux pour un débutant, qui gagne
-en un peu plus de deux essais. Plus dur, des joueurs moyens restent bloqués. Les niveaux 1 à 3 restent accueillants, un niveau sur trois est un peu plus facile
-et le dernier de chaque chapitre plus dur. Le joueur de référence vérifie que tout est gagnable.
-Les points de vie de chaque niveau sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une
-valeur rend le niveau plus dur. Les tours ont chacune un rôle (archers : rapides et longue
-portée mais faibles contre l'armure ; catapulte : zone et perce-armure ; piquiers : mêlée qui
-ralentit ; alchimiste : poison qui ignore l'armure) et aucune ne gagne seule toute la campagne.
+sept réussites sur dix pour un joueur moyen et moins d'une sur deux pour un débutant, qui gagne en
+un peu plus de deux essais. Plus dur, des joueurs moyens restent bloqués. Les niveaux 1 à 3
+restent accueillants, un niveau sur trois est un peu plus facile et le dernier de chaque chapitre
+plus dur. Le joueur de référence vérifie que tout est gagnable. Les points de vie de chaque niveau
+sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une valeur rend le niveau plus dur. Chaque
+tour a son rôle, et il faut les associer.
 
-Depuis l'arbre de compétences, le joueur de référence ne joue qu'avec les tours débloquées au
-niveau mesuré, et achète des compétences avec les étoiles qu'un bon joueur aurait à ce moment
-(2,5 par niveau terminé). Avec ces réglages il gagne les 100 niveaux, souvent en perdant des vies
-à partir du chapitre 2, et perd une partie des niveaux dès que les ennemis ont +10 à +50 %
-de points de vie : un joueur qui n'investit pas ses étoiles devra recommencer certains niveaux.
-
-Les joueurs simulés au comportement humain ont ensuite montré que 25 niveaux, surtout les niveaux
-32 à 43 où arrivent les spectres, bloquaient trop de monde : leurs `HP_SCALE` ont été réduits de
-15 à 52 %. Avant ce réglage, 13 niveaux bloquaient au moins un tiers des joueurs simulés après cinq
-essais ; il n'y en a plus aucun.
+Le joueur de référence ne joue qu'avec les tours débloquées au niveau mesuré, et achète des
+compétences avec les étoiles qu'un bon joueur aurait à ce moment (2,5 par niveau terminé). Un joueur
+qui n'investit pas ses étoiles devra donc recommencer davantage de niveaux.
