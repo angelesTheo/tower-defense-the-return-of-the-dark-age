@@ -192,7 +192,7 @@ func _build_wave_preview() -> void:
 		vb.add_child(l)
 
 
-## Composition de la prochaine vague, et tour conseillée contre son ennemi le plus dangereux.
+## Composition de la prochaine vague, et indice sur son ennemi le plus dangereux.
 func _refresh_wave_preview() -> void:
 	var foes: Dictionary = main.next_wave_foes()
 	if foes.is_empty():
@@ -203,9 +203,9 @@ func _refresh_wave_preview() -> void:
 		parts.append("%d %s" % [n, GameData.ENEMY_PLURALS[kind] if n > 1 else GameData.ENEMIES[kind]["name"]])
 	_preview_foes.text = "Prochaine vague (%d/%d) :  %s" % [main.wave_index + 1, main.total_waves(), "  ·  ".join(parts)]
 	_preview_tip.visible = false
-	for c in GameData.COUNTERS:
-		if foes.has(c[0]) and main.tower_available(c[1]):
-			_preview_tip.text = "Contre les %s : %s" % [GameData.ENEMY_PLURALS[c[0]].to_lower(), GameData.TOWERS[c[1]]["name"]]
+	for hint in GameData.WAVE_HINTS:
+		if foes.has(hint[0]):
+			_preview_tip.text = "Indice : " + hint[1]
 			_preview_tip.visible = true
 			break
 	# Centré sur la carte, posé sur le bas de l'écran quelle que soit la longueur du texte.
