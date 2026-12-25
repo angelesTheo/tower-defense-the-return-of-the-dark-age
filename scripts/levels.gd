@@ -601,23 +601,21 @@ const LAYOUTS := [
 const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0,
 	"spectre": 6.0, "siege_tower": 55.0, "necromancer": 15.0, "champion": 18.0}
 
-## Points de vie des ennemis, niveau par niveau. Réglés par mesure : le joueur de
-## référence (tests/smart_bot.gd) doit gagner chaque niveau, avec une marge qui se
-## resserre au fil de la campagne (il gagnerait encore avec des ennemis 50 % plus
-## résistants au niveau 1, environ 25 % à la fin du chapitre 1, 15 % au chapitre 2,
-## 10 % au chapitre 3), avec un niveau de répit tous les trois niveaux.
-## Les niveaux où les joueurs simulés (tests/human_campaign.gd) restaient bloqués ont été
-## adoucis ensuite : surtout les niveaux 32 à 43, où arrivent les spectres.
-const HP_SCALE := [1.36, 2.5, 1.42, 2.9, 1.54, 1.65, 1.66, 1.55, 3.45, 1.6,
-	1.7, 1.91, 4.48, 3.45, 2.93, 2.37, 3.12, 4.4, 2.18, 3.7,
-	3.45, 2.8, 3.82, 1.83, 2.6, 4.46, 3.15, 4.64, 5.6, 9.5,
-	3.77, 6.37, 2.5, 3.07, 2.41, 2.83, 2.67, 2.47, 2.29, 3.67,
-	4.88, 3.28, 4.09, 2.44, 2.59, 1.81, 2.12, 3.68, 2.33, 2.87,
-	5.64, 5.2, 5.44, 6.43, 1.62, 5.68, 7.06, 4.8, 3.84, 10.42,
-	5.62, 4.75, 3.76, 4.46, 4.05, 1.17, 5.36, 5.03, 4.18, 3.07,
-	5.96, 7.35, 6.67, 4.4, 5.5, 4.26, 3.27, 6.1, 3.55, 6.77,
-	3.69, 4.63, 4.79, 6.06, 3.74, 4.3, 5.7, 5.48, 3.34, 4.91,
-	4.63, 5.11, 5.42, 3.56, 6.04, 6.17, 2.59, 5.42, 4.35, 6.16]
+## Points de vie des ennemis, niveau par niveau. Réglés par mesure avec les joueurs simulés
+## (tests/human_campaign.gd) pour qu'on rate souvent au premier essai, puis qu'on gagne en
+## changeant de stratégie, sans rester bloqué. Les niveaux 1 à 3 restent accueillants, un
+## niveau sur trois est un peu plus facile et le dernier de chaque chapitre plus dur. Le
+## joueur de référence (tests/campaign.gd) vérifie que chaque niveau reste gagnable.
+const HP_SCALE := [1.36, 2.5, 1.42, 2.84, 2.69, 3.35, 3.48, 3.1, 3.87, 3.14,
+	3.91, 3.57, 3.83, 4.48, 5.4, 4.13, 4.03, 5.87, 2.54, 5.08,
+	5.46, 4.66, 4.89, 3.31, 4.26, 7.3, 4.51, 5.34, 5.03, 10.56,
+	5.44, 6.47, 2.27, 2.68, 2.36, 2.87, 2.39, 3.31, 2.93, 4.14,
+	5.8, 4.37, 4.51, 3.72, 4.06, 2.32, 4.13, 4.02, 3.73, 5.42,
+	6.17, 6.24, 5.93, 6.28, 3.73, 6.17, 7.57, 7.26, 5.41, 9.37,
+	4.93, 6.56, 4.76, 4.62, 4.9, 2.69, 5.61, 5.8, 6.51, 6.54,
+	5.68, 7.34, 6.94, 5.87, 5.88, 5.23, 6.59, 6.89, 6.15, 8.89,
+	5.72, 6.23, 6.28, 5.96, 6.89, 6.48, 7.37, 6.43, 5.84, 8.79,
+	5.03, 6.92, 5.54, 5.94, 7.22, 5.18, 4.59, 5.53, 5.02, 7.33]
 
 ## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
 ## ennemis des chapitres 4 à 7 arrive au 3e niveau du chapitre, avec la tour qui le

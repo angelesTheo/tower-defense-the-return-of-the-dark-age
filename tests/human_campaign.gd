@@ -3,6 +3,8 @@
 ## Lancement : godot --headless --fixed-fps 60 --path . -s tests/human_campaign.gd
 ##     [-- profil joueur premier dernier essais fichier]
 ##  profil : debutant, moyen ou habitue ; joueur : numéro (change tous ses tirages) ;
+##  essais : 10 par défaut. Comme dans le jeu, on ne passe pas un niveau sans le gagner : à partir
+##  du 3e échec, le joueur retourne gagner une étoile manquante sur un niveau déjà terminé.
 ##  fichier : résultats, une partie par ligne en JSON (à résumer avec tools/human_report.py).
 extends "res://tests/simulate.gd"
 
@@ -12,6 +14,9 @@ const Skills := preload("res://scripts/skills.gd")
 
 const FPS := 60.0
 const MAX_FRAMES := 60 * 60 * 40
+
+## Nombre d'échecs à partir duquel le joueur va regagner des étoiles (hypothèse).
+const REPLAY_AFTER := 3
 
 var _screen: SubViewport
 
@@ -32,13 +37,25 @@ func _new_game():
 	return m
 
 
+## Le joueur bloqué rejoue un niveau déjà gagné, celui où il lui manque le plus d'étoiles, et
+## en obtient une de plus. Cette partie-là n'est pas simulée.
+func _win_back_star(level: int) -> void:
+	var worst := -1
+	for i in level:
+		var stars: int = Achievements.best_stars(i)
+		if stars > 0 and stars < Achievements.MAX_STARS and (worst < 0 or stars < Achievements.best_stars(worst)):
+			worst = i
+	if worst >= 0:
+		Achievements._data().set_value("etoiles", "n%d" % worst, Achievements.best_stars(worst) + 1)
+
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var profile := args[0] if args.size() > 0 else "moyen"
 	var player := int(args[1]) if args.size() > 1 else 0
 	var first := int(args[2]) if args.size() > 2 else 0
 	var last := int(args[3]) if args.size() > 3 else Levels.count() - 1
-	var tries := int(args[4]) if args.size() > 4 else 5
+	var tries := int(args[4]) if args.size() > 4 else 10
 	var out: FileAccess = null
 	if args.size() > 5:
 		DirAccess.make_dir_recursive_absolute(args[5].get_base_dir())
@@ -89,4 +106,6 @@ func _run() -> void:
 			if won:
 				break
 			human.remember_defeat()
+			if attempt + 1 >= REPLAY_AFTER:
+				_win_back_star(i)
 	quit(0)

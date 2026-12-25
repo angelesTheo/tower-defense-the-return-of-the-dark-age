@@ -24,6 +24,9 @@ const SLOW_BONUS := 1.25
 ## Types de tours autorisés (pour mesurer la force de chaque tour seule).
 static var allowed: Array = GameData.TOWER_ORDER
 
+## Vrai : économise pour l'achat le plus rentable. Faux : dépense tout de suite son or au mieux.
+static var saves := true
+
 
 ## Dégâts utiles par seconde d'une tour d'un type et d'un niveau, contre un mélange
 ## d'ennemis { type: part des points de vie }.
@@ -151,7 +154,7 @@ static func step(m) -> bool:
 		var cv := coverage(tw.tile, tw.stats()["range"], lanes)
 		tower_val[tw] = eff_dps(tw.kind, tw.level, mix) * cov_value(cv, lane_w, dfd)
 	for kind in allowed:
-		if not m.tower_available(kind):
+		if not m.tower_available(kind) or not saves and Skills.cost(kind) > m.gold:
 			continue
 		if kind == "banner":
 			var bs: Dictionary = Skills.stats("banner", 0)
@@ -183,7 +186,7 @@ static func step(m) -> bool:
 					best_score = score
 					best = ["build", kind, tile, price]
 	for tw in m.towers.values():
-		if not tw.can_upgrade():
+		if not tw.can_upgrade() or not saves and tw.upgrade_cost() > m.gold:
 			continue
 		if tw.kind == "banner":
 			var s0: Dictionary = Skills.stats("banner", tw.level)

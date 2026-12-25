@@ -290,11 +290,12 @@ func _choose() -> Dictionary:
 			continue
 		var price := Skills.cost(kind)
 		var reach: float = Skills.stats(kind, 0)["range"]
+		var trust: float = _beliefs[kind] * (_poison_trust() if kind == "poison" else 1.0)
 		for tile in spots:
 			var value := _banner_value(tile, reach, mix) if kind == "banner" else _worth(kind, 0, mix) \
 					* SmartBot.cov_value(SmartBot.coverage(tile, reach, lanes), lane_w, defended)
 			options.append({"kind": "build", "type": kind, "tile": tile, "price": price,
-					"score": value * _beliefs[kind] * _taste(tile) / price})
+					"score": value * trust * _taste(tile) / price})
 	for tw in _m.towers.values():
 		if not tw.can_upgrade():
 			continue
@@ -318,6 +319,15 @@ func _choose() -> Dictionary:
 		if o["price"] <= _m.gold:
 			return o
 	return {}
+
+
+## L'alchimiste est lent à tuer seul : un joueur averti attend d'avoir d'autres tours à épauler.
+func _poison_trust() -> float:
+	var others := 0
+	for tw in _m.towers.values():
+		if tw.kind != "poison":
+			others += 1
+	return lerpf(1.0, minf(1.0, others / 5.0), _p["armor"])
 
 
 ## Force d'une tour telle que le joueur la perçoit : un ennemi dont il n'a pas compris

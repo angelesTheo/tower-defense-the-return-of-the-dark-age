@@ -302,16 +302,17 @@ nouvelles tours et ennemis (spectres et dégâts magiques, rebonds de l'éclair,
 cible prioritaire du trébuchet, morts relevés par le nécromancien, soldats de la tour de siège).
 
 Le joueur de référence (`tests/smart_bot.gd`) joue les niveaux 1 à 100 (vitesse x4) et doit tous
-les gagner. À chaque instant il compare toutes les constructions et améliorations possibles et
+les gagner, en essayant jusqu'à huit stratégies (dépenser vite ou économiser, se passer de
+certaines tours) : perdre avec la première est normal. À chaque instant il compare toutes les constructions et améliorations possibles et
 choisit la plus rentable (dégâts utiles contre les prochaines vagues × part du chemin couverte ÷
-prix), ou économise. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
+prix), ou dépense tout de suite. Arguments en plus : `-- premier dernier vitesse pv types`, où `pv` multiplie
 les points de vie des ennemis et `types` limite les tours (`archer`, `catapult,poison`…, ou
 `simple` pour l'ancien joueur à plan fixe).
 
 ### Joueurs simulés au comportement humain
 
 ```
-godot --headless --fixed-fps 60 --path . -s tests/human_campaign.gd -- moyen 0 0 99 5 resultats/moyen_0.jsonl
+godot --headless --fixed-fps 60 --path . -s tests/human_campaign.gd -- moyen 0 0 99 10 resultats/moyen_0.jsonl
 python3 tools/human_report.py resultats/*.jsonl
 ```
 
@@ -320,7 +321,8 @@ essais par niveau, fichier de résultats. Le joueur de référence sait si un ni
 ces joueurs-là (`tests/human_bot.gd`) montrent comment un humain le *vit* : ils cliquent avec une
 souris simulée, mettent du temps à décider, comparent quelques cases à l'œil, cliquent parfois à
 côté, ne connaissent pas les vagues à venir, gagnent et dépensent leurs propres étoiles, et
-corrigent leur défense après une défaite. Leurs réglages sont des hypothèses, pas des mesures
+corrigent leur défense après une défaite. Au 3e échec, ils vont regagner une étoile sur un
+niveau déjà terminé avant de réessayer. Leurs réglages sont des hypothèses, pas des mesures
 sur de vrais joueurs : les écarts entre niveaux sont plus sûrs que les pourcentages eux-mêmes.
 `tools/human_report.py` résume les parties et signale les murs, les pics de difficulté et les
 niveaux sans danger.
@@ -338,11 +340,11 @@ gdlint scripts tests
 
 ## Équilibrage
 
-La difficulté se règle par mesure, comme dans la plupart des tower defense : on cherche la
-**marge** de chaque niveau, c'est-à-dire de combien on peut renforcer les ennemis avant que le
-joueur de référence perde. Cible : environ +50 % au niveau 1, +25 % à la fin du chapitre 1,
-+15 % au chapitre 2, +10 % au chapitre 3 et ensuite (un peu plus de marge au début des marais,
-où arrivent les spectres), avec un niveau de répit tous les trois niveaux.
+Le but : rater, changer de stratégie, puis gagner. La difficulté se règle par mesure, avec les
+joueurs simulés au comportement humain. Cible au premier essai, à partir du niveau 11 : environ
+une réussite sur deux pour un joueur moyen et une sur quatre pour un débutant, sans que personne
+reste bloqué. Les niveaux 1 à 3 restent accueillants, un niveau sur trois est un peu plus facile
+et le dernier de chaque chapitre plus dur. Le joueur de référence vérifie que tout est gagnable.
 Les points de vie de chaque niveau sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une
 valeur rend le niveau plus dur. Les tours ont chacune un rôle (archers : rapides et longue
 portée mais faibles contre l'armure ; catapulte : zone et perce-armure ; piquiers : mêlée qui
