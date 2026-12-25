@@ -567,6 +567,15 @@ func auto_waves_active() -> bool:
 	return auto_waves and not (hud and is_instance_valid(hud._tutorial))
 
 
+## Ennemis de la prochaine vague : { type: nombre }, vide après la dernière.
+func next_wave_foes() -> Dictionary:
+	var foes := {}
+	if wave_index < total_waves():
+		for group in level["waves"][wave_index]:
+			foes[group["type"]] = foes.get(group["type"], 0) + int(group["count"])
+	return foes
+
+
 func can_start_wave() -> bool:
 	return not wave_running and not game_over and wave_index < total_waves()
 

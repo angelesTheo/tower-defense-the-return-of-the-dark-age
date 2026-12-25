@@ -127,6 +127,23 @@ const TOWERS := {
 ## Spectres : ne subissent que ETHEREAL_FACTOR des dégâts non magiques (poison compris).
 const ETHEREAL_FACTOR := 0.25
 
+## Noms au pluriel, pour annoncer la prochaine vague.
+const ENEMY_PLURALS := {"peasant": "Pillards", "soldier": "Hommes d'armes", "rider": "Éclaireurs",
+	"knight": "Chevaliers noirs", "ram": "Béliers", "warlord": "Seigneurs des Ténèbres", "spectre": "Spectres",
+	"siege_tower": "Tours de siège", "necromancer": "Nécromanciens", "champion": "Champions"}
+
+## Point fort de chaque ennemi redoutable, du plus au moins urgent : le bandeau de la prochaine
+## vague n'affiche que le premier. Comme sur l'écran de défaite (defeat_tips.gd), la tour à
+## construire n'est jamais nommée : au joueur de trouver sa stratégie.
+const WAVE_HINTS := [["warlord", "le Seigneur est blindé, mais lent."],
+	["spectre", "les spectres ne craignent ni le fer, ni les flèches, ni le poison."],
+	["champion", "l'armure des champions arrête presque tout."],
+	["siege_tower", "une tour de siège libère ses soldats en tombant."],
+	["necromancer", "les nécromanciens relèvent les morts autour d'eux."],
+	["ram", "un bélier encaisse très longtemps."],
+	["knight", "l'armure des chevaliers noirs use les petits coups."],
+	["rider", "les éclaireurs ne restent qu'un instant à portée."]]
+
 ## "lives" = vies perdues si l'ennemi atteint le château.
 const ENEMIES := {
 	"peasant": {"name": "Pillard", "hp": 28.0, "speed": 68.0, "armor": 0.0, "reward": 4, "lives": 1, "radius": 9.0},
