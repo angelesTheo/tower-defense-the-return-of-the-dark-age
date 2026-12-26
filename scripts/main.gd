@@ -682,7 +682,8 @@ func _finish(won: bool) -> void:
 	victory = won
 	if won:
 		Levels.mark_won(level["index"])
-		_notify(Achievements.level_won({"lives": lives, "max_lives": int(level["lives"]), "level": int(level["index"]),
+		_notify(Achievements.level_won({"lives": lives, "max_lives": int(level["lives"]),
+			"star_lives": int(level["star_lives"]), "level": int(level["index"]),
 			"chapter": int(level["chapter"]), "chapter_end": Levels.is_chapter_end(level["index"]),
 			"built": _built_count, "kinds_used": _kinds_built.size()}))
 	else:

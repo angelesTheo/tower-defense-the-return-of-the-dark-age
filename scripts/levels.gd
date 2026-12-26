@@ -617,6 +617,12 @@ const HP_SCALE := [1.36, 2.5, 1.42, 2.84, 2.69, 3.35, 3.48, 3.1, 3.87, 3.14,
 	5.72, 6.23, 6.28, 5.96, 6.89, 6.48, 7.37, 6.43, 5.84, 8.79,
 	5.03, 6.92, 5.54, 5.94, 7.22, 5.18, 4.59, 5.53, 5.02, 7.33]
 
+## Vies à garder pour les 3 étoiles, sur les niveaux (0-99) où finir sans perdre une vie est
+## presque hors de portée, même pour un bon joueur (mesuré avec tests/stars.gd). Partout
+## ailleurs, il ne faut perdre aucune vie. Ne change rien à la difficulté des combats.
+const THREE_STARS_LIVES := {3: 16, 13: 16, 16: 18, 18: 12, 19: 14, 22: 16, 31: 18, 35: 18, 42: 16, 56: 14,
+	61: 18, 64: 16, 78: 16, 81: 18, 82: 16, 87: 18, 91: 16, 94: 16, 96: 18}
+
 ## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
 ## ennemis des chapitres 4 à 7 arrive au 3e niveau du chapitre, avec la tour qui le
 ## contre (voir Skills.TOWER_UNLOCK).
@@ -692,6 +698,7 @@ static func get_level(i: int) -> Dictionary:
 		"gold": GameData.START_GOLD + 30 * mini(chapter_of(i),
 				5) + 25 * (lanes.size() - 1) + ((60 + 40 * mini(chapter_of(i), 5)) if is_chapter_end(i) else 0),
 		"lives": GameData.START_LIVES,
+		"star_lives": THREE_STARS_LIVES.get(i, GameData.START_LIVES),
 		"hp_mult": HP_SCALE[i],
 		"music": "res://assets/audio/niveau_%02d.ogg" % (i + 1),
 		"seed": 1347 + i * 31,

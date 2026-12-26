@@ -201,7 +201,7 @@ pour les chevaliers noirs (tous deux CC0).
 - `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
-- `tests/stars.gd` : vérifie que les 3 étoiles (aucune vie perdue) sont accessibles, niveau par niveau
+- `tests/stars.gd` : vérifie que les 3 étoiles sont accessibles, niveau par niveau
   (mode d'emploi en tête du fichier).
 - `tools/` : outils de fabrication (cartes, musique, bruitages, cadres de l'interface, bilan des tests).
 - `.claude/skills/` : guides de développement pour l'assistant Claude ; ils ne font pas partie du jeu.
@@ -283,7 +283,8 @@ python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBun
 ## Étoiles et succès
 
 Chaque niveau gagné rapporte des étoiles : **3** sans perdre une seule vie, **2** en gardant au
-moins la moitié des vies, **1** sinon. La meilleure note est gardée et affichée sur la carte de
+moins la moitié des vies, **1** sinon. Sur les 19 niveaux les plus durs, les 3 étoiles acceptent quelques
+vies perdues (de 2 à 8, voir `THREE_STARS_LIVES` dans `scripts/levels.gd`) ; le but est affiché avant le niveau. La meilleure note est gardée et affichée sur la carte de
 la campagne (300 étoiles en tout). 41 **succès** récompensent les étoiles, l'avancée dans la
 campagne, les ennemis abattus (béliers, spectres, tours de siège, champions, boss…), les tours construites,
 améliorées ou revendues, l'or gagné, et quelques défis (gagner avec 4 tours au plus, avec un seul

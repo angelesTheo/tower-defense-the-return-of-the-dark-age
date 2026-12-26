@@ -40,6 +40,7 @@ func check(ok: bool, what: String) -> void:
 func _run() -> void:
 	_test_data()
 	_test_rules()
+	_test_stars()
 	_test_save()
 	await _test_effects()
 	print("Terminé : %d vérifications, %d échec(s)" % [checks, failures])
@@ -204,8 +205,8 @@ func _test_save() -> void:
 	var done := Levels.unlocked()
 	Achievements.admin = true
 	Levels.mark_won(done + 49)
-	Achievements.level_won({"lives": 20, "max_lives": 20, "level": done + 49, "chapter": 4, "chapter_end": true,
-			"built": 1, "kinds_used": 1})
+	Achievements.level_won({"lives": 20, "max_lives": 20, "star_lives": 20, "level": done + 49, "chapter": 4,
+			"chapter_end": true, "built": 1, "kinds_used": 1})
 	Achievements.add("kills", 100)
 	Achievements.admin = false
 	check(Levels.unlocked() == done, "admin : aucun niveau ouvert dans la vraie progression")
@@ -261,6 +262,21 @@ func _enemy_near(m, tw, kind := "soldier"):
 	e.hp = 100000.0
 	e.max_hp = 100000.0
 	return e
+
+
+## Règle des 3 étoiles : aucune vie perdue, sauf sur les niveaux de Levels.THREE_STARS_LIVES.
+func _test_stars() -> void:
+	check(Achievements.stars_for(20, 20, 20) == 3 and Achievements.stars_for(19, 20, 20) == 2,
+			"niveau normal : 3 étoiles sans perdre de vie")
+	check(Achievements.stars_for(16, 20, 16) == 3 and Achievements.stars_for(15, 20, 16) == 2,
+			"niveau difficile : 3 étoiles à partir du seuil du niveau")
+	check(Achievements.stars_for(10, 20, 16) == 2 and Achievements.stars_for(9, 20, 16) == 1
+			and Achievements.stars_for(0, 20, 16) == 0, "2 étoiles à la moitié des vies, 1 en dessous")
+	var ok := true
+	for i in Levels.count():
+		var lv: Dictionary = Levels.get_level(i)
+		ok = ok and lv["star_lives"] > lv["lives"] / 2.0 and lv["star_lives"] <= lv["lives"]
+	check(ok, "chaque seuil est entre la moitié et la totalité des vies")
 
 
 func _test_effects() -> void:

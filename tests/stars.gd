@@ -1,4 +1,4 @@
-## Vérifie que les 3 étoiles (aucune vie perdue) sont à la portée du joueur, niveau par niveau.
+## Vérifie que les 3 étoiles (voir Levels.THREE_STARS_LIVES) sont à la portée du joueur, niveau par niveau.
 ## Lancement : godot --headless --fixed-fps 60 --path . -s tests/stars.gd -- mode premier dernier séries étoiles fichier
 ##  mode : « reference » (smart_bot.gd, toutes ses stratégies : est-ce faisable ?), un profil de
 ##  human_bot.gd (debutant, moyen, habitue : un humain y arrive-t-il en 10 essais ?) ou
@@ -42,7 +42,7 @@ func _run() -> void:
 	quit(0)
 
 
-## Toutes les stratégies du joueur de référence ; la partie s'arrête à la première vie perdue.
+## Toutes les stratégies du joueur de référence ; la partie s'arrête dès que les 3 étoiles sont perdues.
 func _reference(i: int, n: int, budget: int) -> void:
 	for plan in Campaign.STRATEGIES:
 		SmartBot.saves = plan[1]
@@ -52,7 +52,7 @@ func _reference(i: int, n: int, budget: int) -> void:
 		var m = await super._new_game()
 		Engine.time_scale = REFERENCE_SPEED
 		var frames := 0
-		while not m.game_over and m.lives == m.level["lives"] and frames < MAX_FRAMES:
+		while not m.game_over and m.lives >= m.level["star_lives"] and frames < MAX_FRAMES:
 			if frames % 10 == 0:
 				SmartBot.spend(m)
 			if m.can_start_wave():
@@ -110,7 +110,7 @@ func _until_perfect(human, profile: String, i: int, n: int, used: Dictionary) ->
 			frames += 1
 		for tw in m.towers.values():
 			used[tw.kind] = used.get(tw.kind, 0) + 1
-		var perfect: bool = m.victory and m.lives == m.level["lives"]
+		var perfect := _three_stars(m)
 		_note(m, {"mode": profile, "player": n, "level": i + 1, "attempt": attempt + 1,
 				"stars": Achievements.total_stars(),
 				"leaks": human.stats["leaks"].duplicate(), "leak_waves": human.stats["leak_waves"].duplicate()})
@@ -121,16 +121,21 @@ func _until_perfect(human, profile: String, i: int, n: int, used: Dictionary) ->
 		human.remember_defeat()
 
 
+func _three_stars(m) -> bool:
+	return m.victory and m.lives >= m.level["star_lives"]
+
+
 func _note(m, line: Dictionary) -> void:
 	var kit := {}
 	for tw in m.towers.values():
 		kit[tw.kind] = kit.get(tw.kind, 0) + 1
-	line.merge({"won": m.victory, "lives": m.lives, "max": m.level["lives"], "wave": m.wave_index,
+	line.merge({"won": m.victory, "lives": m.lives, "max": m.level["lives"],
+			"star_lives": m.level["star_lives"], "wave": m.wave_index,
 			"waves": m.total_waves(), "towers": kit, "gold": m.gold})
 	if _out:
 		_out.store_line(JSON.stringify(line))
 		_out.flush()
-	var perfect: bool = m.victory and m.lives == m.level["lives"]
+	var perfect := _three_stars(m)
 	print("%s niveau %3d vies %2d/%d, vague %d/%d %s" % ["PARFAIT" if perfect else "-------",
 			line["level"], m.lives, m.level["lives"], m.wave_index, m.total_waves(),
 			line.get("plan", line.get("attempt"))])

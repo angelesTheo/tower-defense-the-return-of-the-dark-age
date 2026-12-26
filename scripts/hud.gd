@@ -1087,11 +1087,14 @@ func show_end(won: bool) -> void:
 		c.queue_free()
 	_end_stars.visible = won
 	if won:
-		_end_stars.add_child(StarRow.new().setup(Achievements.stars_for(main.lives, lv["lives"]), 3, 46))
+		var stars: int = Achievements.stars_for(main.lives, lv["lives"], lv["star_lives"])
+		_end_stars.add_child(StarRow.new().setup(stars, Achievements.MAX_STARS, 46))
 		_end_title.text = "Victoire !"
 		_end_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 		var txt := "Niveau %d, %s : le château tient bon.\nVies restantes : %d / %d" % [i + 1, lv["title"], main.lives,
 				lv["lives"]]
+		if stars < Achievements.MAX_STARS:
+			txt += "\n" + _three_stars_goal(lv)
 		if Levels.is_chapter_end(i):
 			var ch: int = lv["chapter"]
 			txt += "\n\nFin du chapitre %d · %s\n%s" % [ch + 1, Levels.CHAPTERS[ch]["title"],
@@ -1117,6 +1120,13 @@ func show_end(won: bool) -> void:
 		b.add_theme_font_size_override("font_size", 19)
 		_style_menu_button(b, e[2])
 		_end_buttons.add_child(b)
+
+
+## Ce qu'il faut réussir pour les 3 étoiles, affiché avant le niveau et après une victoire.
+func _three_stars_goal(lv: Dictionary) -> String:
+	if lv["star_lives"] >= lv["lives"]:
+		return "3 étoiles : ne perdre aucune vie."
+	return "3 étoiles : garder au moins %d vies sur %d." % [lv["star_lives"], lv["lives"]]
 
 
 func _achievements_text() -> String:
@@ -1433,6 +1443,7 @@ func _build_brief() -> Control:
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size = Vector2(640, 0)
 	vb.add_child(story)
+	vb.add_child(_label(_three_stars_goal(lv), 17, GOLD))
 	for kind in Skills.TOWER_INTRO:
 		if Skills.TOWER_UNLOCK[kind] == lv["index"]:
 			var news := _label(Skills.TOWER_INTRO[kind], 17, GOLD)
