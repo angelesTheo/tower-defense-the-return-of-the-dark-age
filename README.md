@@ -201,6 +201,8 @@ pour les chevaliers noirs (tous deux CC0).
 - `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
+- `tests/stars.gd` : vérifie que les 3 étoiles (aucune vie perdue) sont accessibles, niveau par niveau
+  (mode d'emploi en tête du fichier).
 - `tools/` : outils de fabrication (cartes, musique, bruitages, cadres de l'interface, bilan des tests).
 - `.claude/skills/` : guides de développement pour l'assistant Claude ; ils ne font pas partie du jeu.
 
