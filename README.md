@@ -283,7 +283,7 @@ python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBun
 ## Étoiles et succès
 
 Chaque niveau gagné rapporte des étoiles : **3** sans perdre une seule vie, **2** en gardant au
-moins la moitié des vies, **1** sinon. Sur les 19 niveaux les plus durs, les 3 étoiles acceptent quelques
+moins la moitié des vies, **1** sinon. Sur les 24 niveaux les plus durs, les 3 étoiles acceptent quelques
 vies perdues (de 2 à 8, voir `THREE_STARS_LIVES` dans `scripts/levels.gd`) ; le but est affiché avant le niveau. La meilleure note est gardée et affichée sur la carte de
 la campagne (300 étoiles en tout). 41 **succès** récompensent les étoiles, l'avancée dans la
 campagne, les ennemis abattus (béliers, spectres, tours de siège, champions, boss…), les tours construites,
