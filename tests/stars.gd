@@ -131,4 +131,6 @@ func _note(m, line: Dictionary) -> void:
 		_out.store_line(JSON.stringify(line))
 		_out.flush()
 	var perfect: bool = m.victory and m.lives == m.level["lives"]
-	print("%s niveau %3d vies %2d/%d, vague %d/%d %s" % ["PARFAIT" if perfect else "-------", line["level"], m.lives, m.level["lives"], m.wave_index, m.total_waves(), line.get("plan", line.get("attempt"))])
+	print("%s niveau %3d vies %2d/%d, vague %d/%d %s" % ["PARFAIT" if perfect else "-------",
+			line["level"], m.lives, m.level["lives"], m.wave_index, m.total_waves(),
+			line.get("plan", line.get("attempt"))])
