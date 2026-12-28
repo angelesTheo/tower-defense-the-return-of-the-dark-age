@@ -106,11 +106,12 @@ static func save() -> void:
 
 # --- Étoiles -----------------------------------------------------------------
 
-## 3 étoiles sans perdre de vie, 2 en gardant au moins la moitié des vies, 1 sinon.
-static func stars_for(lives: int, max_lives: int) -> int:
+## 3 étoiles en gardant au moins « star_lives » vies (toutes, sauf sur les niveaux de
+## Levels.THREE_STARS_LIVES), 2 en gardant au moins la moitié des vies, 1 sinon.
+static func stars_for(lives: int, max_lives: int, star_lives: int) -> int:
 	if lives <= 0:
 		return 0
-	if lives >= max_lives:
+	if lives >= star_lives:
 		return 3
 	if lives * 2 >= max_lives:
 		return 2
@@ -188,17 +189,17 @@ static func _check(key: String) -> Array:
 
 
 ## Fin de niveau gagné : enregistre les étoiles et les succès de la partie.
-## s : lives, max_lives, level, chapter, chapter_end (bool), built (tours construites
+## s : lives, max_lives, star_lives, level, chapter, chapter_end (bool), built (tours construites
 ## pendant la partie), kinds_used (types de tours construits pendant la partie).
 static func level_won(s: Dictionary) -> Array:
 	if is_admin():
 		return []
 	var got := []
-	var stars := stars_for(s["lives"], s["max_lives"])
+	var stars := stars_for(s["lives"], s["max_lives"], s["star_lives"])
 	if stars > best_stars(s["level"]):
 		_data().set_value("etoiles", "n%d" % s["level"], stars)
 	got += _check("stars")
-	if stars == MAX_STARS:
+	if s["lives"] >= s["max_lives"]:
 		got += add("perfect_levels")
 	var first: int = s["chapter"] * 10
 	var all3 := true
