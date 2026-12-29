@@ -1,6 +1,6 @@
 # The Return of the Dark Age
 
-Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4.7** (GDScript).
+Jeu tower defense original sur le thème du Moyen Âge, développé avec **Godot 4.8** (GDScript).
 Les armées du Seigneur des Ténèbres marchent sur votre château : construisez des tours
 le long du chemin et repoussez-les au fil d'une campagne de **10 chapitres et 100 niveaux**,
 chacun avec son histoire, sa carte, ses vagues et sa musique.
@@ -19,7 +19,7 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ## Lancer le jeu
 
-1. Installer [Godot 4.7](https://godotengine.org/download) ou plus récent (version standard, pas .NET).
+1. Installer [Godot 4.8](https://godotengine.org/download) ou plus récent (version standard, pas .NET).
 2. Ouvrir Godot, cliquer sur **Importer** et choisir le fichier `project.godot` de ce dossier.
 3. Appuyer sur **F5** (ou le bouton ▶) pour jouer.
 
