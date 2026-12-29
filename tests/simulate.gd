@@ -137,6 +137,18 @@ func _run() -> void:
 					% [hint[0], tower["name"]])
 	m.queue_free()
 	await process_frame
+	# En vitesse x1, x2 ou x3, une seconde réelle retire une seconde à l'attente (60 images par seconde).
+	for speed in [1.0, 2.0, 3.0]:
+		m = await _new_game()
+		Engine.time_scale = speed
+		await process_frame
+		var before: float = m.wave_countdown
+		for i in 60:
+			await process_frame
+		_check(absf(before - m.wave_countdown - 1.0) < 0.05, "vitesse x%d : l'attente des vagues n'accélère pas (%.2f s)"
+				% [int(speed), before - m.wave_countdown])
+		m.queue_free()
+		await process_frame
 	m = await _new_game()
 	_check(not m.try_build(Vector2i(3, 3), "archer"), "pas d'archers au niveau 1 (ils arrivent au niveau 3)")
 	_check(m.try_build(Vector2i(3, 3), "pikemen"), "construction de piquiers")

@@ -649,7 +649,8 @@ func _process(delta: float) -> void:
 		(_hint.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.4 * absf(sin(_hint_t * 4.0))
 	if not wave_running:
 		if can_start_wave() and auto_waves_active():
-			wave_countdown -= delta
+			# En secondes réelles : la vitesse x2 ou x3 accélère les combats, pas la préparation.
+			wave_countdown -= delta / maxf(Engine.time_scale, 0.001)
 			if wave_countdown <= 0.0:
 				start_next_wave()
 		return
