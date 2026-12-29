@@ -7,6 +7,7 @@ const CustomLevels := preload("res://scripts/custom_levels.gd")
 const GameData := preload("res://scripts/game_data.gd")
 const Levels := preload("res://scripts/levels.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const Props := preload("res://scripts/props.gd")
 const SmartBot := preload("res://tests/smart_bot.gd")
 
 var failures := 0
@@ -30,9 +31,12 @@ func _run() -> void:
 	_clean()
 	_test_campaign_maps()
 	_test_rules()
+	_test_props()
 	_test_castle()
 	_test_files_and_codes()
 	await _test_editor()
+	await _test_from_scratch()
+	await _test_villagers()
 	await _test_game()
 	_clean()
 	print("Terminé : %d vérifications, %d échec(s)" % [checks, failures])
@@ -44,10 +48,21 @@ func _clean() -> void:
 		CustomLevels.remove(l["id"])
 
 
+## Petit niveau complet et jouable, base des essais.
+func _example() -> Dictionary:
+	var l := CustomLevels.new_level()
+	l["castle"] = Vector2i(13, 4)
+	l["lanes"] = [[Vector2i(-1, 2), Vector2i(4, 2), Vector2i(4, 8), Vector2i(9, 8), Vector2i(9, 4), Vector2i(13, 4)]]
+	l["decor"] = [["grove", Vector2i(1, 5)], ["watch", Vector2i(11, 1)]]
+	l["props"] = [["castle/wall", 650, 250, 90, 55, 0], ["td/tile-hill", 1150, 850, 0, 100, 0]]
+	CustomLevels.fill_waves(l, 2)
+	return l
+
+
 ## Les 100 cartes de la campagne respectent les règles de l'éditeur.
 func _test_campaign_maps() -> void:
 	for i in Levels.count():
-		var l := CustomLevels.new_level()
+		var l := _example()
 		for key in ["castle", "lanes", "rivers", "lakes", "decor"]:
 			l[key] = Levels.LAYOUTS[i][key]
 		check(CustomLevels.layout_error(l) == "", "carte %d : %s" % [i + 1, CustomLevels.layout_error(l)])
@@ -57,8 +72,8 @@ func _test_campaign_maps() -> void:
 
 
 func _test_rules() -> void:
-	var l := CustomLevels.new_level()
-	check(CustomLevels.problems(l).is_empty(), "un nouveau niveau est jouable : %s" % [CustomLevels.problems(l)])
+	var l := _example()
+	check(CustomLevels.problems(l).is_empty(), "le niveau d'exemple est jouable : %s" % [CustomLevels.problems(l)])
 	var start := [Vector2i(-1, 5), Vector2i(0, 5)]
 	l["lanes"] = []
 	l["decor"] = []
@@ -87,19 +102,57 @@ func _test_rules() -> void:
 	check(CustomLevels.problems(l).size() == 2, "vague vide et tours qui n'attaquent pas signalées")
 
 
+func _test_props() -> void:
+	# Le catalogue contient tous les modèles du jeu, sans oubli ni doublon.
+	var seen := {Props.FIRE: true}
+	for pack in ["td", "castle", "forest"]:
+		for file in DirAccess.get_files_at("res://assets/models/" + pack):
+			if file.get_extension() == "glb":
+				seen[pack + "/" + file.get_basename()] = true
+	var listed := []
+	for group in Props.CATALOG:
+		listed += group[1].keys()
+	for model in seen:
+		check(listed.count(model) == 1, "%s est une fois au catalogue" % model)
+	check(listed.size() == seen.size(), "%d objets au catalogue, %d modèles" % [listed.size(), seen.size()])
+	check(Props.SMALL.all(func(m): return seen.has(m)), "petits objets connus")
+	var l := _example()
+	var free := CustomLevels.free_tiles(l)
+	CustomLevels.add_prop(l, ["castle/tower-square-base", 250, 1050, 0, 55, 0])
+	check(CustomLevels.free_tiles(l) == free - 1, "un gros objet occupe sa case")
+	CustomLevels.add_prop(l, ["forest/plant", 50, 1050, 0, 55, 0])
+	check(CustomLevels.free_tiles(l) == free - 1, "une plante n'empêche pas de bâtir")
+	check(absi(CustomLevels.pile_height(l, Vector2(2.5, 10.5)) - 56) <= 1, "hauteur de la pile")
+	check(CustomLevels.prop_at(l, Vector2(2.5, 10.5)) == 2 and CustomLevels.prop_at(l, Vector2(8.5, 1.5)) == -1,
+			"objet visé")
+	check(not CustomLevels.prop_fits(l, ["td/tile-hill", 250, 250, 0, 100, 0]), "pas de sol sur la route")
+	check(not CustomLevels.prop_fits(l, ["forest/tree", 9000, 250, 0, 100, 0]), "pas d'objet hors du paysage")
+	CustomLevels.add_prop(l, ["td/tile-corner-large", 1100, 900, 0, 100, 0])
+	check(not l["props"].has(["td/tile-hill", 1150, 850, 0, 100, 0]), "un sol remplace celui qu'il recouvre")
+	# Les niveaux enregistrés par la première version restent lisibles, avec leur forêt.
+	var old := CustomLevels.to_data(_example())
+	old["v"] = 1
+	for key in ["props", "nature", "music"]:
+		old.erase(key)
+	var back := CustomLevels.from_data(old)
+	check(back.get("nature") == true and back["props"] == [] and back["lanes"].size() == 1, "ancien niveau relu")
+	l["music"] = 101
+	check(ResourceLoader.exists(CustomLevels.music_of(l)), "musique de l'accueil")
+
+
 func _test_castle() -> void:
 	# Le château se pose partout : chaque route est raccordée ou retirée, jamais incorrecte.
 	for x in CustomLevels.COLS - 1:
 		for y in CustomLevels.ROWS - 1:
-			var l := CustomLevels.new_level()
+			var l := _example()
 			l["lanes"].append([Vector2i(7, 11), Vector2i(7, 9), Vector2i(12, 9), Vector2i(12, 5), Vector2i(13, 5)])
 			var lost := CustomLevels.move_castle(l, Vector2i(x, y))
 			check(lost >= 0 and l["lanes"].size() == 2 - lost and CustomLevels.layout_error(l) == "",
 					"château en (%d, %d) : %s" % [x, y, CustomLevels.layout_error(l)])
-	var l := CustomLevels.new_level()
+	var l := _example()
 	check(CustomLevels.move_castle(l, Vector2i(13, 8)) == 0, "la route suit le château déplacé")
 	# Le château posé sur l'entrée de la 2e route la supprime : la 3e garde ses ennemis.
-	l = CustomLevels.new_level()
+	l = _example()
 	l["lanes"].append([Vector2i(7, 11), Vector2i(7, 9), Vector2i(12, 9), Vector2i(12, 5), Vector2i(13, 5)])
 	l["lanes"].append([Vector2i(11, -1), Vector2i(11, 5), Vector2i(13, 5)])
 	l["waves"] = [[["peasant", 1, 0], ["soldier", 2, 1], ["rider", 3, 2]]]
@@ -108,7 +161,7 @@ func _test_castle() -> void:
 
 
 func _test_files_and_codes() -> void:
-	var l := CustomLevels.new_level()
+	var l := _example()
 	l["title"] = "Le gué d'été"
 	l["story"] = "Une « épreuve »."
 	check(CustomLevels.save(l), "niveau enregistré")
@@ -127,7 +180,9 @@ func _test_files_and_codes() -> void:
 	# Données hostiles : rien ne plante, tout est borné.
 	var data := CustomLevels.to_data(l)
 	for key in data:
-		for junk in [null, -1, 1e300, NAN, "x", [], {}, [[]], [[[1, 2], [5, 9]]], [["a", "b", "c"]], [[-9e9, 9e9]]]:
+		for junk in [null, true, [["td/tile", "x", NAN, 1e300, -5, []]],
+				[["castle/wall", 1e300, -1e300, 9e9, 0, -1]],
+				-1, 1e300, NAN, "x", [], {}, [[]], [[[1, 2], [5, 9]]], [["a", "b", "c"]], [[-9e9, 9e9]]]:
 			var d := data.duplicate(true)
 			d[key] = junk
 			var r := CustomLevels.from_data(d)
@@ -160,7 +215,7 @@ func _click(e, tiles: Array) -> void:
 
 
 func _test_editor() -> void:
-	CustomLevels.opened = CustomLevels.new_level()
+	CustomLevels.opened = _example()
 	var m = await _open("editor")
 	var e = m.hud._editor
 	var l: Dictionary = e.level
@@ -190,13 +245,14 @@ func _test_editor() -> void:
 	e.release(Vector2i(12, 9))
 	check(l["lakes"] == [Rect2i(10, 7, 3, 3)], "lac glissé")
 	e.select_tool("decor")
-	e._choose_decor("mill")
+	e.choose("mill")
 	_click(e, [Vector2i(1, 1), Vector2i(1, 1)])
 	check(l["decor"].has(["mill", Vector2i(1, 1)]), "décor posé")
 	var before := l.duplicate(true)
-	e._auto_decor()
+	e.clear_map()
+	check(m.path_tiles.is_empty() and not CustomLevels.has_castle(l), "tout vider")
 	e.undo()
-	check(l["decor"] == before["decor"], "annuler")
+	check(l["decor"] == before["decor"] and l["lanes"] == before["lanes"], "annuler")
 	e.redo()
 	e.undo()
 	check(l["decor"] == before["decor"], "rétablir puis annuler")
@@ -223,8 +279,76 @@ func _test_editor() -> void:
 	check(CustomLevels.problems(l).is_empty(), "niveau prêt : %s" % [CustomLevels.problems(l)])
 	check(CustomLevels.load_level(l["id"]) == l, "chaque modification est enregistrée")
 	for t in 5:
-		_click(e, [Vector2i(1, 9), Vector2i(5, 1), Vector2i(11, 8), Vector2i(2, 2), Vector2i(13, 5)])
-	check(l["lanes"].is_empty() and l["rivers"].is_empty() and l["lakes"].is_empty(), "carte vidée sans erreur")
+		_click(e, [Vector2i(1, 9), Vector2i(5, 1), Vector2i(11, 8), Vector2i(2, 2), Vector2i(13, 5), Vector2i(6, 2)])
+	check(l["lanes"].is_empty() and not CustomLevels.has_castle(l) and l["rivers"].is_empty()
+			and l["lakes"].is_empty(), "carte vidée sans erreur")
+	m.queue_free()
+	await process_frame
+
+
+## Une carte créée de A à Z, depuis une carte vide.
+func _test_from_scratch() -> void:
+	CustomLevels.opened = CustomLevels.new_level()
+	var m = await _open("editor")
+	var e = m.hud._editor
+	var l: Dictionary = e.level
+	check(m.path_tiles.is_empty() and m.blocked.keys().filter(m.in_map).is_empty() and m.tile_decor.is_empty(),
+			"la carte de départ est vide")
+	check(CustomLevels.from_code(CustomLevels.to_code(l)).get("castle") == CustomLevels.NO_CASTLE, "carte vide relue")
+	e.select_tool("road")
+	_click(e, [Vector2i(0, 5)])
+	check(e.draft.is_empty(), "pas de route sans château")
+	e.select_tool("castle")
+	_click(e, [Vector2i(13, 4)])
+	e.select_tool("road")
+	_click(e, [Vector2i(0, 5), Vector2i(13, 5)])
+	check(l["lanes"].size() == 1, "château puis route")
+	# Chaque objet et chaque scène du catalogue se pose.
+	e.toggle_catalog()
+	for group in e._catalog._tabs:
+		e._catalog._open_group(group)
+	for group in Props.CATALOG:
+		for model in group[1]:
+			e.choose(model)
+			var before: int = l["props"].size()
+			_click(e, [Vector2i(4, 8)])
+			check(l["props"].size() == before + 1 or Props.is_ground(model), "objet posé : " + model)
+	m.build_world()
+	check(CustomLevels.load_level(l["id"]) == l, "objets enregistrés")
+	var code := CustomLevels.to_code(l)
+	check(CustomLevels.from_code(code).get("props") == l["props"], "objets partagés (%d caractères)" % code.length())
+	e.change(func() -> void: l["props"] = [])
+	# Pose en glissant, hors du plateau compris ; un seul « Annuler » retire tout.
+	e.choose("forest/tree")
+	e.press(Vector2i(-3, 2))
+	for x in range(-2, 4):
+		e.aim(Vector2(x + 0.5, 2.5))
+	e.release(Vector2i(3, 2), Vector2(3.5, 2.5))
+	check(l["props"].size() == 7, "arbres posés en glissant : %d" % l["props"].size())
+	e.undo()
+	check(l["props"].is_empty(), "glissement annulé d'un coup")
+	# Empiler, puis déplacer.
+	e.choose("castle/tower-square-base")
+	_click(e, [Vector2i(3, 8)])
+	e.choose("castle/tower-square-top-roof")
+	e.piling = true
+	_click(e, [Vector2i(3, 8)])
+	check(l["props"][1][5] > 50, "toit empilé sur la tour")
+	check(not m.can_build(Vector2i(3, 8)) or m.editing, "case occupée")
+	e.select_tool("move")
+	_click(e, [Vector2i(3, 8)])
+	check(l["props"].size() == 1 and e._carried and e.kind == "castle/tower-square-top-roof", "toit pris en main")
+	e.cancel()
+	check(l["props"].size() == 2 and e.tool_name == "move", "déplacement abandonné")
+	_click(e, [Vector2i(3, 8), Vector2i(6, 9)])
+	check(l["props"].size() == 2 and l["props"][1][1] == 650 and e.tool_name == "move", "toit déplacé")
+	e.undo()
+	check(l["props"][1][1] == 350, "déplacement annulé d'un coup")
+	e.select_tool("erase")
+	_click(e, [Vector2i(3, 8), Vector2i(3, 8)])
+	check(l["props"].is_empty(), "objets gommés")
+	_click(e, [Vector2i(13, 4)])
+	check(not CustomLevels.has_castle(l) and l["lanes"].is_empty(), "château gommé avec sa route")
 	m.queue_free()
 	await process_frame
 
@@ -238,6 +362,16 @@ func _test_layout(e) -> void:
 		await process_frame
 		var need := panel.get_combined_minimum_size()
 		check(need.x <= 240.0 and need.y <= 720.0, "outil %s : panneau trop grand %s" % [entry[1], need])
+	e.select_tool("decor")
+	e.choose("castle/wall-narrow-stairs-rail")
+	await process_frame
+	var tall := panel.get_combined_minimum_size()
+	check(tall.x <= 240.0 and tall.y <= 720.0, "réglages d'un objet : panneau trop grand %s" % tall)
+	e.toggle_catalog()
+	await process_frame
+	var wide: Vector2 = e._catalog.get_combined_minimum_size()
+	check(wide.x <= 960.0 and wide.y <= 640.0, "catalogue trop grand %s" % wide)
+	e._catalog.close()
 	for form in ["waves", "settings"]:
 		e._forms.toggle(form)
 		if form == "waves":
@@ -251,9 +385,44 @@ func _test_layout(e) -> void:
 		e.undo()
 
 
+## Les villageois vivent aussi sur une carte presque vide, même avec un mur posé devant la porte.
+func _test_villagers() -> void:
+	if not ClassDB.class_exists("BTPlayer"):
+		return
+	for props in [[], [["castle/wall", 1250, 550, 0, 100, 0], ["castle/tower-square", 1150, 450, 0, 100, 0]]]:
+		var l := CustomLevels.new_level()
+		l["castle"] = Vector2i(13, 4)
+		l["lanes"] = [[Vector2i(-1, 5), Vector2i(13, 5)]]
+		l["waves"] = [[["peasant", 3, 0]]]
+		l["props"] = props
+		CustomLevels.opened = l
+		var m = await _open("play")
+		m.auto_waves = false
+		var village = load("res://scripts/villagers/villagers.gd").new()
+		m.add_child(village)
+		village.setup(m)
+		var people: Array = village.get_children()
+		check(people.size() == village.COUNT and village.gate == m.tile_3d(Vector2i(12, 5)), "villageois à la porte")
+		var moved := false
+		var on_ground := true
+		for i in 600:
+			await process_frame
+			for v in people:
+				var t := Vector2i(floori(v.position.x), floori(v.position.z))
+				on_ground = on_ground and m.in_map(t) and not m.blocked.has(t)
+				moved = moved or v.position.distance_to(village.gate) > 1.0
+		check(moved and on_ground, "les villageois se promènent autour des objets posés")
+		m.start_next_wave()
+		for i in 500:
+			await process_frame
+		check(people.all(func(v): return not v.visible) or not m.wave_running, "les villageois s'abritent")
+		m.queue_free()
+		await process_frame
+
+
 ## Un niveau de joueur se joue, se gagne, et ne change rien à la campagne.
 func _test_game() -> void:
-	CustomLevels.opened = CustomLevels.new_level()
+	CustomLevels.opened = _example()
 	var l: Dictionary = CustomLevels.opened
 	l["towers"] = ["archer", "catapult", "poison", "pikemen"]
 	CustomLevels.save(l)

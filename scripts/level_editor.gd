@@ -8,6 +8,8 @@ const Levels := preload("res://scripts/levels.gd")
 const Kit := preload("res://scripts/mesh_kit.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 const FormsScript := preload("res://scripts/level_editor_forms.gd")
+const CatalogScript := preload("res://scripts/level_editor_catalog.gd")
+const Props := preload("res://scripts/props.gd")
 
 const PANEL_X := 1040
 const NOWHERE := Vector2i(-100, -100)
@@ -15,14 +17,15 @@ const HISTORY := 100
 
 ## Outils : identifiant, nom du bouton, mode d'emploi.
 const TOOLS := [
+	["castle", "Château", "Cliquez là où placer le château à défendre. Les routes s'y raccordent toutes seules."],
 	["road", "Route", "Cliquez sur un bord de la carte (gauche, haut ou bas), puis de virage en virage jusqu'au "
 			+ "château. On peut aussi glisser, ou finir sur une autre route pour la rejoindre."],
-	["castle", "Château", "Cliquez là où placer le château. Les routes s'y raccordent toutes seules."],
 	["river", "Rivière", "Cliquez sur un bord, puis de virage en virage jusqu'à un autre bord. "
 			+ "Un pont se crée là où elle croise une route tout droit."],
 	["lake", "Lac", "Cliquez pour poser un petit lac, ou glissez pour l'agrandir."],
-	["decor", "Décor", "Choisissez un décor, puis cliquez sur l'herbe."],
-	["erase", "Gomme", "Cliquez sur une route, une rivière, un lac ou un décor pour le retirer."],
+	["decor", "Objets", "Cliquez pour poser, glissez pour en poser plusieurs. Molette ou R : tourner."],
+	["move", "Déplacer", "Cliquez sur un objet, une scène ou le château pour le prendre, puis là où le reposer."],
+	["erase", "Gomme", "Cliquez sur ce que vous voulez retirer : objet, scène, lac, rivière, route ou château."],
 ]
 
 const OK_COLOR := Color(0.3, 1.0, 0.3, 0.45)
@@ -36,8 +39,20 @@ static var _redo: Array = []
 static var _history_id := ""
 
 var level := {}
-var tool_name := "road"
-var decor_kind := "grove"
+var tool_name := "castle"
+
+## Ce que pose l'outil « Objets » : un modèle (voir props.gd) ou une scène (MapBuilder.FOOT).
+var kind := "forest/tree"
+
+## Réglages du prochain objet : rotation en degrés, taille en %, hauteur en centièmes de case.
+var turn := 0
+var scale_percent := 55
+var height := 0
+
+## Aligner sur les cases ; empiler sur ce qui est dessous ; changer de rotation à chaque pose.
+var aligned := false
+var piling := false
+var random_turn := true
 
 ## Route ou rivière en cours de tracé : cases voisines, à partir de l'entrée hors carte.
 var draft: Array = []
@@ -50,8 +65,11 @@ var _lake_from := NOWHERE
 var _marks: Node3D
 var _numbers: Node3D
 var _tool_buttons := {}
-var _decor_buttons := {}
-var _decor_scroll: ScrollContainer
+var _brush: VBoxContainer
+var _brush_rows: VBoxContainer
+var _kind_button: Button
+var _spins := {}
+var _boxes := {}
 var _help: Label
 var _status: Label
 var _message: Label
@@ -62,6 +80,17 @@ var _undo_button: Button
 var _redo_button: Button
 var _test_button: Button
 var _forms
+var _catalog
+
+## Point visé, en cases, et dernier objet posé pendant un glissement.
+var _aim := Vector2(NOWHERE)
+var _last_drop := Vector2(NOWHERE)
+
+## Objet pris avec « Déplacer », pas encore reposé, et l'endroit où il a été pris.
+var _carried := false
+var _grabbed := Vector2(NOWHERE)
+var _ghost: Node3D
+var _ghost_kind := ""
 
 
 func setup(main, hud) -> void:
@@ -93,7 +122,11 @@ func _ready() -> void:
 	_forms = FormsScript.new()
 	_forms.setup(self, _hud)
 	add_child(_forms)
-	select_tool("road")
+	_catalog = CatalogScript.new()
+	_catalog.setup(self, _hud)
+	add_child(_catalog)
+	_draw_border()
+	select_tool("road" if CustomLevels.has_castle(level) else "castle")
 	refresh()
 
 
@@ -110,7 +143,6 @@ func _build_panel() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	panel.add_child(vb)
-	vb.add_child(_hud._label("Éditeur de niveaux", 22, UiSkin.GOLD))
 	_title = LineEdit.new()
 	_title.max_length = CustomLevels.TITLE_LENGTH
 	_title.placeholder_text = "Nom du niveau"
@@ -127,29 +159,21 @@ func _build_panel() -> void:
 	_theme_choice.item_selected.connect(func(i: int) -> void: set_theme_name(Levels.CHAPTERS[i]["theme"]))
 	vb.add_child(_theme_choice)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	vb.add_child(grid)
 	for entry in TOOLS:
-		var b := _button(grid, entry[1], select_tool.bind(entry[0]))
+		var b := _button(grid, entry[1], _click_tool.bind(entry[0]))
 		b.toggle_mode = true
+		b.add_theme_font_size_override("font_size", 13)
 		_tool_buttons[entry[0]] = b
+	var clear := _button(grid, "Tout vider", clear_map)
+	clear.add_theme_font_size_override("font_size", 13)
+	clear.tooltip_text = "Retire tout de la carte (Ctrl+Z pour revenir en arrière)."
 	_help = _hud._label("", 14)
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_help.custom_minimum_size = Vector2(200, 0)
 	vb.add_child(_help)
-	_decor_scroll = ScrollContainer.new()
-	_decor_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_decor_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vb.add_child(_decor_scroll)
-	var kinds := VBoxContainer.new()
-	kinds.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	kinds.add_theme_constant_override("separation", 3)
-	_decor_scroll.add_child(kinds)
-	_button(kinds, "Décor automatique", _auto_decor)
-	for kind in CustomLevels.DECOR_NAMES:
-		var b := _button(kinds, CustomLevels.DECOR_NAMES[kind], _choose_decor.bind(kind))
-		b.toggle_mode = true
-		_decor_buttons[kind] = b
+	_build_brush(vb)
 	_status = _hud._label("", 14)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size = Vector2(200, 0)
@@ -165,10 +189,70 @@ func _build_panel() -> void:
 	vb.add_child(forms)
 	_button(forms, "Vagues", func() -> void: _open_form("waves"))
 	_button(forms, "Réglages", func() -> void: _open_form("settings"))
-	_test_button = _button(vb, "Jouer ce niveau", _test)
+	var last := HBoxContainer.new()
+	vb.add_child(last)
+	_test_button = _button(last, "Jouer", _test)
 	_test_button.custom_minimum_size = Vector2(0, 42)
 	_hud._style_menu_button(_test_button, true)
-	_button(vb, "Mes niveaux", _hud._goto_my_levels)
+	_button(last, "Quitter", func() -> void:
+		_put_back()
+		_hud._goto_my_levels())
+
+
+## Choix et réglages de l'objet à poser.
+func _build_brush(vb: VBoxContainer) -> void:
+	_brush = VBoxContainer.new()
+	_brush.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(_brush)
+	_kind_button = _button(_brush, "", toggle_catalog)
+	_kind_button.custom_minimum_size = Vector2(0, 64)
+	_kind_button.expand_icon = true
+	_kind_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_kind_button.tooltip_text = "Ouvrir le catalogue"
+	_brush_rows = VBoxContainer.new()
+	_brush_rows.add_theme_constant_override("separation", 2)
+	_brush.add_child(_brush_rows)
+	for entry in [["turn", "Rotation", 0, 345, 15, "°"],
+			["scale_percent", "Taille", Props.SIZES[0], Props.SIZES[1], 5, " %"],
+			["height", "Hauteur", 0, Props.MAX_HEIGHT, 5, ""]]:
+		var row := HBoxContainer.new()
+		_brush_rows.add_child(row)
+		var l: Label = _hud._label(entry[1], 15)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		var box := SpinBox.new()
+		box.min_value = entry[2]
+		box.max_value = entry[3]
+		box.step = entry[4]
+		box.suffix = entry[5]
+		box.value_changed.connect(func(v: float) -> void: set(entry[0], int(v)))
+		row.add_child(box)
+		_spins[entry[0]] = box
+	for entry in [["aligned", "Aligner sur les cases"], ["piling", "Empiler sur l'objet dessous"],
+			["random_turn", "Tourner au hasard"]]:
+		var box := CheckBox.new()
+		box.text = entry[1]
+		box.focus_mode = Control.FOCUS_NONE
+		box.add_theme_font_size_override("font_size", 14)
+		box.toggled.connect(func(on: bool) -> void: set(entry[0], on))
+		_brush_rows.add_child(box)
+		_boxes[entry[0]] = box
+
+
+## Contour du plateau : seules les cases à l'intérieur servent aux routes et aux tours.
+func _draw_border() -> void:
+	var w := float(CustomLevels.COLS)
+	var h := float(CustomLevels.ROWS)
+	var y: float = _main.GROUND_Y + 0.03
+	for side in [[Vector3(w / 2, y, 0), Vector3(w, 0.02, 0.06)], [Vector3(w / 2, y, h), Vector3(w, 0.02, 0.06)],
+			[Vector3(0, y, h / 2), Vector3(0.06, 0.02, h)], [Vector3(w, y, h / 2), Vector3(0.06, 0.02, h)]]:
+		Kit.box(_main, side[1], side[0], Color(1.0, 0.9, 0.5, 0.7))
+	# Quadrillage discret, pour repérer les cases sur l'herbe vide.
+	var faint := Color(1.0, 1.0, 1.0, 0.16)
+	for x in range(1, CustomLevels.COLS):
+		Kit.box(_main, Vector3(0.025, 0.01, h), Vector3(x, y - 0.015, h / 2), faint)
+	for z in range(1, CustomLevels.ROWS):
+		Kit.box(_main, Vector3(w, 0.01, 0.025), Vector3(w / 2, y - 0.015, z), faint)
 
 
 func _button(parent: Control, text: String, action: Callable) -> Button:
@@ -179,41 +263,73 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	return b
 
 
+## Le bouton « Objets » ouvre aussi le catalogue.
+func _click_tool(id: String) -> void:
+	var was_open: bool = _catalog.visible
+	select_tool(id)
+	if id == "decor" and not was_open:
+		toggle_catalog()
+
+
 func select_tool(id: String) -> void:
+	if id != "decor":
+		_put_back()
 	tool_name = id
 	draft.clear()
 	_lake_from = NOWHERE
 	_forms.close()
+	_catalog.close()
 	for entry in TOOLS:
 		_tool_buttons[entry[0]].set_pressed_no_signal(entry[0] == id)
 		if entry[0] == id:
 			_help.text = entry[2]
-	_decor_scroll.visible = id == "decor"
+	_brush.visible = id == "decor"
 	# Hors du choix d'un décor, l'état du niveau occupe la place libre, en bas du panneau.
 	_status.size_flags_vertical = Control.SIZE_FILL if id == "decor" else Control.SIZE_EXPAND_FILL
 	_show_marks()
 
 
-func _choose_decor(kind: String) -> void:
-	decor_kind = kind
+## Choisit l'objet ou la scène à poser, avec des réglages qui lui conviennent.
+func choose(id: String) -> void:
+	_put_back()
+	kind = id
+	if not _is_scene():
+		var wild: bool = Props.CATALOG[0][1].has(id)
+		scale_percent = Props.usual_size(id)
+		height = 0
+		turn = 0
+		aligned = not wild
+		random_turn = wild
+	select_tool("decor")
 	refresh()
 
 
+func toggle_catalog() -> void:
+	_put_back()
+	_catalog.toggle()
+
+
+func _is_scene() -> bool:
+	return CustomLevels.DECOR_NAMES.has(kind)
+
+
 func _open_form(which: String) -> void:
+	_put_back()
+	_catalog.close()
 	draft.clear()
 	_show_marks()
 	_forms.toggle(which)
 
 
 func _test() -> void:
+	_put_back()
 	if CustomLevels.problems(level).is_empty():
 		_hud.open_custom("play")
 
 
 ## Met à jour les boutons et la liste de ce qui manque au niveau.
 func refresh() -> void:
-	for kind in _decor_buttons:
-		_decor_buttons[kind].set_pressed_no_signal(kind == decor_kind)
+	_show_brush()
 	_theme_choice.select(CustomLevels.chapter_of(level["theme"]))
 	_undo_button.disabled = _undo.is_empty()
 	_redo_button.disabled = _redo.is_empty()
@@ -224,6 +340,20 @@ func refresh() -> void:
 	_show_numbers()
 
 
+func _show_brush() -> void:
+	_kind_button.text = "Catalogue :\n" + CatalogScript.title_of(kind)
+	_kind_button.icon = CatalogScript.picture_of(kind)
+	# Une scène a toujours la même taille ; un sol ne fait que tourner.
+	_brush_rows.visible = not _is_scene()
+	var floor_tile := Props.is_ground(kind)
+	for key in _spins:
+		_spins[key].set_value_no_signal(get(key))
+		_spins[key].get_parent().visible = key == "turn" or not floor_tile
+	for key in _boxes:
+		_boxes[key].set_pressed_no_signal(get(key))
+		_boxes[key].visible = not floor_tile
+
+
 func say(text: String) -> void:
 	_message.text = text
 	_message_time = 3.5
@@ -232,9 +362,11 @@ func say(text: String) -> void:
 # --- Modifications ---------------------------------------------------------------
 
 ## Applique une modification (une fonction qui change le niveau), l'enregistre et la rend
-## annulable. "map" : la carte a changé, il faut la reconstruire.
-func change(edit: Callable, map := true) -> void:
-	_undo.append(level.duplicate(true))
+## annulable. "map" : la carte a changé, il faut la reconstruire. "same_step" : la modification
+## prolonge la précédente, et s'annule avec elle.
+func change(edit: Callable, map := true, same_step := false) -> void:
+	if not same_step:
+		_undo.append(level.duplicate(true))
 	if _undo.size() > HISTORY:
 		_undo.pop_front()
 	_redo.clear()
@@ -258,6 +390,7 @@ func _save() -> void:
 
 
 func undo() -> void:
+	_carried = false
 	_travel(_undo, _redo)
 
 
@@ -296,8 +429,21 @@ func set_theme_name(id: String) -> void:
 	_main.apply_mood()
 
 
-func _auto_decor() -> void:
-	change(func() -> void: CustomLevels.auto_decor(level))
+func clear_map() -> void:
+	select_tool("castle")
+	change(func() -> void:
+		for key in ["lanes", "rivers", "lakes", "decor", "props"]:
+			level[key] = []
+		_remove_castle())
+
+
+## Sans château, les routes ne mènent nulle part : elles disparaissent avec lui.
+func _remove_castle() -> void:
+	level["castle"] = CustomLevels.NO_CASTLE
+	level["lanes"] = []
+	for wave in level["waves"]:
+		for g in wave:
+			g[2] = 0
 
 
 # --- Dessin sur la carte -----------------------------------------------------------
@@ -307,28 +453,35 @@ func _process(delta: float) -> void:
 		_message_time -= delta
 		if _message_time <= 0.0:
 			_message.text = ""
-	var over_panel: bool = _forms.visible or get_viewport().get_mouse_position().x >= PANEL_X
-	hover(NOWHERE if over_panel else _main.hover_tile)
+	var over_panel: bool = _forms.visible or _catalog.visible or get_viewport().get_mouse_position().x >= PANEL_X
+	aim(Vector2(NOWHERE) if over_panel else _main.mouse_point())
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _forms.visible:
+	if _forms.visible or _catalog.visible:
 		if event.is_action_pressed("ui_cancel"):
 			_forms.close()
+			_catalog.close()
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			# Un clic sur la carte termine la saisie du nom.
 			get_viewport().gui_release_focus()
 			if event.pressed:
-				press(_main.mouse_tile())
+				press(_main.mouse_tile(), _main.mouse_point())
 			else:
-				release(_main.mouse_tile())
+				release(_main.mouse_tile(), _main.mouse_point())
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			cancel()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			spin(15)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			spin(-15)
 	elif event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE:
 			cancel()
+		elif event.keycode == KEY_R:
+			spin(-45 if event.shift_pressed else 45)
 		elif event.is_command_or_control_pressed():
 			if event.keycode == KEY_Y or (event.keycode == KEY_Z and event.shift_pressed):
 				redo()
@@ -337,10 +490,34 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func cancel() -> void:
+	if _carried:
+		select_tool("move")
 	draft.clear()
 	_pressing = false
 	_lake_from = NOWHERE
 	_show_marks()
+
+
+## Tourne l'objet à poser.
+func spin(degrees: int) -> void:
+	if tool_name != "decor" or _is_scene():
+		return
+	turn = posmod(turn + degrees, 360)
+	_show_brush()
+	_show_ghost()
+
+
+## Suit le point visé par la souris, en cases.
+func aim(point: Vector2) -> void:
+	if point != _aim:
+		_aim = point
+		if _pressing and tool_name == "decor" and not _is_scene() and not _carried and _far_enough():
+			_place_prop(true)
+		if tool_name in ["erase", "move"]:
+			_show_marks()
+		else:
+			_show_ghost()
+	hover(Vector2i(point.floor()))
 
 
 func hover(t: Vector2i) -> void:
@@ -352,8 +529,11 @@ func hover(t: Vector2i) -> void:
 	_show_marks()
 
 
-func press(t: Vector2i) -> void:
-	if not CustomLevels.in_map(t):
+## Clic sur une case ; "point" précise l'endroit visé, son milieu par défaut.
+func press(t: Vector2i, point := Vector2.INF) -> void:
+	_aim = Vector2(t) + Vector2(0.5, 0.5) if point == Vector2.INF else point
+	# Les objets se posent aussi autour du plateau, le reste non.
+	if not CustomLevels.in_map(t) and not tool_name in ["decor", "move", "erase"]:
 		return
 	_pressing = true
 	match tool_name:
@@ -367,13 +547,18 @@ func press(t: Vector2i) -> void:
 		"lake":
 			_lake_from = t
 		"decor":
-			_place_decor(t)
+			if _is_scene():
+				_place_decor(t)
+			else:
+				_place_prop(false)
+		"move":
+			_pick_up(t)
 		"erase":
 			_erase(t)
 	_show_marks()
 
 
-func release(t: Vector2i) -> void:
+func release(t: Vector2i, point := Vector2.INF) -> void:
 	_pressing = false
 	if tool_name == "lake" and _lake_from != NOWHERE:
 		_place_lake(_lake_rect(t))
@@ -382,11 +567,21 @@ func release(t: Vector2i) -> void:
 		_finish_road()
 	elif tool_name == "river" and draft.size() > 2:
 		_finish_river()
+	elif _carried and point != Vector2.INF and point.distance_to(_grabbed) > 0.4:
+		# Objet pris puis glissé : on le repose là où on relâche.
+		_aim = point
+		if _is_scene():
+			_place_decor(t)
+		else:
+			_place_prop(false)
 	_show_marks()
 
 
 func _start(t: Vector2i) -> void:
 	var river := tool_name == "river"
+	if not river and not CustomLevels.has_castle(level):
+		say("Posez d'abord le château : toutes les routes y mènent.")
+		return
 	var full: bool = level["rivers"].size() >= CustomLevels.MAX_RIVERS if river \
 			else level["lanes"].size() >= CustomLevels.MAX_LANES
 	if full:
@@ -501,9 +696,9 @@ func _place_lake(r: Rect2i) -> void:
 
 ## Le décor est centré sur la case visée.
 func _decor_at(t: Vector2i) -> Array:
-	var foot: Vector2i = CustomLevels.MapBuilder.FOOT[decor_kind]
+	var foot: Vector2i = CustomLevels.MapBuilder.FOOT[kind]
 	var most := Vector2i(CustomLevels.COLS, CustomLevels.ROWS) - foot
-	return [decor_kind, (t - (foot - Vector2i.ONE) / 2).clamp(Vector2i.ZERO, most)]
+	return [kind, (t - (foot - Vector2i.ONE) / 2).clamp(Vector2i.ZERO, most)]
 
 
 func _place_decor(t: Vector2i) -> void:
@@ -511,13 +706,96 @@ func _place_decor(t: Vector2i) -> void:
 	if level["decor"].size() >= CustomLevels.MAX_DECOR:
 		say("Pas plus de %d décors." % CustomLevels.MAX_DECOR)
 	elif not CustomLevels.decor_fits(level, item):
-		say("Ce décor ne tient pas ici : il lui faut de l'herbe libre, loin du château.")
+		say("Cette scène ne tient pas ici : il lui faut de l'herbe libre, loin du château.")
 	else:
-		change(func() -> void: level["decor"].append(item))
+		change(func() -> void: level["decor"].append(item), true, _carried)
+		_dropped()
+
+
+## Après la pose d'un objet déplacé, on revient à l'outil « Déplacer ».
+func _dropped() -> void:
+	if _carried:
+		_carried = false
+		select_tool("move")
+
+
+## Annule un déplacement en cours : l'objet retourne à sa place.
+func _put_back() -> void:
+	if _carried:
+		undo()
+
+
+## L'objet tel qu'il serait posé au point visé.
+func _prop_here() -> Array:
+	var at := Props.snap(kind, _aim, turn) if aligned or Props.is_ground(kind) else _aim
+	if Props.is_ground(kind):
+		return [kind, roundi(at.x * 100), roundi(at.y * 100), roundi(turn / 90.0) * 90 % 360, 100, 0]
+	var base := CustomLevels.pile_height(level, at) if piling else 0
+	return [kind, roundi(at.x * 100), roundi(at.y * 100), turn, scale_percent, mini(base + height, Props.MAX_HEIGHT)]
+
+
+## En glissant, les objets se suivent sans se chevaucher.
+func _far_enough() -> bool:
+	var here := _prop_here()
+	var wide := Props.area(here).size
+	return Vector2(here[1], here[2]).distance_to(_last_drop) >= maxf(25.0, minf(wide.x, wide.y) * 90.0)
+
+
+func _place_prop(same_step: bool) -> void:
+	var prop := _prop_here()
+	if level["props"].size() >= CustomLevels.MAX_PROPS:
+		say("Pas plus de %d objets." % CustomLevels.MAX_PROPS)
+		return
+	if not CustomLevels.prop_fits(level, prop):
+		if not same_step:
+			say("Un sol ne se pose ni sur une route ni sur une rivière." if Props.is_ground(kind)
+					else "C'est trop loin de la carte.")
+		return
+	# Reposer le même objet au même endroit ne ferait que le doubler.
+	if level["props"].has(prop):
+		return
+	_last_drop = Vector2(prop[1], prop[2])
+	var floor_tile := Props.is_ground(kind)
+	change(func() -> void: CustomLevels.add_prop(level, prop), floor_tile, same_step or _carried)
+	if not floor_tile:
+		_main.add_prop(prop)
+	if random_turn and not _carried and not floor_tile:
+		turn = randi() % 24 * 15
+		_show_brush()
+	_dropped()
+
+
+## Prend l'objet, la scène ou le château visé pour le poser ailleurs.
+func _pick_up(t: Vector2i) -> void:
+	var found := _under(t)
+	if found.is_empty():
+		return
+	if found[0] == "castle":
+		select_tool("castle")
+		return
+	if not found[0] in ["props", "decor"]:
+		say("Une route, une rivière ou un lac ne se déplace pas : retirez-le avec la gomme et redessinez-le.")
+		return
+	var item: Array = level[found[0]][found[1]]
+	change(func() -> void: level[found[0]].remove_at(found[1]))
+	kind = item[0]
+	if found[0] == "props":
+		turn = item[3]
+		scale_percent = item[4]
+		height = item[5]
+		aligned = false
+		piling = false
+	select_tool("decor")
+	_carried = true
+	_grabbed = _aim
+	refresh()
 
 
 ## Ce que la gomme retirerait sur une case : [liste, position, cases], ou [] s'il n'y a rien.
 func _under(t: Vector2i) -> Array:
+	var p := CustomLevels.prop_at(level, _aim)
+	if p >= 0 and not Props.is_ground(level["props"][p][0]):
+		return ["props", p, Props.tiles(level["props"][p])]
 	for i in level["decor"].size():
 		var r := CustomLevels.decor_rect(level["decor"][i])
 		if r.has_point(t):
@@ -525,18 +803,24 @@ func _under(t: Vector2i) -> Array:
 	for i in level["lakes"].size():
 		if level["lakes"][i].has_point(t):
 			return ["lakes", i, CustomLevels.rect_tiles(level["lakes"][i])]
+	if CustomLevels.castle_rect(level).has_point(t):
+		return ["castle", 0, CustomLevels.rect_tiles(CustomLevels.castle_rect(level))]
 	for key in ["lanes", "rivers"]:
 		# La dernière route dessinée d'abord : c'est souvent elle qu'on veut reprendre.
 		for i in range(level[key].size() - 1, -1, -1):
 			var tiles: Array = Levels.polyline_tiles(level[key][i])
 			if tiles.has(t):
 				return [key, i, tiles.filter(CustomLevels.in_map)]
-	return []
+	return ["props", p, Props.tiles(level["props"][p])] if p >= 0 else []
 
 
 func _erase(t: Vector2i) -> void:
 	var found := _under(t)
 	if found.is_empty():
+		return
+	if found[0] == "castle":
+		change(_remove_castle)
+		say("Château retiré, avec les routes qui y menaient.")
 		return
 	change(func() -> void:
 		level[found[0]].remove_at(found[1])
@@ -554,6 +838,11 @@ func _show_marks() -> void:
 		c.queue_free()
 	for t in draft:
 		_mark(t, DRAFT_COLOR)
+	_show_ghost()
+	if tool_name in ["erase", "move"]:
+		var found := _under(_hover)
+		for t in ([] if found.is_empty() else found[2]):
+			_mark(t, BAD_COLOR if tool_name == "erase" else NEXT_COLOR)
 	if not CustomLevels.in_map(_hover):
 		return
 	match tool_name:
@@ -572,12 +861,28 @@ func _show_marks() -> void:
 		"lake":
 			_mark_rect(_lake_rect(_hover), Color(0.3, 0.6, 1.0, 0.5))
 		"decor":
-			var item := _decor_at(_hover)
-			_mark_rect(CustomLevels.decor_rect(item), OK_COLOR if CustomLevels.decor_fits(level, item) else BAD_COLOR)
-		"erase":
-			var found := _under(_hover)
-			for t in ([_hover] if found.is_empty() else found[2]):
-				_mark(t, NEXT_COLOR if found.is_empty() else BAD_COLOR)
+			if _is_scene():
+				var item := _decor_at(_hover)
+				_mark_rect(CustomLevels.decor_rect(item), OK_COLOR if CustomLevels.decor_fits(level, item)
+						else BAD_COLOR)
+
+
+## Aperçu translucide de l'objet à poser.
+func _show_ghost() -> void:
+	var prop := _prop_here() if tool_name == "decor" and not _is_scene() else []
+	var shown: bool = not prop.is_empty() and CustomLevels.prop_fits(level, prop) and not _catalog.visible
+	if shown and _ghost_kind != kind:
+		if _ghost:
+			_ghost.queue_free()
+		_ghost = Props.make(_main, kind)
+		_main._tint_ghost(_ghost, Color(0.8, 1.0, 0.8, 0.6))
+		_ghost_kind = kind
+	if _ghost:
+		_ghost.visible = shown
+	if shown:
+		Props.place(_ghost, prop)
+		# Un peu plus haut, pour ne pas se confondre avec le sol qu'il recouvre.
+		_ghost.position.y += 0.01
 
 
 func _mark(t: Vector2i, tint: Color) -> void:
