@@ -98,6 +98,13 @@ func _test_castle() -> void:
 					"château en (%d, %d) : %s" % [x, y, CustomLevels.layout_error(l)])
 	var l := CustomLevels.new_level()
 	check(CustomLevels.move_castle(l, Vector2i(13, 8)) == 0, "la route suit le château déplacé")
+	# Le château posé sur l'entrée de la 2e route la supprime : la 3e garde ses ennemis.
+	l = CustomLevels.new_level()
+	l["lanes"].append([Vector2i(7, 11), Vector2i(7, 9), Vector2i(12, 9), Vector2i(12, 5), Vector2i(13, 5)])
+	l["lanes"].append([Vector2i(11, -1), Vector2i(11, 5), Vector2i(13, 5)])
+	l["waves"] = [[["peasant", 1, 0], ["soldier", 2, 1], ["rider", 3, 2]]]
+	check(CustomLevels.move_castle(l, Vector2i(7, 9)) == 1 and l["lanes"][1][0] == Vector2i(11, -1)
+			and l["waves"][0].map(func(g): return g[2]) == [0, 0, 1], "les vagues suivent leur route : %s" % [l["waves"]])
 
 
 func _test_files_and_codes() -> void:

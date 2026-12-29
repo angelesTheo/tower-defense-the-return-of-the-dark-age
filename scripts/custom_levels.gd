@@ -388,15 +388,20 @@ static func move_castle(l: Dictionary, to: Vector2i) -> int:
 	if layout_error(moved) != "":
 		return -1
 	var lost := 0
+	# Nouveau numéro de chaque route ; les ennemis d'une route perdue passent par la première.
+	var numbers := []
 	for pts in l["lanes"]:
 		var lane := _reroute(moved, Levels.polyline_tiles(pts), old)
+		numbers.append(0 if lane.is_empty() else moved["lanes"].size())
 		if lane.is_empty():
 			lost += 1
 		else:
 			moved["lanes"].append(lane)
 	l["castle"] = to
 	l["lanes"] = moved["lanes"]
-	fix_lane_numbers(l)
+	for wave in l["waves"]:
+		for g in wave:
+			g[2] = numbers[g[2]] if g[2] < numbers.size() else 0
 	drop_covered_decor(l)
 	return lost
 
@@ -429,16 +434,13 @@ static func _checked(l: Dictionary, tiles: Array) -> Array:
 
 
 ## Après le retrait d'une route, les groupes d'ennemis qui la suivaient passent par la première.
-static func fix_lane_numbers(l: Dictionary, removed := -1) -> void:
-	var n: int = l["lanes"].size()
+static func fix_lane_numbers(l: Dictionary, removed: int) -> void:
 	for wave in l["waves"]:
 		for g in wave:
-			if removed >= 0 and g[2] == removed:
+			if g[2] == removed:
 				g[2] = 0
-			elif removed >= 0 and g[2] > removed:
+			elif g[2] > removed:
 				g[2] -= 1
-			if g[2] >= n:
-				g[2] = 0
 
 
 ## Tout ce qui empêche de jouer le niveau, en clair ; vide s'il est prêt.
