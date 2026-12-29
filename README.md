@@ -226,6 +226,7 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 - `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
 - `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
 - `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
+- `scripts/debris.gd`, `scripts/efx.gd`, `scripts/villagers/` : débris physiques, effets Effekseer, villageois.
 - `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
 - `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
@@ -324,9 +325,32 @@ type de tour, avec une seule vie, lancer les vagues en avance…). Un bandeau an
 obtenu, et l'écran « Succès » (accueil et carte) montre l'avancement de chacun. Le tout est
 sauvegardé avec la progression (`scripts/achievements.gd`, `user://progression.cfg`).
 
+## Outils et extensions
+
+| Outil | Rôle dans le projet |
+|---|---|
+| [Godot 4.8](https://godotengine.org) | moteur du jeu |
+| Jolt Physics (dans Godot) | débris qui volent et rebondissent : pierres, planches des béliers (`scripts/debris.gd`) |
+| Recast (dans Godot) | trajets des villageois autour des tours, de l'eau et du décor (`scripts/villagers/`) |
+| meshoptimizer (dans Godot) | allège les modèles 3D à l'import (option `generate_lods`, active sur tous les modèles) |
+| [LimboAI 1.8.1](https://github.com/limbonaut/limboai) (MIT) | comportement des villageois : se promener, fuir, se cacher |
+| [Effekseer 1.80.5.1](https://github.com/effekseer/EffekseerForGodot4) (MIT) | foudre du mage, impacts, amélioration d'une tour (`scripts/efx.gd`, effets CC0) |
+| [Material Maker 1.8](https://github.com/RodZill4/material-maker) (MIT) | motif de l'eau des lacs (`tools/material_maker/eau.ptex`) |
+| [godot-mcp 0.1.1](https://github.com/Coding-Solo/godot-mcp) (MIT) | laisse Claude Code lancer le jeu et lire ses erreurs (`.mcp.json`, hors du jeu) |
+
+Écartés : **Terrain3D** (la caméra ne voit jamais l'horizon, et la version 1.0.2 affiche des erreurs
+avec Godot 4.8) et **Voxel Tools** (terrain à creuser, sans usage ici, et pas de version navigateur annoncée).
+
+- `addons/` ne contient que les fichiers Windows, Linux et navigateur (64 bits). Pour macOS ou un
+  téléphone, reprendre les paquets complets.
+- Le module d'éditeur d'Effekseer n'est pas installé : son import fait planter Godot 4.8. Après avoir
+  modifié un `.efkefc`, lancer `godot --path . -s tools/bake_effects.gd` pour recréer les `.res`.
+- Ces ajouts sont décoratifs : ils ne changent ni les dégâts, ni les trajets des ennemis, ni les tirages au sort.
+
 ## Version Windows (.exe)
 
-Le préréglage d'export **Windows** crée un seul fichier `.exe`, qui se lance sans installer Godot.
+Le préréglage d'export **Windows** crée un `.exe`, qui se lance sans installer Godot. Les deux fichiers
+`.dll` créés à côté (LimboAI et Effekseer) doivent rester dans le même dossier que lui.
 Dans Godot : *Éditeur > Gérer les modèles d'exportation* (une fois), puis *Projet > Exporter… >
 Windows > Exporter le projet*. En ligne de commande, après avoir créé le dossier `export/windows/` :
 
@@ -381,6 +405,12 @@ Vérifie les niveaux de joueurs : les 100 cartes de la campagne respectent les r
 le château se déplace partout sans casser une route, un niveau relu (fichier ou code) est identique,
 un code abîmé est refusé, chaque outil de l'éditeur fonctionne, et le niveau d'exemple est gagnable
 sans rien changer à la campagne.
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/extensions_test.gd
+```
+
+Vérifie les débris, les villageois et le chargement des effets.
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
