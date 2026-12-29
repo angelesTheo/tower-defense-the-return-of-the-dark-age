@@ -622,8 +622,8 @@ const HP_SCALE := [1.36, 2.5, 1.42, 2.84, 2.69, 3.35, 3.48, 3.1, 3.87, 3.14,
 ## Vies à garder pour les 3 étoiles, sur les niveaux (0-99) où finir sans perdre une vie est
 ## presque hors de portée, même pour un bon joueur (mesuré avec tests/stars.gd). Partout
 ## ailleurs, il ne faut perdre aucune vie. Ne change rien à la difficulté des combats.
-const THREE_STARS_LIVES := {3: 16, 12: 12, 13: 12, 22: 16, 31: 16, 41: 12, 42: 16, 44: 16, 46: 14, 49: 16, 50: 14, 52: 12,
-	55: 14, 57: 18, 58: 12, 61: 14, 63: 16, 66: 16, 67: 14, 68: 16, 71: 18, 74: 14, 75: 14, 76: 14, 77: 12,
+const THREE_STARS_LIVES := {3: 16, 12: 12, 13: 12, 22: 16, 31: 16, 41: 12, 42: 16, 44: 16, 46: 14, 49: 16, 50: 14,
+	52: 12, 55: 14, 57: 18, 58: 12, 61: 14, 63: 16, 66: 16, 67: 14, 68: 16, 71: 18, 74: 14, 75: 14, 76: 14, 77: 12,
 	78: 14, 79: 12, 80: 18, 81: 16, 82: 16, 88: 16, 91: 12, 92: 12, 93: 14, 94: 16, 96: 12, 97: 12, 98: 18}
 
 ## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
