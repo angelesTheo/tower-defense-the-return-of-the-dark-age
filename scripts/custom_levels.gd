@@ -104,7 +104,8 @@ static func fill_waves(l: Dictionary, like: int) -> void:
 	for wave in many:
 		var groups := []
 		for g in wave:
-			groups.append([g["type"], mini(g["count"], MAX_COUNT), g["lane"]])
+			g["count"] = mini(g["count"], MAX_COUNT)
+			groups.append([g["type"], g["count"], g["lane"]])
 		waves.append(groups)
 	l["waves"] = waves
 	# Dans un niveau de joueur, chaque ennemi rapporte tout son or : une armée y paie bien plus
