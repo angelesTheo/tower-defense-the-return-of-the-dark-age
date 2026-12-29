@@ -301,11 +301,25 @@ static func _build_lakes(main, world: Node3D) -> void:
 		Kit.cyl(world, 1.0, 1.0, 0.012, center + Vector3(0, 0.002, 0), shallow, 32).scale = Vector3(rx, 1.0, rz)
 		var depths := Kit.cyl(world, 1.0, 1.0, 0.014, center + Vector3(0, 0.004, 0), deep, 32)
 		depths.scale = Vector3(rx * 0.8, 1.0, rz * 0.75)
+		_make_water(depths, [deep, shallow])
 		var n := int((rx + rz) * 5.0)
 		for a in n:
 			var ang := a * TAU / n
 			var rim := center + Vector3(cos(ang) * rx * 1.02, 0, sin(ang) * rz * 1.02)
 			Models.spawn(world, "forest/plant" if a % 3 == 0 else "td/detail-rocks", rim, ang, 0.55)
+
+
+## Reflets animés (texture Material Maker) sur une étendue d'eau.
+static func _make_water(surface: MeshInstance3D, wc: Array) -> void:
+	var key := ["eau", wc]
+	if not _recolored.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://assets/textures/eau.gdshader")
+		m.set_shader_parameter("deep", wc[0])
+		m.set_shader_parameter("light", wc[1])
+		m.set_shader_parameter("pattern", preload("res://assets/textures/eau.png"))
+		_recolored[key] = m
+	surface.material_override = _recolored[key]
 
 
 static func water_colors(main) -> Array:

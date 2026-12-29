@@ -487,6 +487,8 @@ func _die() -> void:
 	var aura := get_node_or_null("Aura")
 	if aura:
 		aura.queue_free()
+	if kind == "ram" or kind == "siege_tower":
+		_main.debris.planks(position)
 	var t := create_tween()
 	if _anim_player:
 		var death: String = SKINS[kind].get("death", "Death_A")
