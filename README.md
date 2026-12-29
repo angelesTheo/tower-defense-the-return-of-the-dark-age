@@ -323,6 +323,19 @@ type de tour, avec une seule vie, lancer les vagues en avance…). Un bandeau an
 obtenu, et l'écran « Succès » (accueil et carte) montre l'avancement de chacun. Le tout est
 sauvegardé avec la progression (`scripts/achievements.gd`, `user://progression.cfg`).
 
+## Version Windows (.exe)
+
+Le préréglage d'export **Windows** crée un seul fichier `.exe`, qui se lance sans installer Godot.
+Dans Godot : *Éditeur > Gérer les modèles d'exportation* (une fois), puis *Projet > Exporter… >
+Windows > Exporter le projet*. En ligne de commande, après avoir créé le dossier `export/windows/` :
+
+```
+godot --headless --path . --export-release "Windows" export/windows/TheReturnOfTheDarkAge.exe
+```
+
+Le fichier n'est pas signé : au premier lancement, Windows peut afficher un avertissement
+(*Informations complémentaires*, puis *Exécuter quand même*).
+
 ## Mettre en ligne (itch.io)
 
 Le projet contient un préréglage d'export **Web** (`export_presets.cfg`, sans threads, donc
