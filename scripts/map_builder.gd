@@ -150,7 +150,8 @@ static func _build_props(main, world: Node3D, outside: Dictionary) -> Dictionary
 				floors[t] = true
 		var node := add_prop(main, world, prop)
 		for t in tiles:
-			if not main.in_map(t):
+			# Un objet posé sur la route est traversé, par les ennemis comme par les villageois.
+			if not main.in_map(t) or main.path_tiles.has(t):
 				continue
 			if not Props.SMALL.has(prop[0]):
 				main.blocked[t] = true

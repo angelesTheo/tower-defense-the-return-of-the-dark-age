@@ -36,6 +36,7 @@ func _run() -> void:
 	_test_files_and_codes()
 	await _test_editor()
 	await _test_from_scratch()
+	await _test_villagers()
 	await _test_game()
 	_clean()
 	print("Terminé : %d vérifications, %d échec(s)" % [checks, failures])
@@ -382,6 +383,41 @@ func _test_layout(e) -> void:
 	e._forms.close()
 	for k in CustomLevels.MAX_GROUPS:
 		e.undo()
+
+
+## Les villageois vivent aussi sur une carte presque vide, même avec un mur posé devant la porte.
+func _test_villagers() -> void:
+	if not ClassDB.class_exists("BTPlayer"):
+		return
+	for props in [[], [["castle/wall", 1250, 550, 0, 100, 0], ["castle/tower-square", 1150, 450, 0, 100, 0]]]:
+		var l := CustomLevels.new_level()
+		l["castle"] = Vector2i(13, 4)
+		l["lanes"] = [[Vector2i(-1, 5), Vector2i(13, 5)]]
+		l["waves"] = [[["peasant", 3, 0]]]
+		l["props"] = props
+		CustomLevels.opened = l
+		var m = await _open("play")
+		m.auto_waves = false
+		var village = load("res://scripts/villagers/villagers.gd").new()
+		m.add_child(village)
+		village.setup(m)
+		var people: Array = village.get_children()
+		check(people.size() == village.COUNT and village.gate == m.tile_3d(Vector2i(12, 5)), "villageois à la porte")
+		var moved := false
+		var on_ground := true
+		for i in 600:
+			await process_frame
+			for v in people:
+				var t := Vector2i(floori(v.position.x), floori(v.position.z))
+				on_ground = on_ground and m.in_map(t) and not m.blocked.has(t)
+				moved = moved or v.position.distance_to(village.gate) > 1.0
+		check(moved and on_ground, "les villageois se promènent autour des objets posés")
+		m.start_next_wave()
+		for i in 500:
+			await process_frame
+		check(people.all(func(v): return not v.visible) or not m.wave_running, "les villageois s'abritent")
+		m.queue_free()
+		await process_frame
 
 
 ## Un niveau de joueur se joue, se gagne, et ne change rien à la campagne.
