@@ -12,7 +12,7 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 **En bref** : 100 niveaux, 8 tours à 3 niveaux chacune, 80 compétences, 10 types d'ennemis,
 300 étoiles et 41 succès à obtenir, une musique différente par niveau.
 
-**Sommaire** : [Lancer le jeu](#lancer-le-jeu) · [Comment jouer](#comment-jouer) ·
+**Sommaire** : [Lancer le jeu](#lancer-le-jeu) · [Comment jouer](#comment-jouer) · [Créer ses niveaux](#créer-ses-niveaux) ·
 [Organisation du code](#organisation-du-code) · [Graphismes](#graphismes) · [Musique](#musique) ·
 [Bruitages](#bruitages) · [Mettre en ligne](#mettre-en-ligne-itchio) · [Tests](#tests) ·
 [Équilibrage](#équilibrage)
@@ -25,7 +25,7 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ## Comment jouer
 
-La page d'accueil propose **Jouer** (carte de la campagne), **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
+La page d'accueil propose **Jouer** (carte de la campagne), **Mes niveaux** (créer et partager ses propres niveaux), **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
 lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autre.
 
 | Action | Souris | Clavier |
@@ -178,6 +178,32 @@ hommes d'armes, éclaireurs et le Seigneur (mage squelette géant), et
 [chevalier animé de Quaternius](https://quaternius.itch.io/lowpoly-animated-knight), assombri,
 pour les chevaliers noirs (tous deux CC0).
 
+## Créer ses niveaux
+
+Accueil > **Mes niveaux** > **Créer un niveau** ouvre l'éditeur, directement sur la carte 3D.
+
+![Éditeur de niveaux](docs/editeur.png)
+
+| Outil | Utilisation |
+| --- | --- |
+| Route | Cliquer sur un bord (gauche, haut ou bas), puis de virage en virage jusqu'au château, ou glisser. Finir sur une autre route la rejoint. Jusqu'à 4 routes. |
+| Château | Cliquer pour le déplacer : les routes s'y raccordent. |
+| Rivière | D'un bord à un autre ; un pont se crée là où elle croise une route tout droit. |
+| Lac | Cliquer, ou glisser pour l'agrandir. |
+| Décor | 30 scènes à poser, ou **Décor automatique**. |
+| Gomme | Retire la route, la rivière, le lac ou le décor visé. |
+
+- **Paysage** : un des 10 de la campagne, avec sa lumière et sa musique.
+- **Vagues** : jusqu'à 20 vagues de 6 groupes (type d'ennemi, nombre, route suivie). **Remplir**
+  reprend les vagues, l'or et la résistance d'un niveau de la campagne, adaptés à la carte dessinée.
+- **Réglages** : nom de l'auteur, récit, or, vies, résistance des ennemis et tours permises.
+- `Ctrl+Z` / `Ctrl+Y` annulent et rétablissent ; clic droit ou `Échap` abandonne un tracé en cours.
+- Tout est enregistré à chaque modification (un fichier par niveau dans `user://niveaux/`).
+- **Partager** donne un code à envoyer ; l'autre joueur le colle avec **Coller un code**.
+
+Un niveau de joueur a ses propres étoiles, remises à zéro quand on le modifie. Il ne compte ni pour
+les étoiles de la campagne, ni pour les succès ; les compétences achetées y restent actives.
+
 ## Organisation du code
 
 - `scripts/skills.gd` : arbre de compétences (80 compétences) et niveau de déblocage des tours.
@@ -185,6 +211,10 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
 - `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
+- `scripts/custom_levels.gd` : niveaux des joueurs (format, règles de dessin, fichiers, codes de partage).
+- `scripts/level_editor.gd`, `scripts/level_editor_forms.gd` : éditeur de niveaux (carte ; vagues et réglages).
+- `scripts/my_levels.gd` : écran « Mes niveaux ».
+- `scripts/tower_text.gd` : texte des statistiques d'une tour.
 - `scripts/defeat_tips.gd` : indices de l'écran de défaite ; `scripts/star_row.gd` : rangée d'étoiles.
 - `scripts/ui_skin.gd` : habillage de l'interface (cadres du pack Kenney Fantasy UI Borders).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
@@ -199,6 +229,7 @@ pour les chevaliers noirs (tous deux CC0).
 - `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
 - `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
+- `tests/editor_test.gd` : vérifie l'éditeur, l'enregistrement et le partage des niveaux de joueurs.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
 - `tests/stars.gd` : vérifie que les 3 étoiles sont accessibles, niveau par niveau
@@ -327,6 +358,15 @@ sauvegarde sur disque, et effets en partie (prix, portée, ralentissement, criti
 étourdissement et immunité, volée, poison, corrosion, contagion, onde de choc), ainsi que les
 nouvelles tours et ennemis (spectres et dégâts magiques, rebonds de l'éclair, étendard,
 cible prioritaire du trébuchet, morts relevés par le nécromancien, soldats de la tour de siège).
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/editor_test.gd
+```
+
+Vérifie les niveaux de joueurs : les 100 cartes de la campagne respectent les règles de l'éditeur,
+le château se déplace partout sans casser une route, un niveau relu (fichier ou code) est identique,
+un code abîmé est refusé, chaque outil de l'éditeur fonctionne, et le niveau d'exemple est gagnable
+sans rien changer à la campagne.
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4

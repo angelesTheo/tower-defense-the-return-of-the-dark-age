@@ -640,6 +640,9 @@ const NEW_ENEMIES := ["spectre", "siege_tower", "necromancer", "champion"]
 ## Niveau choisi pour la prochaine partie (0 à 99).
 static var current := 0
 
+## Niveau créé par un joueur (voir custom_levels.gd), joué à la place du niveau de la campagne.
+static var custom := {}
+
 static var _cache := {}
 
 ## Tests automatiques : niveaux considérés comme terminés (voir Achievements.sandbox).
@@ -662,6 +665,11 @@ static func is_chapter_end(i: int) -> bool:
 	return i % LEVELS_PER_CHAPTER == LEVELS_PER_CHAPTER - 1
 
 
+## Niveau de la prochaine partie : celui d'un joueur, sinon celui de la campagne.
+static func to_play() -> Dictionary:
+	return get_level(current) if custom.is_empty() else custom
+
+
 ## Toutes les données d'un niveau : titre, récit, chemin, château, vagues, or, musique.
 static func get_level(i: int) -> Dictionary:
 	if _cache.has(i):
@@ -670,16 +678,6 @@ static func get_level(i: int) -> Dictionary:
 	rng.seed = 7919 * (i + 1)
 	var layout: Dictionary = LAYOUTS[i]
 	var lanes: Array = layout["lanes"]
-	# Plus le chemin est court, moins les tours ont de temps : les vagues s'allègent.
-	# On compte la longueur moyenne des voies et celle de la plus courte : une entrée
-	# très proche du château laisse peu de temps aux tours.
-	var total := 0
-	var shortest := 999
-	for lane in lanes:
-		total += _lane_length(lane)
-		shortest = mini(shortest, _lane_length(lane))
-	var eff := (float(total) / lanes.size() + shortest) * 0.5
-	var reach := clampf(eff / 38.0, 0.45, 1.15) * pow(0.88, lanes.size() - 1)
 	var lvl := {
 		"index": i,
 		"chapter": chapter_of(i),
@@ -691,20 +689,42 @@ static func get_level(i: int) -> Dictionary:
 		"castle": Rect2i(layout["castle"], Vector2i(2, 2)),
 		"rivers": layout["rivers"],
 		"lakes": layout["lakes"],
-		"water": _water(layout),
+		"water": water_tiles(layout),
 		"decor": layout["decor"],
-		"waves": _make_waves(i, rng, lanes.size(), reach),
-		# Chaque entrée de plus demande des tours de plus : un peu d'or en renfort.
-		"gold": GameData.START_GOLD + 30 * mini(chapter_of(i),
-				5) + 25 * (lanes.size() - 1) + ((60 + 40 * mini(chapter_of(i), 5)) if is_chapter_end(i) else 0),
+		"waves": make_waves(i, rng, lanes.size(), reach(lanes)),
+		"gold": start_gold(i, lanes.size()),
 		"lives": GameData.START_LIVES,
 		"star_lives": THREE_STARS_LIVES.get(i, GameData.START_LIVES),
 		"hp_mult": HP_SCALE[i],
-		"music": "res://assets/audio/niveau_%02d.ogg" % (i + 1),
+		"music": music_path(i),
 		"seed": 1347 + i * 31,
 	}
 	_cache[i] = lvl
 	return lvl
+
+
+## Or de départ. Chaque entrée de plus demande des tours de plus : un peu d'or en renfort.
+static func start_gold(i: int, n_lanes: int) -> int:
+	return GameData.START_GOLD + 30 * mini(chapter_of(i), 5) + 25 * (n_lanes - 1) \
+			+ ((60 + 40 * mini(chapter_of(i), 5)) if is_chapter_end(i) else 0)
+
+
+static func music_path(i: int) -> String:
+	return "res://assets/audio/niveau_%02d.ogg" % (i + 1)
+
+
+## Poids des vagues selon les voies.
+static func reach(lanes: Array) -> float:
+	# Plus le chemin est court, moins les tours ont de temps : les vagues s'allègent.
+	# On compte la longueur moyenne des voies et celle de la plus courte : une entrée
+	# très proche du château laisse peu de temps aux tours.
+	var total := 0
+	var shortest := 999
+	for lane in lanes:
+		total += _lane_length(lane)
+		shortest = mini(shortest, _lane_length(lane))
+	var eff := (float(total) / lanes.size() + shortest) * 0.5
+	return clampf(eff / 38.0, 0.45, 1.15) * pow(0.88, lanes.size() - 1)
 
 
 ## Longueur sur la carte (en cases) d'une voie.
@@ -716,7 +736,7 @@ static func _lane_length(pts: Array) -> int:
 
 
 ## Cases d'eau : rivières (sauf sous les ponts) et lacs, sur la carte.
-static func _water(layout: Dictionary) -> Array:
+static func water_tiles(layout: Dictionary) -> Array:
 	var path := {}
 	for lane in layout["lanes"]:
 		for t in polyline_tiles(lane):
@@ -749,14 +769,14 @@ static func polyline_tiles(pts: Array) -> Array:
 
 ## Vagues : un budget de puissance qui grandit avec la vague et le niveau,
 ## réparti entre les ennemis déjà apparus dans la campagne.
-static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach: float) -> Array:
+static func make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, length_factor: float) -> Array:
 	var local := i % LEVELS_PER_CHAPTER
 	var n := 6 + int(local / 3.0) + mini(chapter_of(i), 4)
 	var featured := ""
 	for e in NEW_ENEMIES:
 		if chapter_of(UNLOCK[e]) == chapter_of(i) and i >= UNLOCK[e]:
 			featured = e
-	var base := (7.0 + 0.03 * i) * reach
+	var base := (7.0 + 0.03 * i) * length_factor
 	var tiers := ["peasant", "soldier", "rider", "knight", "ram"]
 	var waves: Array = []
 	for w in n:
@@ -827,6 +847,18 @@ static func _make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, reach:
 			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1),
 					"hp": 0.6})
 	return waves
+
+
+## Nom complet d'un niveau : « Niveau 4 · Le gué », ou seulement le titre d'un niveau de joueur.
+static func full_name(lv: Dictionary, sep: String) -> String:
+	return lv["title"] if lv.has("custom") else "Niveau %d%s%s" % [lv["index"] + 1, sep, lv["title"]]
+
+
+## Ce qu'il faut réussir pour les 3 étoiles, affiché avant le niveau et après une victoire.
+static func three_stars_goal(lv: Dictionary) -> String:
+	if lv["star_lives"] >= lv["lives"]:
+		return "3 étoiles : ne perdre aucune vie."
+	return "3 étoiles : garder au moins %d vies sur %d." % [lv["star_lives"], lv["lives"]]
 
 
 # --- Progression sauvegardée ------------------------------------------------
