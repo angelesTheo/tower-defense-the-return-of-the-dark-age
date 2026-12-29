@@ -137,6 +137,7 @@ var villagers
 
 var _spawn_queue: Array = []
 var _wave_time := 0.0
+var _bounty_rest := 0.0
 var _env: Environment
 var _sun: DirectionalLight3D
 var _world: Node3D
@@ -720,9 +721,14 @@ func _end_wave() -> void:
 
 func _on_enemy_died(e) -> void:
 	enemies.erase(e)
-	gold += e.reward
-	_notify(Achievements.add("kills") + Achievements.add("kills_" + e.kind) + Achievements.add("gold", e.reward))
-	spawn_effect("coin", e.wpos, e.reward)
+	# Dans les armées, chaque ennemi rapporte moins : les fractions de pièce s'additionnent.
+	_bounty_rest += e.reward * level.get("bounty", 1.0)
+	var pay := int(_bounty_rest + 0.001)
+	_bounty_rest -= pay
+	gold += pay
+	_notify(Achievements.add("kills") + Achievements.add("kills_" + e.kind) + Achievements.add("gold", pay))
+	if pay > 0:
+		spawn_effect("coin", e.wpos, pay)
 	state_changed.emit()
 
 

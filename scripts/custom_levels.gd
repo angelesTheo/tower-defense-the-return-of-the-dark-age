@@ -99,13 +99,18 @@ static func fill_waves(l: Dictionary, like: int) -> void:
 	rng.seed = l["seed"] + like
 	var reach := 1.0 if lanes.is_empty() else Levels.reach(lanes)
 	var waves := []
-	for wave in Levels.make_waves(like, rng, maxi(1, lanes.size()), reach):
+	var few := Levels.make_waves(like, rng, maxi(1, lanes.size()), reach)
+	var many := Levels.crowd_waves(like, few, maxi(1, lanes.size()))
+	for wave in many:
 		var groups := []
 		for g in wave:
 			groups.append([g["type"], mini(g["count"], MAX_COUNT), g["lane"]])
 		waves.append(groups)
 	l["waves"] = waves
-	l["hp"] = int(round(Levels.HP_SCALE[like] * 100.0))
+	# Dans un niveau de joueur, chaque ennemi rapporte tout son or : une armée y paie bien plus
+	# de tours que dans la campagne, alors ses soldats résistent mieux.
+	l["hp"] = clampi(int(round(Levels.HP_SCALE[like] / Levels.bounty(few, many) * 100.0)),
+			LIMITS["hp"][0], LIMITS["hp"][1])
 	l["gold"] = Levels.start_gold(like, maxi(1, lanes.size()))
 
 
