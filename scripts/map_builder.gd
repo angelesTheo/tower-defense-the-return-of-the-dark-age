@@ -507,6 +507,8 @@ static func _build_ground_and_scatter(main, world: Node3D, rng: RandomNumberGene
 ## plateau, "out" vers l'extérieur, "side" le long du bord. Vide pour une entrée
 ## au sud (premier plan de la caméra) : pas de camp.
 static func _camp_frame(main) -> Dictionary:
+	if main.level["lanes"].is_empty():
+		return {}
 	var entry: Vector2i = main.level["lanes"][0][0]
 	var d: Vector2i = main.entry_dir(entry)
 	if d.y > 0:
@@ -589,9 +591,10 @@ static func _build_castle(main, world: Node3D) -> void:
 	var shift: Vector2 = main.castle_shift()
 	pivot.position = Vector3(c.position.x + c.size.x / 2.0 + shift.x, 0.2, c.position.y + c.size.y / 2.0 + shift.y)
 	# Sens d'arrivée de la première voie : la porte lui fait face.
-	var lane: Array = main.level["lanes"][0]
-	var d: Vector2i = lane[lane.size() - 1] - lane[lane.size() - 2]
-	d = Vector2i(signi(d.x), signi(d.y))
+	var d := Vector2i(1, 0)
+	if not main.level["lanes"].is_empty():
+		var lane: Array = main.level["lanes"][0]
+		d = (lane[lane.size() - 1] - lane[lane.size() - 2]).sign()
 	pivot.rotation.y = atan2(float(-d.y), float(d.x))
 	world.add_child(pivot)
 	var center := Vector3.ZERO

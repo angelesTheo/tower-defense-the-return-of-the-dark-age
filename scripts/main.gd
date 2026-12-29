@@ -19,6 +19,7 @@ const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const CustomLevels := preload("res://scripts/custom_levels.gd")
 const Skills := preload("res://scripts/skills.gd")
 const AmbientScript := preload("res://scripts/ambient.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
@@ -77,6 +78,9 @@ const MOODS := {
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
 
+## Éditeur de niveaux ouvert (level_editor.gd) : la carte s'affiche, mais la partie ne tourne pas.
+var editing := false
+
 ## Données du niveau en cours (chemin, château, vagues, chapitre…), voir levels.gd.
 var level: Dictionary = {}
 var gold := 0
@@ -127,6 +131,10 @@ var sfx
 
 var _spawn_queue: Array = []
 var _wave_time := 0.0
+var _env: Environment
+var _sun: DirectionalLight3D
+var _world: Node3D
+var _ambients: Node3D
 var _units: Node3D
 var _fx: Node3D
 var _cursor: MeshInstance3D
@@ -147,16 +155,15 @@ var _hint_t := 0.0
 
 
 func _ready() -> void:
-	level = Levels.get_level(Levels.current)
+	editing = HudScript.start_mode == "editor"
+	level = Levels.to_play()
+	Achievements.counting = not level.has("custom")
 	gold = level["gold"]
 	lives = level["lives"]
 	_setup_scene()
-	_build_path()
-	var world := Node3D.new()
-	world.name = "World"
-	add_child(world)
-	MapBuilder.build(self, world)
-	_preload_enemies()
+	build_world()
+	if not editing:
+		_preload_enemies()
 	_units = Node3D.new()
 	_fx = Node3D.new()
 	add_child(_units)
@@ -170,8 +177,27 @@ func _ready() -> void:
 	state_changed.emit()
 
 
-func _setup_scene() -> void:
-	var env := Environment.new()
+## Construit la carte du niveau. L'éditeur rappelle cette fonction après chaque modification.
+func build_world() -> void:
+	for old in [_world, _ambients]:
+		if old:
+			remove_child(old)
+			old.queue_free()
+	for d in [path_tiles, path_links, water, blocked, tile_decor]:
+		d.clear()
+	lanes.clear()
+	_spinners.clear()
+	_world = Node3D.new()
+	_world.name = "World"
+	add_child(_world)
+	_ambients = Node3D.new()
+	add_child(_ambients)
+	_build_path()
+	MapBuilder.build(self, _world)
+
+
+## Ciel et lumière du paysage.
+func apply_mood() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	var mood: Dictionary = MOODS.get(level["theme"], MOODS["forest"])
 	sky_mat.sky_top_color = mood["sky_top"]
@@ -180,12 +206,19 @@ func _setup_scene() -> void:
 	sky_mat.ground_bottom_color = mood["sky_bottom"]
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	_env.sky = sky
+	_env.ambient_light_color = mood["ambient"]
+	_env.ambient_light_energy = mood["ambient_energy"]
+	_sun.light_energy = mood["sun_energy"]
+	_sun.light_color = mood["sun"]
+
+
+func _setup_scene() -> void:
+	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_SKY
-	env.sky = sky
 	# Lumière ambiante neutre et tonemap linéaire : on garde les couleurs d'origine des modèles.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = mood["ambient"]
-	env.ambient_light_energy = mood["ambient_energy"]
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -193,12 +226,12 @@ func _setup_scene() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -38, 0)
-	sun.light_energy = mood["sun_energy"]
-	sun.light_color = mood["sun"]
 	# Pas d'ombres temps réel (grain sur certaines cartes graphiques) :
 	# tours et ennemis ont une ombre "pastille" nette à la place.
 	sun.shadow_enabled = false
 	add_child(sun)
+	_sun = sun
+	apply_mood()
 
 	camera = Camera3D.new()
 	camera.fov = 34.0
@@ -278,7 +311,7 @@ func _build_path() -> void:
 			if k > 0:
 				_link(tiles[k - 1], tiles[k])
 		lanes.append(lane)
-	path_points = lanes[0]
+	path_points = PackedVector2Array() if lanes.is_empty() else lanes[0]
 	for t in level["water"]:
 		water[t] = true
 		blocked[t] = true
@@ -298,6 +331,9 @@ func _build_path() -> void:
 ## Décalage (en cases) du château par rapport au centre de ses 2x2 cases, pour que
 ## sa porte soit dans l'axe de la case où arrive la première voie.
 func castle_shift() -> Vector2:
+	# L'éditeur peut afficher une carte sans aucune route.
+	if level["lanes"].is_empty():
+		return Vector2.ZERO
 	var c: Rect2i = level["castle"]
 	var lane: Array = level["lanes"][0]
 	var e: Vector2i = lane[lane.size() - 1]
@@ -387,7 +423,7 @@ func _update_indicators() -> void:
 	_range_disc.visible = false
 	_range_ring.visible = false
 	_cursor.visible = false
-	if game_over:
+	if game_over or editing:
 		return
 	_update_ghost()
 	if is_instance_valid(selected_tower):
@@ -456,6 +492,9 @@ func _tint_ghost(node: Node, tint: Color) -> void:
 ## Une tour est disponible à partir du niveau où elle se débloque (ou si on a déjà
 ## dépassé ce niveau dans la campagne, ou en mode admin).
 func tower_available(kind: String) -> bool:
+	# Dans un niveau de joueur, c'est son créateur qui choisit les tours.
+	if level.has("towers"):
+		return level["towers"].has(kind)
 	var u: int = Skills.TOWER_UNLOCK[kind]
 	# Seul le niveau joué compte (même en rejouant un ancien niveau), pour que
 	# chaque tour arrive avec l'ennemi qui la rend nécessaire.
@@ -603,6 +642,8 @@ func _process(delta: float) -> void:
 		if is_instance_valid(s[0]):
 			s[0].rotate_object_local(s[1], s[2] * delta)
 	_update_hover()
+	if editing:
+		return
 	if _hint and _hint.visible:
 		_hint_t += delta
 		(_hint.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.4 * absf(sin(_hint_t * 4.0))
@@ -680,7 +721,10 @@ func _finish(won: bool) -> void:
 	game_over = true
 	final_gold = gold
 	victory = won
-	if won:
+	if won and level.has("custom"):
+		if not Achievements.is_admin():
+			CustomLevels.record_win(level["custom"], Achievements.stars_for(lives, level["lives"], level["star_lives"]))
+	elif won:
 		Levels.mark_won(level["index"])
 		_notify(Achievements.level_won({"lives": lives, "max_lives": int(level["lives"]),
 			"star_lives": int(level["star_lives"]), "level": int(level["index"]),
@@ -789,7 +833,7 @@ func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce
 func add_ambient(kind: String, pos: Vector3) -> void:
 	var a = AmbientScript.new()
 	a.position = pos
-	add_child(a)
+	_ambients.add_child(a)
 	a.setup(kind)
 
 
@@ -805,7 +849,7 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 # --- Entrées -----------------------------------------------------------------
 
 ## Case du terrain sous la souris (rayon de la caméra contre le plan du sol).
-func _mouse_tile() -> Vector2i:
+func mouse_tile() -> Vector2i:
 	var mp := get_viewport().get_mouse_position()
 	var origin := camera.project_ray_origin(mp)
 	var dir := camera.project_ray_normal(mp)
@@ -821,18 +865,18 @@ func _mouse_tile() -> Vector2i:
 func _update_hover() -> void:
 	if camera == null:
 		return
-	var t := _mouse_tile()
+	var t := mouse_tile()
 	if t != hover_tile:
 		hover_tile = t
 		_update_indicators()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if game_over:
+	if game_over or editing:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			var t := _mouse_tile()
+			var t := mouse_tile()
 			if build_kind != "":
 				if not in_map(t):
 					return

@@ -12,6 +12,10 @@ const Achievements := preload("res://scripts/achievements.gd")
 const StarRow := preload("res://scripts/star_row.gd")
 const Skills := preload("res://scripts/skills.gd")
 const DefeatTips := preload("res://scripts/defeat_tips.gd")
+const TowerText := preload("res://scripts/tower_text.gd")
+const CustomLevels := preload("res://scripts/custom_levels.gd")
+const MyLevelsScript := preload("res://scripts/my_levels.gd")
+const LevelEditorScript := preload("res://scripts/level_editor.gd")
 const MUSIC_PATH := "res://assets/audio/ambiance.ogg"
 
 ## Volume de la musique au maximum du curseur.
@@ -39,7 +43,8 @@ const TOWER_COLORS := {"pikemen": Color(0.45, 0.6, 0.95), "archer": Color(0.55, 
 
 ## Ce qu'affiche la scène au prochain chargement : "" (accueil), "brief" (récit du
 ## niveau), "play" (partie directe, après « Rejouer »), "map" (carte des niveaux),
-## "tutorial" (premier niveau avec le tutoriel).
+## "tutorial" (premier niveau avec le tutoriel), "custom" (niveaux du joueur),
+## "editor" (éditeur de niveaux).
 static var start_mode := ""
 
 ## Vitesse choisie par le joueur, reprise au niveau suivant (jusqu'à la fermeture du jeu).
@@ -106,6 +111,10 @@ var _pause_overlay: Control
 var _new_tower_overlay: Control
 var _pause_info: Label
 
+## Écran « Mes niveaux » et éditeur de niveaux.
+var _my_levels: Control
+var _editor: Control
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -137,6 +146,13 @@ func _ready() -> void:
 		Engine.time_scale = chosen_speed
 	elif mode == "tutorial":
 		_start_game(true)
+	elif mode == "custom":
+		_show_my_levels()
+	elif mode == "editor":
+		_play_track(MUSIC_PATH)
+		_editor = LevelEditorScript.new()
+		_editor.setup(main, self)
+		add_child(_editor)
 	else:
 		_intro_overlay.visible = true
 		get_tree().paused = true
@@ -146,7 +162,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	# Sur la page d'accueil, la caméra balaie doucement la carte.
-	_panel.visible = not _menu_open()
+	_panel.visible = not _menu_open() and _editor == null
 	_preview.visible = _panel.visible and not main.game_over and main.wave_index < main.total_waves()
 	if _menu_open():
 		_title_time += delta
@@ -538,7 +554,7 @@ func _show_admin() -> void:
 
 func _update_countdown() -> void:
 	var t: float = main.wave_countdown
-	var shown: bool = not _menu_open() and not main.game_over and not main.wave_running \
+	var shown: bool = _panel.visible and not main.game_over and not main.wave_running \
 		and main.can_start_wave() and main.auto_waves_active() and t <= 5.0
 	_countdown.visible = shown
 	if _wave_button and not main.wave_running and main.can_start_wave():
@@ -740,8 +756,8 @@ func _build_pause() -> Control:
 	_pause_info = _label("", 16, Color(0.85, 0.8, 0.72))
 	_pause_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_pause_info)
-	var entries := [["Reprendre", _toggle_pause, true], ["Recommencer le niveau", _replay, false],
-		["Carte des niveaux", _goto_map, false], ["Menu principal", _goto_home, false]]
+	var entries := [["Reprendre", _toggle_pause, true], ["Recommencer le niveau", _replay, false]]
+	entries += _exit_buttons() + [["Menu principal", _goto_home, false]]
 	for e in entries:
 		var b := _button(e[0], e[1])
 		b.custom_minimum_size = Vector2(340, 48 if e[2] else 42)
@@ -801,6 +817,7 @@ func _show_new_tower() -> bool:
 
 
 func _goto_home() -> void:
+	Levels.custom = {}
 	start_mode = ""
 	main.restart()
 
@@ -832,9 +849,9 @@ func _build_intro() -> Control:
 	root.add_child(veil)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(90, 50)
+	vb.position = Vector2(90, 34)
 	vb.custom_minimum_size = Vector2(520, 0)
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	root.add_child(vb)
 	vb.add_child(_label("TOWER DEFENSE MÉDIÉVAL", 16, Color(0.75, 0.68, 0.85)))
 	var t := _label("The Return of\nthe Dark Age", 60, GOLD)
@@ -852,8 +869,8 @@ func _build_intro() -> Control:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
-	var entries := [["Jouer", _show_map, 54, 24], ["Tutoriel", _start_tutorial, 44, 19],
-			["Succès", _show_achievements, 40, 17]]
+	var entries := [["Jouer", _show_map, 54, 24], ["Mes niveaux", _show_my_levels, 42, 19],
+			["Tutoriel", _start_tutorial, 40, 17], ["Succès", _show_achievements, 40, 17]]
 	# Dans un navigateur, quitter ne ferait rien : on ferme simplement l'onglet.
 	if not OS.has_feature("web"):
 		entries.append(["Quitter", get_tree().quit.bind(0), 40, 17])
@@ -1019,7 +1036,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE and not get_tree().paused \
 				and (main.build_kind != "" or main.selected_tower != null):
 			return
-		if main.game_over or _menu_open() or _end_overlay.visible:
+		if main.game_over or main.editing or _menu_open() or _end_overlay.visible:
 			return
 		_toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -1030,6 +1047,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Le tutoriel se joue toujours sur le premier niveau.
 func _start_tutorial() -> void:
 	if main.level["index"] != 0:
+		Levels.custom = {}
 		Levels.current = 0
 		start_mode = "tutorial"
 		main.restart()
@@ -1070,7 +1088,7 @@ func _toggle_pause() -> void:
 	_pause_overlay.visible = get_tree().paused
 	if _pause_overlay.visible:
 		var lv: Dictionary = main.level
-		_pause_info.text = "Niveau %d · %s\nVague %d / %d · %d vies" % [lv["index"] + 1, lv["title"],
+		_pause_info.text = "%s\nVague %d / %d · %d vies" % [Levels.full_name(lv, " · "),
 			main.wave_index, main.total_waves(), main.lives]
 	refresh()
 
@@ -1091,10 +1109,10 @@ func show_end(won: bool) -> void:
 		_end_stars.add_child(StarRow.new().setup(stars, Achievements.MAX_STARS, 46))
 		_end_title.text = "Victoire !"
 		_end_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-		var txt := "Niveau %d, %s : le château tient bon.\nVies restantes : %d / %d" % [i + 1, lv["title"], main.lives,
+		var txt := "%s : le château tient bon.\nVies restantes : %d / %d" % [Levels.full_name(lv, ", "), main.lives,
 				lv["lives"]]
 		if stars < Achievements.MAX_STARS:
-			txt += "\n" + _three_stars_goal(lv)
+			txt += "\n" + Levels.three_stars_goal(lv)
 		if Levels.is_chapter_end(i):
 			var ch: int = lv["chapter"]
 			txt += "\n\nFin du chapitre %d · %s\n%s" % [ch + 1, Levels.CHAPTERS[ch]["title"],
@@ -1104,16 +1122,16 @@ func show_end(won: bool) -> void:
 		if Achievements.is_admin():
 			txt += "\n\nMode admin : cette victoire n'est pas enregistrée."
 		_end_text.text = txt + _achievements_text()
-		if i + 1 < Levels.count():
+		if i + 1 < Levels.count() and not lv.has("custom"):
 			buttons.append(["Niveau suivant", _next_level, true])
-		buttons.append(["Rejouer", _replay, false])
+		buttons.append(["Rejouer", _replay, lv.has("custom")])
 	else:
 		_end_title.text = "Défaite"
 		_end_title.add_theme_color_override("font_color", Color(0.9, 0.3, 0.25))
 		_end_text.text = "Le château est tombé à la vague %d sur %d.\n" % [main.wave_index, main.total_waves()] \
 				+ DefeatTips.text(main.leaks, main.final_gold) + _achievements_text()
 		buttons.append(["Réessayer", _replay, true])
-	buttons.append(["Carte des niveaux", _goto_map, false])
+	buttons += _exit_buttons()
 	for e in buttons:
 		var b := _button(e[0], e[1])
 		b.custom_minimum_size = Vector2(220, 48)
@@ -1122,11 +1140,11 @@ func show_end(won: bool) -> void:
 		_end_buttons.add_child(b)
 
 
-## Ce qu'il faut réussir pour les 3 étoiles, affiché avant le niveau et après une victoire.
-func _three_stars_goal(lv: Dictionary) -> String:
-	if lv["star_lives"] >= lv["lives"]:
-		return "3 étoiles : ne perdre aucune vie."
-	return "3 étoiles : garder au moins %d vies sur %d." % [lv["star_lives"], lv["lives"]]
+## Où aller en quittant la partie : la carte de la campagne, ou les niveaux du joueur.
+func _exit_buttons() -> Array:
+	if main.level.has("custom"):
+		return [["Modifier ce niveau", open_custom.bind("editor"), false], ["Mes niveaux", _goto_my_levels, false]]
+	return [["Carte des niveaux", _goto_map, false]]
 
 
 func _achievements_text() -> String:
@@ -1142,7 +1160,9 @@ func refresh() -> void:
 	_refresh_wave_preview()
 	_gold_label.text = "Or : %d" % main.gold
 	_lives_label.text = "Vies : %d" % main.lives
-	_wave_label.text = "Niveau %d · Vague %d/%d" % [main.level["index"] + 1, main.wave_index, main.total_waves()]
+	_wave_label.text = "Vague %d/%d" % [main.wave_index, main.total_waves()]
+	if not main.level.has("custom"):
+		_wave_label.text = "Niveau %d · %s" % [main.level["index"] + 1, _wave_label.text]
 	for kind in _tower_buttons:
 		var b: Button = _tower_buttons[kind]
 		# Prix et disponibilité suivent les compétences achetées et le mode admin.
@@ -1154,7 +1174,7 @@ func refresh() -> void:
 	if is_instance_valid(tw):
 		var s: Dictionary = tw.stats()
 		_info_title.text = "%s — niv. %d/%d" % [tw.display_name(), tw.level + 1, tw.max_level() + 1]
-		_info_text.text = _stats_text(s, Skills.stats(tw.kind, tw.level + 1) if tw.can_upgrade() else {})
+		_info_text.text = TowerText.stats(s, Skills.stats(tw.kind, tw.level + 1) if tw.can_upgrade() else {})
 		_upgrade_button.visible = true
 		_sell_button.visible = true
 		if tw.can_upgrade():
@@ -1173,7 +1193,7 @@ func refresh() -> void:
 	elif main.build_kind != "":
 		var d: Dictionary = GameData.TOWERS[main.build_kind]
 		_info_title.text = d["name"]
-		_info_text.text = d["desc"] + "\n" + _stats_text(Skills.stats(main.build_kind, 0))
+		_info_text.text = d["desc"] + "\n" + TowerText.stats(Skills.stats(main.build_kind, 0))
 		_upgrade_button.visible = false
 		_target_button.visible = false
 		_sell_button.visible = false
@@ -1198,55 +1218,13 @@ func _tower_button_text(kind: String) -> String:
 	return "%d %s %d" % [GameData.TOWER_ORDER.find(kind) + 1, SHORT_NAMES[kind], Skills.cost(kind)]
 
 
-## Statistiques d'une tour. Avec "next" (celles du niveau suivant), chaque valeur qui change
-## s'affiche « avant → après » : on voit ce qu'apporte l'amélioration avant de la payer.
-func _stats_text(s: Dictionary, next := {}) -> String:
-	if s.has("aura_dmg"):
-		return "Ne tire pas : renforce les tours proches\nDégâts : +%s %%\nArmure ignorée : +%s %%\nPortée : %s" % [
-				_gain(s, next, "aura_dmg", "%d", 100.0), _gain(s, next, "aura_pierce", "%d", 100.0),
-				_gain(s, next, "range")]
-	if s.has("poison_time"):
-		return "Poison : %s/s\nDurée : %s s\nPortée : %s\nCadence : %s s\nZone : %s\nArmure rongée : %s %%" % [
-				_gain(s, next, "damage"), _gain(s, next, "poison_time", "%.1f"), _gain(s, next, "range"),
-				_gain(s, next, "rate", "%.2f"), _gain(s, next, "splash"),
-				_gain(s, next, "melt", "%d", 100.0)]
-	# Avec les flèches, dégâts et portée ne tiennent plus sur la même ligne.
-	var t := "Dégâts : %s%sPortée : %s\nCadence : %s s" % [_gain(s, next, "damage"), "   " if next.is_empty() else "\n",
-			_gain(s, next, "range"), _gain(s, next, "rate", "%.2f")]
-	if s.has("splash"):
-		t += "\nZone : %s" % _gain(s, next, "splash")
-	if s.has("slow"):
-		t += "\nRalentit à %s %% (%s s)" % [_gain(s, next, "slow", "%d", 100.0),
-				_gain(s, next, "slow_time", "%.1f")]
-	if s.has("chain"):
-		t += "\nRebonds : %s (%d %% de force)" % [_gain(s, next, "chain"), int(round(s["falloff"] * 100))]
-	if s.get("frost", 0.0) > 0.0:
-		t += "\nGivre : ralentit de %d %%" % int(round(s["frost"] * 100))
-	if s.get("crit", 0.0) > 0.0:
-		t += "\nCritique : %d %%" % int(round(s["crit"] * 100))
-	if s.get("stun", 0.0) > 0.0:
-		t += "\nÉtourdit : %d %%" % int(round(s["stun"] * 100))
-	return t
-
-
-## Valeur d'une statistique, suivie de « → valeur au niveau suivant » si elle change.
-func _gain(s: Dictionary, next: Dictionary, key: String, format := "%d", factor := 1.0) -> String:
-	var values := []
-	for d in [s, next]:
-		if d.has(key):
-			var v: float = d[key] * factor
-			values.append(format % (roundi(v) if format == "%d" else v))
-	if values.size() == 2 and values[0] != values[1]:
-		return "%s → %s" % values
-	return values[0]
-
-
 # --- Campagne : carte des niveaux et récit avant chaque niveau ------------
 
 func _menu_open() -> bool:
 	return _intro_overlay.visible or _map_overlay.visible or _brief_overlay.visible \
 		or (_ach_overlay != null and _ach_overlay.visible) \
 		or (_skills_overlay != null and _skills_overlay.visible) \
+		or (_my_levels != null and _my_levels.visible) \
 		or (_admin_overlay != null and _admin_overlay.visible) \
 		or (_new_tower_overlay != null and is_instance_valid(_new_tower_overlay))
 
@@ -1408,6 +1386,7 @@ func _choose_level(i: int) -> void:
 		_map_overlay.visible = false
 		_show_brief()
 		return
+	Levels.custom = {}
 	Levels.current = i
 	start_mode = "brief"
 	main.restart()
@@ -1428,22 +1407,26 @@ func _build_brief() -> Control:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	card.add_child(vb)
-	vb.add_child(_label("Chapitre %d · %s" % [ch + 1, Levels.CHAPTERS[ch]["title"]], 16, CHAPTER_COLORS[ch]))
+	var over := "Chapitre %d · %s" % [ch + 1, Levels.CHAPTERS[ch]["title"]]
+	if lv.has("custom"):
+		over = "Niveau de joueur" + (" · par " + lv["author"] if lv["author"] != "" else "")
+	vb.add_child(_label(over, 16, CHAPTER_COLORS[ch]))
 	if Levels.is_chapter_start(lv["index"]):
 		var intro := _label(Levels.CHAPTERS[ch]["intro"], 17, Color(0.85, 0.8, 0.9))
 		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		intro.custom_minimum_size = Vector2(640, 0)
 		vb.add_child(intro)
 		vb.add_child(HSeparator.new())
-	var t := _label("Niveau %d : %s" % [lv["index"] + 1, lv["title"]], 32, GOLD)
+	var t := _label(Levels.full_name(lv, " : "), 32, GOLD)
 	t.add_theme_color_override("font_outline_color", Color(0.25, 0.1, 0.02))
 	t.add_theme_constant_override("outline_size", 6)
 	vb.add_child(t)
 	var story := _label(lv["story"], 19, Color(0.95, 0.91, 0.84))
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size = Vector2(640, 0)
+	story.visible = lv["story"] != ""
 	vb.add_child(story)
-	vb.add_child(_label(_three_stars_goal(lv), 17, GOLD))
+	vb.add_child(_label(Levels.three_stars_goal(lv), 17, GOLD))
 	for kind in Skills.TOWER_INTRO:
 		if Skills.TOWER_UNLOCK[kind] == lv["index"]:
 			var news := _label(Skills.TOWER_INTRO[kind], 17, GOLD)
@@ -1460,7 +1443,8 @@ func _build_brief() -> Control:
 	go.add_theme_font_size_override("font_size", 22)
 	_style_menu_button(go, true)
 	hb.add_child(go)
-	var map := _button("Carte des niveaux", _show_map)
+	var custom := lv.has("custom")
+	var map := _button("Mes niveaux" if custom else "Carte des niveaux", _goto_my_levels if custom else _show_map)
 	map.custom_minimum_size = Vector2(220, 50)
 	_style_menu_button(map, false)
 	hb.add_child(map)
@@ -1481,5 +1465,33 @@ func _next_level() -> void:
 
 
 func _goto_map() -> void:
+	Levels.custom = {}
 	start_mode = "map"
+	main.restart()
+
+
+# --- Niveaux créés par le joueur -------------------------------------------------
+
+func _show_my_levels() -> void:
+	if _my_levels:
+		_my_levels.queue_free()
+	_my_levels = MyLevelsScript.new()
+	_my_levels.setup(self)
+	add_child(_my_levels)
+	_intro_overlay.visible = false
+	get_tree().paused = true
+	_play_track(MUSIC_PATH)
+
+
+func _goto_my_levels() -> void:
+	Levels.custom = {}
+	start_mode = "custom"
+	main.restart()
+
+
+## Ouvre un niveau de joueur (CustomLevels.opened) : "brief" pour le récit puis la partie,
+## "play" pour la partie directe, "editor" pour le modifier.
+func open_custom(mode: String) -> void:
+	Levels.custom = CustomLevels.compile(CustomLevels.opened)
+	start_mode = mode
 	main.restart()
