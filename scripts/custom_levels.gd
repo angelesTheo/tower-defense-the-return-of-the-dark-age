@@ -2,8 +2,10 @@
 ##
 ## Un niveau de joueur est un dictionnaire :
 ##  - "title", "author", "story", "theme" (paysage, voir Levels.CHAPTERS) ;
-##  - "castle" (case en haut à gauche), "lanes" et "rivers" (polylignes de cases, comme dans
+##  - "castle" (case en haut à gauche, ou NO_CASTLE), "lanes" et "rivers" (polylignes de cases, comme dans
 ##    Levels.LAYOUTS), "lakes" (Rect2i), "decor" ([type, case]) ;
+##  - "props" (objets posés un par un, voir props.gd) ; "nature" (forêt et camp ennemi automatiques) ;
+##  - "music" (0 : selon le paysage, 1 à 100 : celle d'un niveau de la campagne, 101 : l'accueil) ;
 ##  - "waves" : une liste de groupes [type, nombre, voie] par vague ;
 ##  - "gold", "lives", "hp" (points de vie des ennemis, en %), "towers" (tours permises), "seed" ;
 ##  - "id" (nom du fichier) et "best" (étoiles gagnées), qui ne sont pas partagés.
@@ -13,23 +15,30 @@ extends RefCounted
 const GameData := preload("res://scripts/game_data.gd")
 const Levels := preload("res://scripts/levels.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Props := preload("res://scripts/props.gd")
 
 const COLS := 16
 const ROWS := 11
-const VERSION := 1
+
+## Version 1 (29/12/2026) : ni objets ni musique au choix, nature toujours automatique.
+const VERSION := 2
+
+## Place du château tant qu'il n'est pas posé.
+const NO_CASTLE := Vector2i(-50, -50)
 
 ## Début des codes de partage.
 const CODE_PREFIX := "TRDA1-"
 
 ## Taille maximale d'un code et du niveau une fois décompressé : un code vient d'un inconnu.
-const MAX_CODE := 20000
-const MAX_JSON := 60000
+const MAX_CODE := 60000
+const MAX_JSON := 120000
 
 const MAX_LEVELS := 200
 const MAX_LANES := 4
 const MAX_RIVERS := 3
 const MAX_LAKES := 6
 const MAX_DECOR := 40
+const MAX_PROPS := 500
 const MAX_WAVES := 20
 const MAX_GROUPS := 6
 const MAX_POINTS := 120
@@ -46,7 +55,9 @@ const TITLE_LENGTH := 40
 const STORY_LENGTH := 240
 
 ## Réglages d'un niveau : [minimum, maximum].
-const LIMITS := {"gold": [50, 5000], "lives": [1, 100], "hp": [20, 1500]}
+const LIMITS := {"gold": [50, 5000], "lives": [1, 100], "hp": [20, 1500], "music": [0, 101]}
+
+const HOME_MUSIC := "res://assets/audio/ambiance.ogg"
 
 ## Nom de chaque décor dans l'éditeur.
 const DECOR_NAMES := {"mill": "Moulin", "village": "Village", "field": "Champ", "orchard": "Verger",
@@ -57,20 +68,6 @@ const DECOR_NAMES := {"mill": "Moulin", "village": "Village", "field": "Champ", 
 	"camp": "Campement", "warcamp": "Camp de guerre", "wreck": "Machines brisées", "boat": "Barque",
 	"lighthouse": "Phare", "columns": "Colonnes", "statue": "Statue", "mausoleum": "Mausolée"}
 
-## Décors tirés au sort par « Décor automatique », selon le paysage.
-const THEME_DECOR := {
-	"forest": ["woodcutters", "watch", "rocks", "grove", "pond", "field", "village", "mill"],
-	"autumn": ["orchard", "village", "field", "woodcutters", "fair", "rocks", "grove"],
-	"ash": ["ruins", "crystals", "graves", "rocks", "forge", "obsidian"],
-	"swamp": ["reeds", "deadwood", "stilts", "pond", "graves"],
-	"snow": ["rocks", "grove", "camp", "watch", "siege"],
-	"coast": ["boat", "lighthouse", "rocks", "village", "grove"],
-	"ruins": ["columns", "statue", "ruins", "orchard", "rocks"],
-	"graveyard": ["graves", "mausoleum", "statue", "deadwood"],
-	"burnt": ["warcamp", "wreck", "deadwood", "rocks", "siege"],
-	"citadel": ["obsidian", "crystals", "statue", "forge"],
-}
-
 ## Dossier des niveaux du joueur (changé par les tests).
 static var dir := "user://niveaux/"
 
@@ -80,18 +77,14 @@ static var opened := {}
 
 # --- Création et conversion -------------------------------------------------
 
-## Un nouveau niveau est déjà jouable : le joueur part d'un exemple qu'il modifie.
+## Un nouveau niveau est une carte vide : le joueur crée tout, de A à Z.
 static func new_level() -> Dictionary:
-	var l := {
+	return {
 		"id": _new_id(), "best": 0, "title": "Mon niveau", "author": "", "story": "", "theme": "forest",
-		"castle": Vector2i(13, 4),
-		"lanes": [[Vector2i(-1, 2), Vector2i(4, 2), Vector2i(4, 8), Vector2i(9, 8), Vector2i(9, 4), Vector2i(13, 4)]],
-		"rivers": [], "lakes": [], "decor": [["grove", Vector2i(1, 5)], ["watch", Vector2i(11, 1)]],
-		"waves": [], "gold": GameData.START_GOLD, "lives": GameData.START_LIVES, "hp": 100,
+		"castle": NO_CASTLE, "lanes": [], "rivers": [], "lakes": [], "decor": [], "props": [], "nature": false,
+		"music": 0, "waves": [], "gold": GameData.START_GOLD, "lives": GameData.START_LIVES, "hp": 100,
 		"towers": GameData.TOWER_ORDER.duplicate(), "seed": randi() % 100000,
 	}
-	fill_waves(l, 2)
-	return l
 
 
 static func _new_id() -> String:
@@ -127,8 +120,17 @@ static func compile(l: Dictionary) -> Dictionary:
 		"lakes": l["lakes"], "water": Levels.water_tiles(layout), "decor": l["decor"], "waves": _timed_waves(l),
 		"towers": l["towers"], "gold": l["gold"], "lives": l["lives"], "star_lives": l["lives"],
 		"hp_mult": l["hp"] / 100.0, "seed": l["seed"],
-		"music": Levels.music_path(chapter * Levels.LEVELS_PER_CHAPTER + int(l["seed"]) % Levels.LEVELS_PER_CHAPTER),
+		"music": music_of(l), "props": l["props"], "nature": l["nature"],
 	}
+
+
+static func music_of(l: Dictionary) -> String:
+	if l["music"] > Levels.count():
+		return HOME_MUSIC
+	if l["music"] > 0:
+		return Levels.music_path(l["music"] - 1)
+	return Levels.music_path(chapter_of(l["theme"]) * Levels.LEVELS_PER_CHAPTER
+			+ int(l["seed"]) % Levels.LEVELS_PER_CHAPTER)
 
 
 static func chapter_of(theme: String) -> int:
@@ -163,6 +165,10 @@ static func foes_in(wave: Array) -> int:
 
 static func in_map(t: Vector2i) -> bool:
 	return t.x >= 0 and t.y >= 0 and t.x < COLS and t.y < ROWS
+
+
+static func has_castle(l: Dictionary) -> bool:
+	return l["castle"] != NO_CASTLE
 
 
 static func castle_rect(l: Dictionary) -> Rect2i:
@@ -289,7 +295,7 @@ static func _links(polylines: Array) -> Dictionary:
 ## Première erreur de dessin du plan (texte pour le joueur), ou "" s'il est correct.
 static func layout_error(l: Dictionary) -> String:
 	var castle := castle_rect(l)
-	if not Rect2i(0, 0, COLS, ROWS).encloses(castle):
+	if has_castle(l) and not Rect2i(0, 0, COLS, ROWS).encloses(castle):
 		return "Le château doit tenir sur la carte."
 	for pts in l["lanes"]:
 		var why := _lane_error(Levels.polyline_tiles(pts), castle)
@@ -365,17 +371,56 @@ static func drop_covered_decor(l: Dictionary) -> void:
 			l["decor"].append(item)
 
 
-## Remplace le décor par quelques scènes du paysage, posées au hasard hors des bords de route.
-static func auto_decor(l: Dictionary) -> void:
-	l["decor"] = []
-	var kinds: Array = THEME_DECOR[l["theme"]].duplicate()
-	kinds.shuffle()
-	for kind in kinds.slice(0, 5):
-		for attempt in 40:
-			var item := [kind, Vector2i(randi() % COLS, randi() % ROWS)]
-			if decor_fits(l, item):
-				l["decor"].append(item)
-				break
+## Vrai si un objet peut être posé là : n'importe où sur l'herbe visible, même hors du plateau.
+## Seuls les sols évitent les routes et les rivières, qui ont déjà le leur.
+static func prop_fits(l: Dictionary, prop: Array) -> bool:
+	if not Rect2(Props.AREA).has_point(Vector2(prop[1], prop[2]) / 100.0):
+		return false
+	if not Props.is_ground(prop[0]):
+		return true
+	var taken := path_tiles(l)
+	taken.merge(_tile_set(l["rivers"]))
+	return not Props.tiles(prop).any(func(t): return taken.has(t))
+
+
+## Ajoute un objet ; un sol remplace ceux qu'il recouvre.
+static func add_prop(l: Dictionary, prop: Array) -> void:
+	if Props.is_ground(prop[0]):
+		var under := Props.tiles(prop)
+		var covered := func(p): return Props.is_ground(p[0]) and Props.tiles(p).any(func(t): return under.has(t))
+		l["props"] = l["props"].filter(func(p): return not covered.call(p))
+	l["props"].append(prop)
+
+
+## Position dans "props" de l'objet visé par un point, ou -1. Le plus haut d'une pile d'abord,
+## puis le plus proche ; un sol ne compte que s'il n'y a rien dessus.
+static func prop_at(l: Dictionary, point: Vector2) -> int:
+	var best := -1
+	var best_score := INF
+	for i in l["props"].size():
+		var p: Array = l["props"][i]
+		# Un petit objet reste facile à viser.
+		var r: Rect2 = Props.area(p)
+		if not Props.is_ground(p[0]):
+			r = r.grow(maxf(0.0, 0.2 - minf(r.size.x, r.size.y) / 2.0))
+		if not r.has_point(point):
+			continue
+		var score: float = point.distance_to(Vector2(p[1], p[2]) / 100.0) - p[5] / 10.0
+		if Props.is_ground(p[0]):
+			score += 1000.0
+		if score <= best_score:
+			best = i
+			best_score = score
+	return best
+
+
+## Hauteur où poser un objet pour l'empiler sur ce qui se trouve déjà à cet endroit.
+static func pile_height(l: Dictionary, point: Vector2) -> int:
+	var high := 0
+	for p in l["props"]:
+		if Props.area(p).has_point(point):
+			high = maxi(high, Props.top(p))
+	return mini(high, Props.MAX_HEIGHT)
 
 
 ## Déplace le château et raccorde chaque route à sa nouvelle place. Une route impossible à
@@ -449,6 +494,8 @@ static func problems(l: Dictionary) -> Array:
 	var why := layout_error(l)
 	if why != "":
 		out.append(why)
+	if not has_castle(l):
+		out.append("Posez le château à défendre.")
 	if l["lanes"].is_empty():
 		out.append("Dessinez au moins une route jusqu'au château.")
 	if l["waves"].is_empty():
@@ -477,6 +524,10 @@ static func free_tiles(l: Dictionary) -> int:
 	for item in l["decor"]:
 		for t in rect_tiles(decor_rect(item)):
 			taken[t] = true
+	for p in l["props"]:
+		if not Props.SMALL.has(p[0]):
+			for t in Props.tiles(p):
+				taken[t] = true
 	return COLS * ROWS - taken.keys().filter(in_map).size()
 
 
@@ -486,12 +537,12 @@ static func free_tiles(l: Dictionary) -> int:
 static func to_data(l: Dictionary) -> Dictionary:
 	return {
 		"v": VERSION, "title": l["title"], "author": l["author"], "story": l["story"], "theme": l["theme"],
-		"castle": _xy(l["castle"]), "lanes": l["lanes"].map(func(p): return p.map(_xy)),
+		"castle": _xy(l["castle"]) if has_castle(l) else null, "lanes": l["lanes"].map(func(p): return p.map(_xy)),
 		"rivers": l["rivers"].map(func(p): return p.map(_xy)),
 		"lakes": l["lakes"].map(func(r): return _xy(r.position) + _xy(r.size)),
 		"decor": l["decor"].map(func(d): return [d[0]] + _xy(d[1])),
 		"waves": l["waves"], "gold": l["gold"], "lives": l["lives"], "hp": l["hp"], "towers": l["towers"],
-		"seed": l["seed"],
+		"seed": l["seed"], "props": l["props"], "nature": l["nature"], "music": l["music"],
 	}
 
 
@@ -502,7 +553,8 @@ static func _xy(t: Vector2i) -> Array:
 ## Relit un niveau venu d'un fichier ou d'un code. Rien n'est tenu pour acquis : les valeurs sont
 ## bornées, et un plan mal formé donne {}.
 static func from_data(raw: Variant) -> Dictionary:
-	if not raw is Dictionary or _int(raw.get("v"), 0, 999) != VERSION:
+	var version := _int(raw.get("v"), 0, 999) if raw is Dictionary else 0
+	if version < 1 or version > VERSION:
 		return {}
 	var l := new_level()
 	l["title"] = _text(raw.get("title"), TITLE_LENGTH)
@@ -510,15 +562,16 @@ static func from_data(raw: Variant) -> Dictionary:
 		l["title"] = "Sans titre"
 	l["author"] = _text(raw.get("author"), TITLE_LENGTH)
 	l["story"] = _text(raw.get("story"), STORY_LENGTH)
-	if THEME_DECOR.has(raw.get("theme")):
-		l["theme"] = raw["theme"]
+	if Levels.CHAPTERS.any(func(c): return c["theme"] == str(raw.get("theme"))):
+		l["theme"] = str(raw["theme"])
 	for key in LIMITS:
 		l[key] = _int(raw.get(key), LIMITS[key][0], LIMITS[key][1])
 	l["seed"] = _int(raw.get("seed"), 0, 99999)
 	var allowed := _list(raw.get("towers"), 99)
 	l["towers"] = GameData.TOWER_ORDER.filter(func(k): return allowed.has(k))
-	var castle := _point(raw.get("castle"))
-	l["castle"] = castle
+	if raw.get("castle") != null:
+		l["castle"] = _point(raw["castle"])
+	l["nature"] = version == 1 or is_same(raw.get("nature"), true)
 	l["lanes"] = _polylines(raw.get("lanes"), MAX_LANES)
 	l["rivers"] = _polylines(raw.get("rivers"), MAX_RIVERS)
 	l["lakes"] = []
@@ -537,7 +590,25 @@ static func from_data(raw: Variant) -> Dictionary:
 			var item := [v[0], _point(v.slice(1))]
 			if decor_fits(l, item):
 				l["decor"].append(item)
+	l["props"] = _read_props(raw.get("props"))
 	return l
+
+
+static func _read_props(raw: Variant) -> Array:
+	var out := []
+	for p in _list(raw, MAX_PROPS):
+		var v := _list(p, 6)
+		if v.size() != 6 or not v[0] is String or Props.title(v[0]) == "":
+			continue
+		var prop := [v[0], _int(v[1], Props.AREA.position.x * 100, Props.AREA.end.x * 100 - 1),
+			_int(v[2], Props.AREA.position.y * 100, Props.AREA.end.y * 100 - 1), _int(v[3], 0, 359),
+			_int(v[4], Props.SIZES[0], Props.SIZES[1]), _int(v[5], 0, Props.MAX_HEIGHT)]
+		if Props.is_ground(v[0]):
+			prop[3] = prop[3] / 90 * 90
+			var at := Props.snap(v[0], Vector2(prop[1], prop[2]) / 100.0, prop[3])
+			prop = [v[0], roundi(at.x * 100), roundi(at.y * 100), prop[3], 100, 0]
+		out.append(prop)
+	return out
 
 
 static func _read_waves(raw: Variant, n_lanes: int) -> Array:

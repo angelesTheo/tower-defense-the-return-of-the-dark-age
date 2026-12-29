@@ -187,17 +187,23 @@ Accueil > **Mes niveaux** > **Créer un niveau** ouvre l'éditeur, directement s
 
 | Outil | Utilisation |
 | --- | --- |
+| Château | À poser en premier. Cliquer ailleurs le déplace : les routes s'y raccordent. |
 | Route | Cliquer sur un bord (gauche, haut ou bas), puis de virage en virage jusqu'au château, ou glisser. Finir sur une autre route la rejoint. Jusqu'à 4 routes. |
-| Château | Cliquer pour le déplacer : les routes s'y raccordent. |
 | Rivière | D'un bord à un autre ; un pont se crée là où elle croise une route tout droit. |
 | Lac | Cliquer, ou glisser pour l'agrandir. |
-| Décor | 30 scènes à poser, ou **Décor automatique**. |
-| Gomme | Retire la route, la rivière, le lac ou le décor visé. |
+| Objets | Ouvre le catalogue : les 197 objets 3D du jeu et 30 scènes toutes faites. Glisser en pose plusieurs. |
+| Déplacer | Prend un objet, une scène ou le château pour le poser ailleurs. |
+| Gomme | Retire ce qui est visé. |
 
+- La carte de départ est **entièrement vide** : ni château, ni route, ni arbre, ni vague.
+- Un objet se tourne (molette ou `R`), change de taille et de hauteur, s'aligne sur les cases ou
+  s'empile sur un autre. Il se pose aussi autour du plateau. Un gros objet empêche de bâtir sur sa
+  case ; une plante ou des cailloux disparaissent quand on y construit. 500 objets au plus.
 - **Paysage** : un des 10 de la campagne, avec sa lumière et sa musique.
 - **Vagues** : jusqu'à 20 vagues de 6 groupes (type d'ennemi, nombre, route suivie). **Remplir**
   reprend les vagues, l'or et la résistance d'un niveau de la campagne, adaptés à la carte dessinée.
-- **Réglages** : nom de l'auteur, récit, or, vies, résistance des ennemis et tours permises.
+- **Réglages** : nom de l'auteur, récit, musique (les 100 de la campagne), forêt automatique autour de la
+  carte, or, vies, résistance des ennemis et tours permises.
 - `Ctrl+Z` / `Ctrl+Y` annulent et rétablissent ; clic droit ou `Échap` abandonne un tracé en cours.
 - Tout est enregistré à chaque modification (un fichier par niveau dans `user://niveaux/`).
 - **Partager** donne un code à envoyer ; l'autre joueur le colle avec **Coller un code**.
@@ -214,6 +220,7 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
 - `scripts/custom_levels.gd` : niveaux des joueurs (format, règles de dessin, fichiers, codes de partage).
 - `scripts/level_editor.gd`, `scripts/level_editor_forms.gd` : éditeur de niveaux (carte ; vagues et réglages).
+- `scripts/level_editor_catalog.gd`, `scripts/props.gd` : catalogue des objets à poser.
 - `scripts/my_levels.gd` : écran « Mes niveaux ».
 - `scripts/tower_text.gd` : texte des statistiques d'une tour.
 - `scripts/defeat_tips.gd` : indices de l'écran de défaite ; `scripts/star_row.gd` : rangée d'étoiles.
@@ -379,7 +386,8 @@ godot --headless --fixed-fps 60 --path . -s tests/editor_test.gd
 
 Vérifie les niveaux de joueurs : les 100 cartes de la campagne respectent les règles de l'éditeur,
 le château se déplace partout sans casser une route, un niveau relu (fichier ou code) est identique,
-un code abîmé est refusé, chaque outil de l'éditeur fonctionne, et le niveau d'exemple est gagnable
+un code abîmé est refusé, une carte se crée de A à Z depuis une carte vide, tous les modèles 3D du jeu
+sont au catalogue et se posent, chaque outil de l'éditeur fonctionne, et le niveau d'exemple est gagnable
 sans rien changer à la campagne.
 
 ```

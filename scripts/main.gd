@@ -838,6 +838,15 @@ func add_ambient(kind: String, pos: Vector3) -> void:
 	a.setup(kind)
 
 
+func ambients() -> Node3D:
+	return _ambients
+
+
+## Pose un objet de plus sans reconstruire toute la carte (éditeur).
+func add_prop(prop: Array) -> void:
+	MapBuilder.add_late_prop(self, _world, prop)
+
+
 func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 	var fx = EffectScript.new()
 	fx.kind = kind
@@ -849,18 +858,22 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 
 # --- Entrées -----------------------------------------------------------------
 
-## Case du terrain sous la souris (rayon de la caméra contre le plan du sol).
-func mouse_tile() -> Vector2i:
+## Point du terrain sous la souris, en cases (rayon de la caméra contre le plan du sol).
+func mouse_point() -> Vector2:
 	var mp := get_viewport().get_mouse_position()
 	var origin := camera.project_ray_origin(mp)
 	var dir := camera.project_ray_normal(mp)
 	if absf(dir.y) < 0.0001:
-		return Vector2i(-100, -100)
+		return Vector2(-100, -100)
 	var t := (GROUND_Y - origin.y) / dir.y
 	if t < 0.0:
-		return Vector2i(-100, -100)
+		return Vector2(-100, -100)
 	var hit := origin + dir * t
-	return Vector2i(floori(hit.x), floori(hit.z))
+	return Vector2(hit.x, hit.z)
+
+
+func mouse_tile() -> Vector2i:
+	return Vector2i(mouse_point().floor())
 
 
 func _update_hover() -> void:

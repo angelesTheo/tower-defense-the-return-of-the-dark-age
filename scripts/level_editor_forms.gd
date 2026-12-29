@@ -259,6 +259,22 @@ func _build_settings(vb: VBoxContainer) -> void:
 		_number(row, l[entry[0]], limits[0], limits[1], entry[2], func(v: float) -> void:
 			_editor.change(func() -> void: l[entry[0]] = int(v), false))
 		_text(row, entry[3])
+	var tune := _row(vb)
+	_text(tune, "Musique", 220)
+	var names := ["Selon le paysage"]
+	for i in Levels.count():
+		names.append("%d. %s" % [i + 1, Levels.STORIES[i][0]])
+	names.append("Musique de l'accueil")
+	_choice(tune, names, l["music"], func(i: int) -> void:
+		_editor.change(func() -> void: l["music"] = i, false)
+		# On l'entend tout de suite.
+		_hud._play_track(CustomLevels.music_of(l))).custom_minimum_size = Vector2(320, 34)
+	var nature := CheckBox.new()
+	nature.focus_mode = Control.FOCUS_NONE
+	nature.text = "Ajouter automatiquement une forêt et un camp ennemi autour de la carte"
+	nature.button_pressed = l["nature"]
+	nature.toggled.connect(func(on: bool) -> void: _editor.change(func() -> void: l["nature"] = on))
+	vb.add_child(nature)
 	vb.add_child(HSeparator.new())
 	_text(vb, "Tours que le joueur pourra construire :")
 	var grid := GridContainer.new()

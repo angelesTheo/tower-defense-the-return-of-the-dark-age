@@ -8,6 +8,7 @@ const Models := preload("res://scripts/models.gd")
 const GameData := preload("res://scripts/game_data.gd")
 const Kit := preload("res://scripts/mesh_kit.gd")
 const Levels := preload("res://scripts/levels.gd")
+const Props := preload("res://scripts/props.gd")
 
 ## Directions dans le sens antihoraire vu de dessus (une rotation de +90° décale d'un cran).
 const DIRS := ["E", "N", "W", "S"]
@@ -119,12 +120,64 @@ static func build(main, world: Node3D) -> void:
 	_build_rivers(main, world, outside)
 	_build_lakes(main, world)
 	_build_decor(main, world, rng)
-	_build_ground_and_scatter(main, world, rng)
-	_build_surroundings(main, world, rng, outside)
-	_build_enemy_camp(main, world)
-	_build_castle(main, world)
+	var floors := _build_props(main, world, outside)
+	_build_ground_and_scatter(main, world, rng, floors)
+	_build_surroundings(main, world, rng, outside, floors)
+	if is_wild(main):
+		_build_enemy_camp(main, world)
+	if main.in_map(main.level["castle"].position):
+		_build_castle(main, world)
 	_apply_palette(world, main.level["theme"])
 	_batch_static(main, world)
+
+
+## Vrai si la nature et le camp ennemi se posent tout seuls autour des routes (campagne).
+## Un niveau de joueur part d'une carte vide : c'est à lui de la remplir.
+static func is_wild(main) -> bool:
+	return main.level.get("nature", true)
+
+
+## Objets posés un par un par le joueur (voir props.gd). Renvoie les cases dont l'herbe est
+## remplacée par un sol choisi.
+static func _build_props(main, world: Node3D, outside: Dictionary) -> Dictionary:
+	var floors := {}
+	for prop in main.level.get("props", []):
+		var tiles: Array = Props.tiles(prop)
+		if Props.is_ground(prop[0]):
+			if tiles.any(func(t): return floors.has(t) or _has_own_floor(main, t, outside)):
+				continue
+			for t in tiles:
+				floors[t] = true
+		var node := add_prop(main, world, prop)
+		for t in tiles:
+			if not main.in_map(t):
+				continue
+			if not Props.SMALL.has(prop[0]):
+				main.blocked[t] = true
+			elif not main.editing and not Props.is_ground(prop[0]):
+				main.tile_decor.get_or_add(t, []).append(node)
+	return floors
+
+
+static func _has_own_floor(main, t: Vector2i, outside: Dictionary) -> bool:
+	if main.path_tiles.has(t) or outside.get(t, "") in ["road", "river"]:
+		return true
+	return main.level["rivers"].any(func(pts): return Levels.polyline_tiles(pts).has(t))
+
+
+static func add_prop(main, world: Node3D, prop: Array) -> Node3D:
+	# Le feu est animé : il reste à part du décor immobile.
+	var node: Node3D = Props.make(main.ambients() if prop[0] == Props.FIRE else world, prop[0])
+	Props.place(node, prop)
+	return node
+
+
+## Comme add_prop, sur une carte déjà construite.
+static func add_late_prop(main, world: Node3D, prop: Array) -> void:
+	var holder := Node3D.new()
+	world.add_child(holder)
+	add_prop(main, holder, prop)
+	_apply_palette(holder, main.level["theme"])
 
 
 ## Cases hors du plateau occupées par les routes d'arrivée, les rivières et le camp ennemi :
@@ -477,7 +530,8 @@ static func _trees(main) -> Array:
 
 
 ## Herbe des cases libres, avec quelques détails qui disparaissent quand on construit.
-static func _build_ground_and_scatter(main, world: Node3D, rng: RandomNumberGenerator) -> void:
+static func _build_ground_and_scatter(main, world: Node3D, rng: RandomNumberGenerator,
+		floors: Dictionary) -> void:
 	var castle: Rect2i = main.level["castle"]
 	var rivers := {}
 	for river in main.level["rivers"]:
@@ -488,8 +542,9 @@ static func _build_ground_and_scatter(main, world: Node3D, rng: RandomNumberGene
 			var t := Vector2i(x, y)
 			if main.path_tiles.has(t) or rivers.has(t):
 				continue
-			Models.spawn(world, "td/tile", _c(t, 0.0))
-			if main.blocked.has(t) or castle.has_point(t):
+			if not floors.has(t):
+				Models.spawn(world, "td/tile", _c(t, 0.0))
+			if main.blocked.has(t) or castle.has_point(t) or not is_wild(main):
 				continue
 			if rng.randf() > 0.3:
 				continue
@@ -500,7 +555,7 @@ static func _build_ground_and_scatter(main, world: Node3D, rng: RandomNumberGene
 				var off := Vector3(cos(ang), 0, sin(ang)) * rng.randf_range(0.22, 0.38)
 				nodes.append(Models.spawn(world, item[0], _c(t) + off, rng.randf() * TAU,
 						rng.randf_range(item[1], item[2])))
-			main.tile_decor[t] = nodes
+			main.tile_decor.get_or_add(t, []).append_array(nodes)
 
 
 ## Repère du camp ennemi, à l'entrée de la première voie : "base" sur le bord du
@@ -540,7 +595,8 @@ static func _build_enemy_camp(main, world: Node3D) -> void:
 
 ## Forêt autour du plateau : dense sur les bords, avec des clairières
 ## (bruit de Perlin), basse au premier plan pour ne rien masquer.
-static func _build_surroundings(main, world: Node3D, rng: RandomNumberGenerator, outside: Dictionary) -> void:
+static func _build_surroundings(main, world: Node3D, rng: RandomNumberGenerator, outside: Dictionary,
+		floors: Dictionary) -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = main.level["seed"]
 	noise.frequency = 0.18
@@ -553,8 +609,9 @@ static func _build_surroundings(main, world: Node3D, rng: RandomNumberGenerator,
 			var what: String = outside.get(t, "")
 			if what == "road" or what == "river":
 				continue
-			Models.spawn(world, "td/tile", _c(t, 0.0))
-			if what == "camp":
+			if not floors.has(t):
+				Models.spawn(world, "td/tile", _c(t, 0.0))
+			if what == "camp" or not is_wild(main):
 				continue
 			# Une case d'écart le long des routes et des rivières.
 			var near := false
@@ -636,37 +693,42 @@ static func _build_decor(main, world: Node3D, rng: RandomNumberGenerator) -> voi
 				tiles.append(o + Vector2i(i, j))
 		if not _claim(main, tiles):
 			continue
-		match kind:
-			"mill": _piece_mill(main, world, o, rng)
-			"village": _piece_village(main, world, o, rng)
-			"field": _piece_field(main, world, o, rng)
-			"orchard": _piece_orchard(main, world, o, rng)
-			"woodcutters": _piece_woodcutters(main, world, o, rng)
-			"range": _piece_range(main, world, o, rng)
-			"watch": _piece_watch(main, world, o, rng)
-			"rocks": _piece_rocks(main, world, o, rng)
-			"grove": _piece_grove(main, world, o, rng)
-			"stones": _piece_stones(main, world, o, rng)
-			"siege": _piece_siege(main, world, o, rng)
-			"abbey": _piece_abbey(main, world, o, rng)
-			"graves": _piece_graves(main, world, o, rng)
-			"crystals": _piece_crystals(main, world, o, rng)
-			"fair": _piece_fair(main, world, o, rng)
-			"ruins": _piece_ruins(main, world, o, rng)
-			"forge": _piece_forge(main, world, o, rng)
-			"obsidian": _piece_obsidian(main, world, o, rng)
-			"pond": _piece_pond(main, world, o, rng)
-			"stilts": _piece_stilts(main, world, o, rng)
-			"reeds": _piece_reeds(main, world, o, rng)
-			"deadwood": _piece_deadwood(main, world, o, rng)
-			"camp": _piece_camp(main, world, o, rng)
-			"warcamp": _piece_warcamp(main, world, o, rng)
-			"wreck": _piece_wreck(main, world, o, rng)
-			"boat": _piece_boat(main, world, o, rng)
-			"lighthouse": _piece_lighthouse(main, world, o, rng)
-			"columns": _piece_columns(main, world, o, rng)
-			"statue": _piece_statue(main, world, o, rng)
-			"mausoleum": _piece_mausoleum(main, world, o, rng)
+		build_scene(main, world, kind, o, rng)
+
+
+## Une scène toute faite, dont "o" est la case en haut à gauche.
+static func build_scene(main, world: Node3D, kind: String, o: Vector2i, rng: RandomNumberGenerator) -> void:
+	match kind:
+		"mill": _piece_mill(main, world, o, rng)
+		"village": _piece_village(main, world, o, rng)
+		"field": _piece_field(main, world, o, rng)
+		"orchard": _piece_orchard(main, world, o, rng)
+		"woodcutters": _piece_woodcutters(main, world, o, rng)
+		"range": _piece_range(main, world, o, rng)
+		"watch": _piece_watch(main, world, o, rng)
+		"rocks": _piece_rocks(main, world, o, rng)
+		"grove": _piece_grove(main, world, o, rng)
+		"stones": _piece_stones(main, world, o, rng)
+		"siege": _piece_siege(main, world, o, rng)
+		"abbey": _piece_abbey(main, world, o, rng)
+		"graves": _piece_graves(main, world, o, rng)
+		"crystals": _piece_crystals(main, world, o, rng)
+		"fair": _piece_fair(main, world, o, rng)
+		"ruins": _piece_ruins(main, world, o, rng)
+		"forge": _piece_forge(main, world, o, rng)
+		"obsidian": _piece_obsidian(main, world, o, rng)
+		"pond": _piece_pond(main, world, o, rng)
+		"stilts": _piece_stilts(main, world, o, rng)
+		"reeds": _piece_reeds(main, world, o, rng)
+		"deadwood": _piece_deadwood(main, world, o, rng)
+		"camp": _piece_camp(main, world, o, rng)
+		"warcamp": _piece_warcamp(main, world, o, rng)
+		"wreck": _piece_wreck(main, world, o, rng)
+		"boat": _piece_boat(main, world, o, rng)
+		"lighthouse": _piece_lighthouse(main, world, o, rng)
+		"columns": _piece_columns(main, world, o, rng)
+		"statue": _piece_statue(main, world, o, rng)
+		"mausoleum": _piece_mausoleum(main, world, o, rng)
 
 
 ## Position dans une scène, en cases depuis son coin haut-gauche.
