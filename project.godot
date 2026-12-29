@@ -17,6 +17,18 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
+[effekseer]
+
+instance_max_count=4000
+square_max_count=16000
+draw_max_count=256
+sound_script="res://addons/effekseer/src/EffekseerSound.gd"
+color_space=0
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2

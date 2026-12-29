@@ -23,6 +23,8 @@ const CustomLevels := preload("res://scripts/custom_levels.gd")
 const Skills := preload("res://scripts/skills.gd")
 const AmbientScript := preload("res://scripts/ambient.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
+const DebrisScript := preload("res://scripts/debris.gd")
+const Efx := preload("res://scripts/efx.gd")
 
 const TILE := GameData.TILE
 const COLS := 16
@@ -129,6 +131,10 @@ var hud
 ## Bruitages des tours (voir sfx.gd).
 var sfx
 
+## Débris physiques (voir debris.gd), et villageois (voir villagers/villagers.gd, null sans LimboAI).
+var debris
+var villagers
+
 var _spawn_queue: Array = []
 var _wave_time := 0.0
 var _env: Environment
@@ -168,6 +174,10 @@ func _ready() -> void:
 	_fx = Node3D.new()
 	add_child(_units)
 	add_child(_fx)
+	debris = DebrisScript.new()
+	add_child(debris)
+	debris.setup(GROUND_Y)
+	_add_villagers()
 	_build_indicators()
 	sfx = SfxScript.new()
 	add_child(sfx)
@@ -194,6 +204,15 @@ func build_world() -> void:
 	add_child(_ambients)
 	_build_path()
 	MapBuilder.build(self, _world)
+
+
+## Chargés à la demande : sans l'extension LimboAI, leurs scripts ne compilent pas et le jeu s'en passe.
+func _add_villagers() -> void:
+	if editing or DisplayServer.get_name() == "headless" or not ClassDB.class_exists("BTPlayer"):
+		return
+	villagers = load("res://scripts/villagers/villagers.gd").new()
+	add_child(villagers)
+	villagers.setup(self)
 
 
 ## Ciel et lumière du paysage.
@@ -566,6 +585,7 @@ func upgrade_selected() -> void:
 	gold -= cost
 	tw.upgrade(cost)
 	spawn_effect("build", tile_center(tw.tile))
+	Efx.play(_fx, "amelioration", tile_3d(tw.tile), 0.9)
 	_notify(Achievements.add("upgrades") + (Achievements.add("max_level") if not tw.can_upgrade() else []))
 	_update_indicators()
 	state_changed.emit()
@@ -819,6 +839,8 @@ func spawn_bolt(points: Array) -> void:
 	fx.points = points
 	fx.main = self
 	_fx.add_child(fx)
+	# La foudre tombe sur la cible visée ; les rebonds gardent le seul éclair.
+	Efx.play(_fx, "eclair", points[1] - Vector3(0, 0.3, 0), 0.17)
 
 
 func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float,
@@ -844,6 +866,9 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 	fx.main = self
 	_fx.add_child(fx)
 	fx.position = to_3d(world_pos, GROUND_Y)
+	if kind == "blast":
+		debris.stones(fx.position)
+		Efx.play(_fx, "impact", fx.position + Vector3(0, 0.15, 0), 0.3)
 
 
 # --- Entrées -----------------------------------------------------------------

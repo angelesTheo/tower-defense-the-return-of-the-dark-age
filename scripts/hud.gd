@@ -887,7 +887,8 @@ func _build_intro() -> Control:
 		vol.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		vb.add_child(vol)
 	var credits := _label("Modèles 3D et cadres : Kenney, KayKit (Kay Lousberg), Quaternius (CC0) · "
-			+ "Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Musique originale", 12, Color(0.65, 0.6, 0.7))
+			+ "Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Effets : Effekseer (NextSoft, AndrewFM) · "
+			+ "Musique originale", 12, Color(0.65, 0.6, 0.7))
 	credits.position = Vector2(90, 684)
 	root.add_child(credits)
 	# Accès discret au mode admin, en bas à droite (pour tester les niveaux).
