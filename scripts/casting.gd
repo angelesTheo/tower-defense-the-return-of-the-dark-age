@@ -42,7 +42,7 @@ const ELITE_ROLES := ["rider", "knight", "champion"]
 ## Généraux (5e niveau de chaque chapitre) et boss (10e), qui arrivent dans la dernière vague :
 ## [ennemi, moment d'arrivée, part de sa résistance, voie, ombre d'un chef déjà vaincu].
 const CHIEFS := {
-	4: [["grimoald", 10.0, 1.0, 0, false]], 9: [["malgrave", 10.0, 1.0, 0, false]],
+	4: [["grimoald", 10.0, 0.7, 0, false]], 9: [["malgrave", 10.0, 1.0, 0, false]],
 	14: [["roderic", 10.0, 1.0, 0, false]], 19: [["malgrave_risen", 10.0, 1.0, 0, false]],
 	24: [["aldemar", 10.0, 1.0, 0, false]], 29: [["warlord", 10.0, 1.0, 0, false]],
 	34: [["ferryman", 10.0, 1.0, 0, false]], 39: [["mist_queen", 10.0, 1.0, 0, false]],

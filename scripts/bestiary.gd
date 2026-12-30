@@ -88,10 +88,10 @@ const ENEMIES := {
 			"reward": 18, "lives": 2, "radius": 11.0, "aura": {"radius": 80.0, "heal": 0.04}},
 
 	# --- Généraux : au 5e niveau de chaque chapitre ---
-	"grimoald": {"name": "Grimoald, gardien des Pierres", "plural": "Grimoald", "hp": 700.0, "speed": 30.0, "armor": 5.0,
+	"grimoald": {"name": "Grimoald, gardien des Pierres", "plural": "Grimoald", "hp": 500.0, "speed": 30.0, "armor": 2.0,
 			"reward": 90, "lives": 6, "radius": 15.0, "chief": "general",
 			"motto": "Un bouclier de runes l'enveloppe à intervalles réguliers.",
-			"powers": [{"id": "ward", "every": 10.0, "part": 0.14}]},
+			"powers": [{"id": "ward", "every": 12.0, "part": 0.07}]},
 	"roderic": {"name": "Roderic le Faucon", "plural": "Roderic", "hp": 800.0, "speed": 38.0, "armor": 5.0, "reward": 90,
 			"lives": 6, "radius": 15.0, "chief": "general", "motto": "Il siffle, et ses éclaireurs accourent.",
 			"powers": [{"id": "summon", "every": 9.0, "kind": "rider", "count": 2}]},

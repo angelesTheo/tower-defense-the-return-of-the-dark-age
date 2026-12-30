@@ -284,9 +284,9 @@ func _test_powers() -> void:
 	var grim = _foe("grimoald")
 	_wait(grim, _first_wait("grimoald", 0) + 0.1)
 	check(grim.has_ward(), "Grimoald : bouclier de runes")
-	grim.take_damage(grim.max_hp * 0.10, 1.0)
+	grim.take_damage(grim.max_hp * 0.05, 1.0)
 	check(grim.hp == grim.max_hp and grim.has_ward(), "le bouclier absorbe les coups")
-	grim.take_damage(grim.max_hp * 0.10, 1.0)
+	grim.take_damage(grim.max_hp * 0.05, 1.0)
 	check(grim.hp < grim.max_hp and not grim.has_ward(), "puis il cède")
 	_clear()
 
