@@ -1,21 +1,23 @@
-"""Habillage de l'interface : grain d'ardoise des panneaux et icônes claires des boutons.
+"""Habillage de l'interface : grain d'ardoise des panneaux, icônes claires des boutons, image d'ouverture.
 
 Usage : python3 tools/graphismes/interface.py <icons.json du paquet npm @iconify-json/game-icons>
+        python3 tools/graphismes/interface.py <photo.png d'un niveau, prise avec tools/capture.gd>
 
-Écrit assets/ui/grain.png et assets/ui/icones/*.svg. Les pictogrammes viennent de
-game-icons.net (CC BY 3.0, à créditer) ; les petites pièces (curseur, cases à cocher,
-flèches) sont dessinées ici.
+Écrit assets/ui/grain.png et assets/ui/icones/*.svg, ou assets/ui/ouverture.png (affichée pendant le
+chargement du jeu). Les pictogrammes viennent de game-icons.net (CC BY 3.0, à créditer) ; les petites
+pièces (curseur, cases à cocher, flèches) sont dessinées ici.
 """
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 import peinture as p
 
 UI = Path(__file__).resolve().parents[2] / "assets" / "ui"
+POLICES = UI.parent / "fonts"
 
 # Nom dans le jeu -> pictogramme de game-icons.net.
 ICONES = {
@@ -75,6 +77,21 @@ def grain(n=256):
     return Image.fromarray((img * 255).astype(np.uint8), "RGBA")
 
 
+def ouverture(photo, taille=(1280, 720)):
+    """Le niveau 1 sous le voile de l'accueil, titre au même endroit : le menu apparaît sans que rien ne bouge
+    (voir _build_intro dans scripts/hud.gd)."""
+    x = np.linspace(0, 1, taille[0])[None, :, None]
+    voile = 0.93 + (0.10 - 0.93) * np.clip((x - 0.3) / 0.7, 0, 1)
+    vue = np.asarray(Image.open(photo).convert("RGB").resize(taille, Image.LANCZOS), dtype=float)
+    img = Image.fromarray((vue * (1 - voile) + np.array([5.6, 9.2, 12.2]) * voile).astype(np.uint8))
+    d = ImageDraw.Draw(img)
+    titre = ImageFont.truetype(str(POLICES / "PirataOne.ttf"), 60)
+    for haut, ligne in ((73, "The Return of"), (155, "the Dark Age")):
+        d.text((90, haut - titre.getbbox(ligne)[1]), ligne, font=titre, fill="#fac966", stroke_width=4, stroke_fill="#05080a")
+    d.text((90, 224), "Chargement…", font=ImageFont.truetype(str(POLICES / "Alegreya.ttf"), 18), fill="#f2f0e6")
+    img.save(UI / "ouverture.png", optimize=True)
+
+
 def main(source):
     dossier = UI / "icones"
     dossier.mkdir(parents=True, exist_ok=True)
@@ -92,4 +109,4 @@ def main(source):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    (ouverture if sys.argv[1].endswith(".png") else main)(sys.argv[1])

@@ -301,7 +301,7 @@ Les outils sont dans `tools/graphismes/` et demandent Python 3.13, avec
 | `gestes.py` puis `gestes.gd` | les gestes des personnages (demande la bibliothèque de Quaternius) |
 | `personnages.py` | soldats, villageois, ennemis |
 | `habiller.py` | les modèles Kenney avec les matières du jeu |
-| `interface.py` | le grain des panneaux et les icônes |
+| `interface.py` | le grain des panneaux, les icônes, et l'image d'ouverture (à partir d'une photo du niveau 1) |
 | `effets.py` puis `tools/bake_effects.gd` | braises, étincelles et éclats d'or (demande l'outil [Effekseer](https://github.com/effekseer/Effekseer/releases)) |
 
 Chacun accepte des noms pour ne refaire qu'une partie : `python tools/graphismes/tours.py archer_1`.

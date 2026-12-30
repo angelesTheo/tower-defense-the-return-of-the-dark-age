@@ -4,6 +4,9 @@ config_version=5
 
 [application]
 
+boot_splash/bg_color=Color(0.022, 0.036, 0.048, 1)
+boot_splash/stretch_mode=4
+boot_splash/image="res://assets/ui/ouverture.png"
 config/name="The Return of the Dark Age"
 config/description="Tower defense médiéval original."
 run/main_scene="res://scenes/main.tscn"
