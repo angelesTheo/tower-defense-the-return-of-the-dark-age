@@ -224,6 +224,7 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 - `scripts/ui_skin.gd` : habillage de l'interface (couleurs, cadres d'ardoise, boutons, icônes) ;
   `scripts/tower_button.gd` : case d'une tour dans le panneau.
 - `scripts/qualite.gd` : qualité graphique en trois crans, et baisse automatique si l'ordinateur peine.
+- `scripts/sortie.gd` : ferme le jeu proprement (Godot 4.8 se fige en quittant pendant un premier chargement).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
@@ -244,6 +245,7 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 - `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
 - `tests/editor_test.gd` : vérifie l'éditeur, l'enregistrement et le partage des niveaux de joueurs.
 - `tests/graphismes_test.gd` : vérifie que modèles, gestes et icônes existent, et que le sol est plat où l'on bâtit.
+- `tests/sortie_test.gd` : vérifie que le jeu se ferme sans se figer.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
 - `tests/stars.gd` : vérifie que les 3 étoiles sont accessibles, niveau par niveau
@@ -471,6 +473,12 @@ godot --headless --fixed-fps 60 --path . -s tests/graphismes_test.gd
 Vérifie les graphismes sans écran (environ 215 contrôles) : chaque ennemi, tour, soldat et villageois a son
 modèle et ses gestes, chaque bouton son icône, le réglage de qualité est gardé, et le sol est plat sous les
 cases à bâtir et la route dans les 10 paysages.
+
+```
+godot --headless --path . -s tests/sortie_test.gd
+```
+
+Vérifie que le jeu se ferme même si des matières sont encore en préparation pour la carte graphique.
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
