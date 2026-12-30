@@ -47,10 +47,18 @@ PIECES = {
     "haut": (12, 12, '<path d="M2 8l4-4.6L10 8" fill="none" stroke="#e6e4dc" stroke-width="1.8"/>'),
 }
 
+# Au-dessus d'une tour bloquée par un chef (voir scripts/tower_look.gd).
+PASTILLE = """<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 512 512">
+<circle cx="256" cy="256" r="232" fill="#12161b" fill-opacity=".9" stroke="#f06a4e" stroke-width="30"/>
+<g transform="translate(108 96) scale(.58)">{cadenas}</g></svg>
+"""
+
 LICENCE = """Icônes de l'interface : game-icons.net
 Auteurs : Lorc, Delapouite et contributeurs (https://game-icons.net/about.html#authors)
 Licence : Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/)
 Modifications : recadrage en 24 x 24 et couleur blanche, teintée par le jeu.
+
+Le cadenas sert aussi dans assets/ui/bloquee.svg, posé sur une pastille.
 
 Dessinés pour le jeu (tools/graphismes/interface.py), sans rapport avec game-icons.net :
 {pieces}
@@ -104,6 +112,8 @@ def main(source):
     for nom, (w, h, corps) in PIECES.items():
         (dossier / f"{nom}.svg").write_text(
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{corps}</svg>\n')
+    cadenas = dessins[ICONES["cadenas"]]["body"].replace("currentColor", "#fff")
+    (UI / "bloquee.svg").write_text(PASTILLE.format(cadenas=cadenas))
     (dossier / "LICENCE-game-icons.txt").write_text(LICENCE.format(pieces=", ".join(f"{n}.svg" for n in PIECES)))
     print(len(ICONES), "icônes,", len(PIECES), "pièces")
 

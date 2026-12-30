@@ -52,6 +52,9 @@ const VIRAGE := 14.0
 
 ## Ce qui recouvre une tour bloquée par un chef : modèle posé dessus, ou fumée qui l'enveloppe.
 const ENTRAVES := {"glace": "decor/entrave_glace", "rocher": "decor/entrave_gravats"}
+## Pastille au cadenas, au-dessus d'une tour bloquée : on la voit même au milieu de la bataille.
+const PASTILLE := "res://assets/ui/bloquee.svg"
+
 const REGLAGES_ENTRAVE := {"hauteur": 0.8, "taille": 0.75, "duree": 1.8, "lueur": 0.35, "mobile": 1.0}
 
 var kind := ""
@@ -73,13 +76,17 @@ var _tour := 0
 var _servant: Figurine
 var _entrave: Node3D
 
+## Hauteur du plancher.
+var _haut := 0.0
+
 
 func batir(tower_kind: String, level: int) -> void:
 	kind = tower_kind
 	_t = Models.visual_rng.randf() * 10.0
 	Models.spawn(self, "tours/%s_%d" % [kind, level + 1])
 	_arme = Node3D.new()
-	_arme.position.y = PLATEAUX[kind][level]
+	_haut = PLATEAUX[kind][level]
+	_arme.position.y = _haut
 	add_child(_arme)
 	match kind:
 		"catapult", "trebuchet":
@@ -159,10 +166,18 @@ func tirer() -> void:
 func entraver(style: String, couleur: Color) -> void:
 	liberer()
 	if ENTRAVES.has(style):
-		_entrave = Models.spawn(self, ENTRAVES[style], Vector3.ZERO, Models.visual_rng.randf() * TAU)
+		_entrave = Models.spawn(self, ENTRAVES[style], Vector3.ZERO, Models.visual_rng.randf() * TAU, 1.22)
 	else:
 		var sombre := Color(couleur * 0.35, 0.85) if style == "tenebres" else Color(couleur, 0.55)
 		_entrave = Ambient.fumee(self, Vector3(0, 0.05, 0), 1.35, sombre, REGLAGES_ENTRAVE)
+	var pastille := Sprite3D.new()
+	pastille.texture = load(PASTILLE)
+	pastille.pixel_size = 0.0031
+	pastille.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	pastille.no_depth_test = true
+	pastille.render_priority = 20
+	pastille.position.y = (_haut + 0.85) / _entrave.scale.y
+	_entrave.add_child(pastille)
 	for g in _gens + ([_servant] if _servant else []):
 		g.cadence = 0.0
 	set_process(false)

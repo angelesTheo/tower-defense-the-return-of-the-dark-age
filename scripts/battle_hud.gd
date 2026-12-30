@@ -43,6 +43,8 @@ var speed_button: Button
 var pause_button: Button
 
 var _hud
+## Vague annoncée en ce moment : son texte n'est refait que quand elle change.
+var _announced := []
 var _message: Label
 var _message_time := 0.0
 
@@ -295,11 +297,13 @@ func _refresh_sheet() -> void:
 
 ## Composition de la prochaine vague, et indice sur son ennemi le plus dangereux.
 func _refresh_wave() -> void:
-	var foes: Dictionary = main.next_wave_foes()
-	wave_card.visible = not foes.is_empty()
 	wave_button.disabled = not main.can_start_wave()
-	if foes.is_empty():
+	wave_button.text = "Vague %d/%d en cours…" % [main.wave_index, main.total_waves()] if main.wave_running \
+			else "Lancer la vague %d (Espace)" % (main.wave_index + 1)
+	if _announced == [main.level["index"], main.wave_index]:
 		return
+	_announced = [main.level["index"], main.wave_index]
+	var foes: Dictionary = main.next_wave_foes()
 	var parts: Array = []
 	var hint := ""
 	for kind in foes:
@@ -309,7 +313,8 @@ func _refresh_wave() -> void:
 			hint = d["motto"] if hint == "" or d["chief"] == "boss" else hint
 		else:
 			parts.append(("%d %s" % [foes[kind], d["plural" if foes[kind] > 1 else "name"]]).replace(" ", TowerText.NBSP))
-	wave_foes.text = "Vague %d : %s" % [main.wave_index + 1, "  ·  ".join(parts)]
+	wave_foes.text = "Vague %d : %s" % [main.wave_index + 1, "  ·  ".join(parts)] if not foes.is_empty() \
+			else "C'est la dernière vague : tenez bon !"
 	for h in GameData.Bestiary.WAVE_HINTS:
 		if hint == "" and foes.has(h[0]):
 			hint = "Indice : " + h[1]
@@ -319,8 +324,6 @@ func _refresh_wave() -> void:
 	var tall := font.get_multiline_string_size(wave_foes.text, HORIZONTAL_ALIGNMENT_LEFT, SIDE - 18.0, 13).y
 	wave_hint.visible = hint != "" and tall < 2.5 * font.get_height(13)
 	wave_card.tooltip_text = hint
-	wave_button.text = "Vague %d/%d en cours…" % [main.wave_index, main.total_waves()] if main.wave_running \
-			else "Lancer la vague %d (Espace)" % (main.wave_index + 1)
 
 
 func _update_countdown() -> void:
