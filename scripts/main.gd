@@ -46,6 +46,9 @@ const END_SCREEN_DELAY := 2.2
 const FIRST_WAVE_WAIT := 30.0
 const NEXT_WAVE_WAIT := 20.0
 
+## Résistance des généraux et des boss, quelle que soit la vague où ils arrivent.
+const CHIEF_GROWTH := 1.8
+
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
 
@@ -242,17 +245,22 @@ func _setup_scene() -> void:
 
 	camera = Camera3D.new()
 	camera.fov = 34.0
-	# Vue de trois quarts assez plongeante : les tours ne masquent pas le chemin.
-	var target := Vector3(COLS / 2.0, 0.0, ROWS / 2.0 + 0.4)
-	var pitch := deg_to_rad(58.0)
-	var dist := 21.0
 	add_child(camera)
-	camera.look_at_from_position(target + Vector3(0, sin(pitch) * dist, cos(pitch) * dist), target)
-	# Décale l'image vers la gauche pour laisser la place au panneau de droite.
-	camera.h_offset = 1.55
+	frame_camera()
 	camera.near = 4.0
 	camera.far = 60.0
 	camera.current = true
+
+
+## Vue de trois quarts assez plongeante : les tours ne masquent pas le chemin. En jeu, toute la carte
+## tient entre les bandes du haut et du bas (battle_hud.gd : TOP et BOTTOM) ; l'éditeur la décale à
+## gauche de son panneau.
+func frame_camera() -> void:
+	var dist := 21.0 if editing else 18.2
+	var pitch := deg_to_rad(58.0)
+	var target := Vector3(COLS / 2.0, 0.0, 5.9 if editing else 6.9)
+	camera.look_at_from_position(target + Vector3(0, sin(pitch), cos(pitch)) * dist, target)
+	camera.h_offset = 1.55 if editing else 0.0
 
 
 # --- Conversions -------------------------------------------------------------
@@ -290,12 +298,12 @@ func _preload_enemies() -> void:
 	var kinds := {}
 	for wave in level["waves"]:
 		for group in wave:
-			var d: Dictionary = GameData.ENEMIES[group["type"]]
 			kinds[group["type"]] = true
-			if d.has("raise"):
-				kinds[d["raise"]["kind"]] = true
-			for follower in d.get("spawn_on_death", {}):
+			for follower in GameData.Bestiary.followers(group["type"]):
 				kinds[follower] = true
+				# La tour de Vorgrim libère Vorgrim, qui a lui aussi ses renforts.
+				for other in GameData.Bestiary.followers(follower):
+					kinds[other] = true
 	for kind in kinds:
 		var e = EnemyScript.new()
 		e.setup(kind, 1.0, lanes[0], self)
@@ -583,7 +591,8 @@ func start_next_wave() -> void:
 	for group in level["waves"][wave_index]:
 		for i in int(group["count"]):
 			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"],
-					"lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0))})
+					"lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0)),
+					"shade": bool(group.get("shade", false))})
 	_spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
 	_wave_time = 0.0
 	wave_index += 1
@@ -609,18 +618,18 @@ func _process(delta: float) -> void:
 	_wave_time += delta
 	while not _spawn_queue.is_empty() and _spawn_queue[0]["time"] <= _wave_time:
 		var next: Dictionary = _spawn_queue.pop_front()
-		_spawn_enemy(next["type"], next["lane"], next["hp"])
+		_spawn_enemy(next["type"], next["lane"], next["hp"], next["shade"])
 	if _spawn_queue.is_empty() and enemies.is_empty():
 		_end_wave()
 
 
-func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0):
+func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0, shade := false):
 	var e = EnemyScript.new()
-	# La résistance gagnée à chaque vague plafonne à la 9e vague.
-	var hp_mult: float = (1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)) * level["hp_mult"]
-	if kind == "warlord":
-		hp_mult = 1.8 * level["hp_mult"]
-	e.setup(kind, hp_mult * hp_scale, lanes[lane % lanes.size()], self)
+	# La résistance gagnée à chaque vague plafonne à la 9e vague. Celle d'un chef n'en dépend pas.
+	var growth := 1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)
+	if GameData.Bestiary.is_chief(kind):
+		growth = CHIEF_GROWTH
+	e.setup(kind, growth * level["hp_mult"] * hp_scale, lanes[lane % lanes.size()], self, shade)
 	e.died.connect(_on_enemy_died)
 	e.reached_end.connect(_on_enemy_escaped)
 	_units.add_child(e)
@@ -629,12 +638,27 @@ func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0):
 
 
 ## Ennemi qui apparaît là où se trouve un autre : morts relevés par un nécromancien,
-## soldats qui sortent d'une tour de siège détruite.
-func spawn_follower(kind: String, source, back := 0.0) -> void:
+## soldats qui sortent d'une tour de siège détruite, renforts d'un chef.
+func spawn_follower(kind: String, source, back := 0.0):
 	if game_over:
-		return
-	var e = _spawn_enemy(kind, 0, 0.7)
+		return null
+	var e = _spawn_enemy(kind, 0, 1.0 if GameData.Bestiary.is_chief(kind) else 0.7)
 	e.follow(source, back)
+	return e
+
+
+## Chefs en vie, du plus avancé au moins avancé sur la carte.
+func chiefs() -> Array:
+	var out := enemies.filter(func(e) -> bool: return is_instance_valid(e) and e.chief != "")
+	out.sort_custom(func(a, b) -> bool: return a.progress > b.progress)
+	return out
+
+
+## Un chef dérobe de l'or.
+func lose_gold(amount: int, from: Vector2) -> void:
+	gold -= amount
+	spawn_effect("theft", from, amount)
+	state_changed.emit()
 
 
 func _end_wave() -> void:
@@ -656,8 +680,11 @@ func _on_enemy_died(e) -> void:
 	_bounty_rest += e.reward * level.get("bounty", 1.0)
 	var pay := int(_bounty_rest + 0.001)
 	_bounty_rest -= pay
-	gold += pay
-	_notify(Achievements.add("kills") + Achievements.add("kills_" + e.kind) + Achievements.add("gold", pay))
+	var returned: int = e.stolen_gold()
+	if returned > 0:
+		hud.flash("%s rend les %d pièces d'or volées." % [e.display_name(), returned])
+	gold += pay + returned
+	_notify(Achievements.enemy_killed(e.kind) + Achievements.add("gold", pay))
 	if pay > 0:
 		spawn_effect("coin", e.wpos, pay)
 	state_changed.emit()
@@ -749,7 +776,7 @@ func find_target(tw, radius: float):
 				score += 1.0e6
 		elif tw.target_mode == "weak":
 			score = -e.hp
-		if tw.kind == "poison" and e.is_poisoned():
+		if tw.kind == "poison" and (e.is_poisoned() or not e.can_be_poisoned()):
 			score -= 1.0e7
 		if best == null or score > best_score or (score == best_score and e.progress > best.progress):
 			best_score = score
@@ -823,6 +850,30 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 		debris.stones(fx.position)
 	if kind == "boulet":
 		Efx.play(_fx, "impact", fx.position)
+
+
+## Cercle qui s'élargit autour d'un chef quand il use d'un pouvoir ("radius" en unités du jeu).
+func spawn_power(world_pos: Vector2, color: Color, radius: float) -> void:
+	var fx = EffectScript.new()
+	fx.kind = "power"
+	fx.tint = color
+	fx.value = int(radius)
+	fx.main = self
+	_fx.add_child(fx)
+	fx.position = to_3d(world_pos, GROUND_Y)
+
+
+## Une tour vient d'être bloquée par un chef.
+func tower_blocked(tower) -> void:
+	if tower == selected_tower:
+		state_changed.emit()
+
+
+## Rocher lancé sur une tour, qui reste sous les gravats pendant "time" secondes.
+func throw_rock(from, tower, time: float) -> void:
+	var rock = ProjectileScript.new()
+	_fx.add_child(rock)
+	rock.throw_at_tower(self, from.position + Vector3(0, 1.1, 0), tower, time)
 
 
 # --- Entrées -----------------------------------------------------------------

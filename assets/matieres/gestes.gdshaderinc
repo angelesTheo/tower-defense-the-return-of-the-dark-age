@@ -5,6 +5,8 @@ uniform sampler2D gestes : filter_nearest, repeat_disable;
 
 // Ligne en cours, ligne du geste précédent, part du précédent (fondu), éclair quand un coup porte.
 instance uniform vec4 pose = vec4(0.0);
+// Liseré d'un personnage sous l'influence d'un chef : couleur, force.
+instance uniform vec4 lisere = vec4(0.0);
 
 void ajouter_os(int os, float ligne, float poids, inout vec4 x, inout vec4 y, inout vec4 z) {
 	int l = int(ligne);

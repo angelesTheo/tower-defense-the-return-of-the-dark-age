@@ -14,6 +14,9 @@ const WEAPON_Y := {
 	"trebuchet": [0.1512, 0.36, 0.36], "banner": [0.1512, 0.1512, 0.1512],
 }
 
+## Répit d'une tour entre deux entraves (secondes).
+const BLOCK_REST := 5.0
+
 var kind := ""
 var tile := Vector2i.ZERO
 var wpos := Vector2.ZERO
@@ -26,6 +29,13 @@ var target_mode := "first"
 
 var _data: Dictionary
 var _cooldown := 0.0
+
+## Entrave posée par un chef (glace, ténèbres, gravats…) : la tour ne tire plus. Ensuite, un
+## répit la protège des suivantes.
+var _blocked := 0.0
+var _block_immune := 0.0
+var _block_style := ""
+var _block_color := Color.WHITE
 var _look: Look
 var _stats := {}
 var _stats_level := -1
@@ -48,6 +58,8 @@ func _rebuild() -> void:
 	_look = Look.new()
 	add_child(_look)
 	_look.batir(kind, level)
+	if _blocked > 0.0:
+		_look.entraver(_block_style, _block_color)
 	if before:
 		_look.reprendre(before.cap())
 		before.queue_free()
@@ -103,8 +115,35 @@ func _fire_at(e) -> void:
 	_look.tirer()
 
 
+## Un étendard ne tire pas : l'entraver ne servirait à rien.
+func can_be_blocked() -> bool:
+	return kind != "banner" and _blocked <= 0.0 and _block_immune <= 0.0
+
+
+func is_blocked() -> bool:
+	return _blocked > 0.0
+
+
+## Un chef empêche la tour de tirer pendant "time" secondes.
+func block(time: float, style: String, color: Color) -> void:
+	if not can_be_blocked():
+		return
+	_blocked = time
+	_block_style = style
+	_block_color = color
+	_look.entraver(style, color)
+	main.tower_blocked(self)
+
+
 func _process(delta: float) -> void:
 	_cooldown -= delta
+	if _blocked > 0.0:
+		_blocked -= delta
+		if _blocked <= 0.0:
+			_block_immune = BLOCK_REST
+			_look.liberer()
+		return
+	_block_immune -= delta
 	if _cooldown > 0.0:
 		return
 	var s := stats()
@@ -112,7 +151,7 @@ func _process(delta: float) -> void:
 	if kind == "banner":
 		return
 	if kind == "pikemen":
-		var targets: Array = main.enemies_in_range(wpos, s["range"])
+		var targets: Array = main.enemies_in_range(wpos, s["range"]).filter(func(e) -> bool: return not e.flying)
 		if targets.is_empty():
 			return
 		var bonus := _with_banners(s)

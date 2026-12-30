@@ -137,6 +137,79 @@ def tour_siege():
     return m
 
 
+def tour_vorgrim():
+    """La tour de Vorgrim le Briseur : une tour de siège bardée de fer, hérissée de pieux, une catapulte au sommet."""
+    m = Modele(341)
+    m.ajouter(tour_siege(), (0, 0, 0), np.eye(3), 1.22)
+    fer, sombre = (0.62, 0.60, 0.62), (0.40, 0.38, 0.42)
+    # Plaques de fer rivetées sur les flancs et l'avant.
+    for k, y, l, h in ((0, 0.32, 0.50, 0.24), (2, 0.32, 0.50, 0.24), (1, 0.30, 0.52, 0.26), (1, 0.60, 0.46, 0.22), (0, 0.98, 0.42, 0.13), (2, 0.98, 0.42, 0.13)):
+        r = tourner("y", k * np.pi / 2)
+        z = 0.345 - 0.075 * (y - 0.15) / 0.97
+        m.boite(r @ v3(0, y, z + 0.020), (l, h, 0.022), "fer", m.nuance(fer, 0.08), rot=r @ tourner("x", -0.075), biseau=0.008)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                m.boule(r @ v3(sx * (l / 2 - 0.035), y + sy * (h / 2 - 0.035), z + 0.036), 0.014, "fer", sombre, n=0)
+    # Éperon à l'avant : la gueule d'un bélier de fer.
+    m.tube([(0.36, 0.24, 0), (0.52, 0.25, 0), (0.64, 0.23, 0), (0.70, 0.20, 0)], [0.105, 0.120, 0.090, 0.03], 7, "fer", fer, lisse=False)
+    for s in (-1, 1):
+        m.tube([(0.50, 0.32, s * 0.08), (0.55, 0.40, s * 0.17), (0.66, 0.37, s * 0.21), (0.70, 0.28, s * 0.18)], [0.046, 0.040, 0.026, 0.0], 6, "uni", OS)
+        m.boule((0.60, 0.27, s * 0.082), 0.020, "uni", (1.3, 0.45, 0.12), n=0, lueur=1.9)
+        for x in (-0.24, 0.0, 0.24):
+            m.tube([(x, 0.16, s * 0.40), (x + 0.03, 0.17, s * 0.58)], [0.030, 0.0], 5, "fer", fer, lisse=False)
+        for y in (0.62, 0.84):
+            for x in (-0.16, 0.02, 0.18):
+                m.tube([(x, y, s * 0.29), (x, y + 0.05, s * 0.44)], [0.022, 0.0], 5, "uni", OS)
+        # Crânes pendus à des chaînes.
+        crane(m, (0.12, 0.76, s * 0.335), 0.055, 0.0 if s > 0 else np.pi)
+        m.tube([(-0.20, 1.15, s * 0.30), (-0.20, 1.24, s * 0.36), (-0.20, 1.32, s * 0.36)], [0.018, 0.018, 0.018], 5, "fer", sombre)
+        # Braseros.
+        m.tube([(-0.20, 1.31, s * 0.36), (-0.20, 1.36, s * 0.36)], [0.030, 0.062], 7, "fer", sombre, lisse=False)
+        m.tube([(-0.20, 1.35, s * 0.36), (-0.19, 1.42, s * 0.36), (-0.22, 1.52, s * 0.36)], [0.052, 0.046, 0.0], 6, "uni", (1.35, 0.60, 0.16), lueur=1.9)
+    # Le marteau brisé de Vorgrim sur sa bannière, et sa catapulte.
+    banniere(m, (-0.345, 0.98, 0), 0.34, 0.52, (-1, 0, 0), NOIR, "tenebres", bord=OS)
+    m.ajouter(catapulte(), (0.0, 1.13, 0), tourner("y", np.pi / 2), 0.62)
+    drapeau(m, (-0.27, 1.12, 0.24), 0.62, 0.34, 0.18, SANG, sens=-1)
+    return m
+
+
+def entrave_glace():
+    """La glace a pris la tour : couronne de cristaux penchés vers elle, givre au sol."""
+    m = Modele(342)
+    m.tube([(0, 0.0, 0), (0, 0.028, 0), (0, 0.040, 0)], [0.60, 0.52, 0.0], 15, "neige", (1, 1, 1), bouts=False)
+    for k in range(15):
+        a = 2 * np.pi * (k + m.hasard(-0.25, 0.25)) / 15
+        d = v3(np.cos(a), 0, np.sin(a))
+        r, h, g = m.hasard(0.43, 0.50), m.hasard(0.34, 0.80) if k % 2 else m.hasard(0.20, 0.38), m.hasard(0.055, 0.085)
+        bas, haut = d * r, d * (r - 0.10 * h) + v3(m.hasard(-0.05, 0.05), h, m.hasard(-0.05, 0.05))
+        t = np.array((0.62, 0.92, 1.12)) * m.hasard(0.85, 1.08)
+        m.tube([bas - v3(0, 0.02, 0), bas + (haut - bas) * 0.72, haut], [g, g * 0.80, 0.0], 5, "uni", t, bouts=False, lisse=False, lueur=0.35)
+    for k in range(9):
+        a = m.hasard(0, 6.28)
+        o = v3(np.cos(a), 0, np.sin(a)) * m.hasard(0.50, 0.62)
+        m.tube([o, o + v3(m.hasard(-0.05, 0.05), m.hasard(0.08, 0.16), m.hasard(-0.05, 0.05))], [0.035, 0.0], 5, "uni", (0.75, 1.0, 1.15), bouts=False, lisse=False, lueur=0.35)
+    return m
+
+
+def entrave_gravats():
+    """Un tir de la tour de Vorgrim : blocs éboulés et poutres brisées contre les murs."""
+    m = Modele(343)
+    for k in range(17):
+        a = 2 * np.pi * (k + m.hasard(-0.3, 0.3)) / 17
+        g = m.hasard(0.075, 0.150)
+        o = v3(np.cos(a), 0, np.sin(a)) * m.hasard(0.42, 0.54) + v3(0, g * m.hasard(0.45, 0.9), 0)
+        m.boite(o, v3(1.3, 0.95, 1.1) * g, "roc", m.nuance((0.95, 0.92, 0.88), 0.16), rot=tourner("y", a) @ tourner("x", m.hasard(-0.7, 0.7)) @ tourner("z", m.hasard(-0.7, 0.7)),
+                biseau=g * 0.16, jeu=g * 0.10)
+    for a, h, p in ((0.5, 0.52, 0.5), (2.3, 0.44, -0.6), (4.2, 0.58, 0.4)):
+        d = v3(np.cos(a), 0, np.sin(a))
+        c = v3(-d[2], 0, d[0])
+        m.rondin(d * 0.56 - c * 0.20 * p, d * 0.36 + c * 0.24 * p + v3(0, h, 0), 0.030, 6, m.nuance(BOIS_SOMBRE))
+    # Le boulet, à demi enfoncé.
+    m.boule((0.30, 0.16, 0.36), 0.17, "roc", (0.72, 0.70, 0.70), n=1, jeu=0.05, lisse=False)
+    _debris(m, 14, 0.62, (0.62, 0.58, 0.56))
+    return m
+
+
 def catapulte():
     m = catapulte_chassis()
     m.ajouter(catapulte_bras(), (0, 0.12, 0.02), tourner("x", 0.12))
@@ -393,10 +466,10 @@ def camp_armes():
     return m
 
 
-MODELES = {f.__name__: f for f in (belier, tour_siege, catapulte, trebuchet, baliste, epave_catapulte, epave_belier, epave_tour, tente, tente_bleue,
+MODELES = {f.__name__: f for f in (belier, tour_siege, tour_vorgrim, entrave_glace, entrave_gravats, catapulte, trebuchet, baliste, epave_catapulte, epave_belier, epave_tour, tente, tente_bleue,
                                    tente_sombre, pavillon, pavillon_rouge, pavillon_sombre, etendard_tenebres, etendard_royaume, fanion_royaume,
                                    pieux, ratelier, munitions, camp_armes)}
 
 if __name__ == "__main__":
     # La neige ne tient pas sur les engins qui avancent avec l'armée.
-    fabriquer(MODELES, "decor", abrites=("belier", "tour_siege"))
+    fabriquer(MODELES, "decor", abrites=("belier", "tour_siege", "tour_vorgrim"))

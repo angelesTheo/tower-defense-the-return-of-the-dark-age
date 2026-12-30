@@ -98,20 +98,39 @@ static func fill_waves(l: Dictionary, like: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = l["seed"] + like
 	var reach := 1.0 if lanes.is_empty() else Levels.reach(lanes)
-	var waves := []
 	var few := Levels.make_waves(like, rng, maxi(1, lanes.size()), reach)
-	var many := Levels.crowd_waves(like, few, maxi(1, lanes.size()))
-	for wave in many:
-		var groups := []
-		for g in wave:
-			groups.append([g["type"], mini(g["count"], MAX_COUNT), g["lane"]])
-		waves.append(groups)
-	l["waves"] = waves
+	var many := Levels.cast_waves(like, Levels.crowd_waves(like, few, maxi(1, lanes.size())))
+	many = many.map(_within_limits)
+	l["waves"] = many.map(func(wave: Array) -> Array:
+		return wave.map(func(g: Dictionary) -> Array: return [g["type"], g["count"], g["lane"]]))
 	# Dans un niveau de joueur, chaque ennemi rapporte tout son or : une armée y paie bien plus
 	# de tours que dans la campagne, alors ses soldats résistent mieux.
 	l["hp"] = clampi(int(round(Levels.HP_SCALE[like] / Levels.bounty(few, many) * 100.0)),
 			LIMITS["hp"][0], LIMITS["hp"][1])
 	l["gold"] = Levels.start_gold(like, maxi(1, lanes.size()))
+
+
+## Une vague de la campagne ramenée aux limites d'un niveau de joueur. Les ombres des chefs vaincus
+## n'y ont pas leur place : elles y seraient de vrais chefs, à pleine puissance.
+static func _within_limits(wave: Array) -> Array:
+	var groups := []
+	for g: Dictionary in wave:
+		if g.get("shade", false):
+			continue
+		var kept := g.duplicate()
+		kept["count"] = mini(g["count"], MAX_COUNT)
+		groups.append(kept)
+	while groups.size() > MAX_GROUPS:
+		var weakest := {}
+		for g in groups:
+			if not GameData.Bestiary.is_chief(g["type"]) and (weakest.is_empty() or _force(g) < _force(weakest)):
+				weakest = g
+		groups.erase(weakest)
+	return groups
+
+
+static func _force(g: Dictionary) -> float:
+	return g["count"] * Levels.Casting.COST[g["type"]]
 
 
 ## Niveau jouable, au format de Levels.get_level.
@@ -152,7 +171,7 @@ static func _timed_waves(l: Dictionary) -> Array:
 		var groups := []
 		var delay := 0.0
 		for g in wave:
-			var interval: float = Levels.INTERVAL[g[0]]
+			var interval: float = Levels.INTERVAL.get(g[0], Levels.CHIEF_INTERVAL)
 			groups.append({"type": g[0], "count": g[1], "lane": g[2], "interval": interval, "delay": delay})
 			delay += 3.0 + g[1] * interval * 0.5
 		out.append(groups)

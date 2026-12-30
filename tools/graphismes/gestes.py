@@ -494,6 +494,154 @@ def tout(a):
     servants(a)
 
 
+def monstres(a):
+    """Monstres, généraux et boss : démarches raides, titubantes ou rampantes, vol, incantations."""
+    def epouvantail(p, t):
+        # Bras cloués à sa croix, il avance en se dandinant.
+        s = np.sin(2 * np.pi * t)
+        allonge(p, 1.2)
+        for b in ("bras_g", "avant_g", "main_g", "bras_d", "avant_d", "main_d", "epaule_g", "epaule_d"):
+            p.d[b] = tourner("z", np.radians(7 * s))
+        for b in ("dos1", "dos2", "dos3", "cou"):
+            p.d[b] = tourner("z", np.radians(7 * s))
+        p.d["tete"] = tourner("z", np.radians(16 * s)) @ tourner("x", np.radians(10))
+        cape(p, 0.2, t, 2)
+
+    def lourd(p, t):
+        # Statue : pas pesant, mains jointes sur la garde de l'épée.
+        allonge(p, 1.5)
+        q, d = p.points()["dos3"], p.d["dos3"]
+        pt = q + d @ v3(0.0, -0.16, 0.30)
+        p.poing("d", pt, (0.0, 1, 0.12), (-0.9, -0.4, 0))
+        p.poing("g", pt - v3(0, 0.09, 0.01), (0.0, 1, 0.12), (0.9, -0.4, 0))
+        p.tenir("objet_d", pt, (0.0, 1, 0.12), (0, 0, 1))
+
+    def tambour(p, t):
+        # Une baguette frappe pendant que l'autre remonte.
+        allonge(p, 1.3)
+        q, d = p.points()["dos3"], p.d["dos3"]
+        for c, s, ph in (("d", -1, 0.0), ("g", 1, 0.5)):
+            h = max(0.0, np.sin(2 * np.pi * (2 * t + ph))) ** 0.7
+            pt = q + d @ v3(0.22 * s, -0.24 + 0.17 * h, 0.27)
+            p.poing(c, pt, (-0.35 * s, -0.55 + 1.2 * h, 0.75), (0.9 * s, -0.5, -0.2))
+        cape(p, 0.3, t, 2)
+
+    def titube(p, t):
+        # Mort-vivant pesant : le corps ballotte, mais la face regarde la route.
+        penche(p, -20)
+        p.tourner("cou", "x", -22)
+        p.tourner("tete", "x", -14)
+        cape(p, 0.15, t)
+
+    def goule(p, t):
+        # Voûtée, griffes en avant, presque à quatre pattes.
+        s = np.sin(2 * np.pi * t)
+        penche(p, 62)
+        p.tourner("dos3", "x", 12)
+        p.tourner("cou", "x", -46)
+        p.h = p.h + v3(0, -0.10 + 0.02 * np.sin(4 * np.pi * t), -0.10)
+        for c in "gd":
+            p.d["cuisse_" + c] = tourner("x", np.radians(-24)) @ p.d["cuisse_" + c]
+            p.d["jambe_" + c] = tourner("x", np.radians(14)) @ p.d["jambe_" + c]
+        bas = min(p.points()["pied_g"][1], p.points()["pied_d"][1])
+        p.h = p.h - v3(0, bas - REPOS["pied_g"][1], 0) * 0.8
+        q = p.points()["dos3"]
+        p.bras("d", q + v3(-0.24, -0.42 + 0.12 * max(0, s), 0.28 + 0.24 * s), (-0.8, 0.4, -0.5))
+        p.bras("g", q + v3(0.24, -0.42 + 0.12 * max(0, -s), 0.28 - 0.24 * s), (0.8, 0.4, -0.5))
+        cape(p, 0.4, t, 2)
+
+    def vole(p, t):
+        # Gargouille : jambes pendantes, serres en avant ; les ailes suivent les os « objets ».
+        s = np.sin(2 * np.pi * t)
+        for b in ("cuisse_g", "cuisse_d"):
+            p.d[b] = tourner("x", np.radians(-22 + 8 * s))
+        for b in ("jambe_g", "jambe_d", "pied_g", "pied_d"):
+            p.d[b] = tourner("x", np.radians(48 + 6 * s))
+        penche(p, 26)
+        p.tourner("cou", "x", -18)
+        p.h = p.h + v3(0, 0.10 - 0.09 * s, 0)
+        q, d = p.points()["dos3"], p.d["dos3"]
+        p.bras("g", q + v3(0.20, -0.22, 0.36), (0.8, -0.4, -0.3))
+        p.bras("d", q + v3(-0.20, -0.22, 0.36), (-0.8, -0.4, -0.3))
+        for c, cote in (("g", 1), ("d", -1)):
+            # Coup d'aile : descente vive, remontée plus lente.
+            bat = np.sin(2 * np.pi * t + 0.45 * np.sin(2 * np.pi * t))
+            r = d @ tourner("z", np.radians(cote * (14 + 40 * bat))) @ tourner("y", np.radians(cote * 10))
+            p.objets["objet_" + c] = (r, q + d @ v3(0.07 * cote, 0.06, -0.12))
+        p.objets["corde"] = (tourner("x", np.radians(24 + 14 * s)), p.h + v3(0, -0.02, -0.10))
+
+    def charge_lourde(p, t):
+        # Courbé sous son fardeau, une main à chaque épaule pour le retenir.
+        allonge(p, 1.35)
+        penche(p, 24)
+        p.tourner("cou", "x", -18)
+        q, d = p.points()["dos3"], p.d["dos3"]
+        p.bras("d", q + d @ v3(-0.20, 0.12, 0.20), (-0.7, -0.7, 0.3))
+        p.bras("g", q + d @ v3(0.20, 0.12, 0.20), (0.7, -0.7, 0.3))
+
+    def encensoir(p, t):
+        # L'encensoir se balance au bout de sa chaîne ; un livre ouvert dans l'autre main.
+        allonge(p, 1.4)
+        q, d = p.points()["dos3"], p.d["dos3"]
+        pt = q + d @ v3(-0.30, -0.02, 0.34)
+        p.poing("d", pt, (0, 1, 0), (-0.9, -0.5, -0.1))
+        balance = np.radians(26 * np.sin(2 * np.pi * t))
+        p.tenir("objet_d", pt, (0, np.cos(balance), np.sin(balance)), (0, -np.sin(balance), np.cos(balance)))
+        p.bras("g", q + d @ v3(0.17, -0.16, 0.30), (0.8, -0.6, -0.1))
+        cape(p, 0.2, t, 2)
+
+    def feu(p, t):
+        # Le feu follet n'a qu'une flamme : elle ondule du bas vers le haut.
+        for k, b in enumerate(("hanches", "dos1", "dos2", "dos3", "cou", "tete")):
+            a_ = 2 * np.pi * (t - 0.11 * k)
+            p.d[b] = tourner("z", np.radians(4 + 3 * k) * np.sin(a_)) @ tourner("x", np.radians(9 * np.cos(a_)))
+        p.h = REPOS["hanches"] + v3(0.02 * np.sin(2 * np.pi * t), 0.05 * np.sin(2 * np.pi * t), 0)
+
+    def incante(p, t):
+        # Un chef use de son pouvoir : l'arme se lève au ciel, puis s'abat.
+        k = doux(t / 0.30) * (1 - doux((t - 0.62) / 0.38))
+        repos = p.copie()
+        q = p.points()["dos3"]
+        p.tourner("dos2", "x", -10)
+        p.tourner("tete", "x", -12)
+        p.poing("d", q + v3(-0.20, 0.44, 0.10), (0.05, 1, 0.12), (-0.9, 0.2, -0.2))
+        p.bras("g", q + v3(0.40, 0.16, 0.22), (0.6, -0.8, -0.1))
+        arme_epaule(repos)
+        r = repos.vers(p, k)
+        p.d, p.h = r.d, r.h
+        cape(p, 0.25 + 0.5 * k, t)
+
+    def sonne(p, t):
+        # Le héraut embouche son cor.
+        k = doux(t / 0.25) * (1 - doux((t - 0.75) / 0.25))
+        repos = p.copie()
+        p.tourner("dos2", "x", -8 * k)
+        tete_ = p.points()["tete"]
+        p.poing("d", tete_ + v3(-0.10, 0.02, 0.34), (0.30, -0.25, -0.9), (-0.9, -0.5, 0))
+        p.bras("g", tete_ + v3(0.10, -0.10, 0.36), (0.8, -0.7, 0))
+        baton(repos, 0.0)
+        repos.objets.pop("objet_d", None)
+        r = repos.vers(p, k)
+        p.d, p.h = r.d, r.h
+        cape(p, 0.3, t)
+
+    def releve(p, t):
+        cape(p, 0.0, t, couche=True)
+
+    a.capture("raide", "Walk_Formal_Loop", 24, marche=True, retouche=epouvantail)
+    a.capture("pas_lourd", "Walk_Loop", 24, marche=True, retouche=lourd)
+    a.capture("tambourine", "Walk_Formal_Loop", 24, marche=True, retouche=tambour)
+    a.capture("titube", "Zombie_Walk_Fwd_Loop", 30, marche=True, retouche=titube)
+    a.capture("rampe", "Jog_Fwd_Loop", 20, marche=True, retouche=goule)
+    a.capture("vole", "Idle_Loop", 20, duree=0.80, retouche=vole)
+    a.capture("marche_charge", "Walk_Loop", 24, marche=True, retouche=charge_lourde)
+    a.capture("marche_encensoir", "Walk_Formal_Loop", 24, marche=True, retouche=encensoir)
+    a.capture("danse_feu", "Idle_Loop", 20, duree=1.1, retouche=feu)
+    a.capture("incante", "Idle_Loop", 24, boucle=False, duree=0.95, retouche=incante)
+    a.capture("sonne", "Idle_Loop", 24, boucle=False, duree=1.3, retouche=sonne)
+    a.capture("releve", "Death01", 24, boucle=False, duree=0.8, debut=2.3, fin=0.0, retouche=releve)
+
+
 def servants(a):
     """Gestes de ceux qui font tourner les tours : alchimiste, artilleur, servant d'engin, garde."""
     def garde(p, t):
@@ -655,6 +803,10 @@ def main():
     sortie.mkdir(parents=True, exist_ok=True)
     a = Atelier(u1, u2)
     tout(a)
+    monstres(a)
+    # Les bêtes ont leur propre squelette, dans la même texture.
+    import betes
+    betes.tout(a)
     m = np.array(a.lignes, np.float32)
     m.reshape(len(m), -1, 4).astype("<f4").tofile(sortie / "gestes.bin")
     infos = {"largeur": len(OS) * 3, "hauteur": len(m), "gestes": a.clips}

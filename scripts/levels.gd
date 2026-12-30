@@ -6,6 +6,7 @@ extends RefCounted
 
 const GameData := preload("res://scripts/game_data.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const Casting := preload("res://scripts/casting.gd")
 
 const LEVELS_PER_CHAPTER := 10
 const SAVE_PATH := "user://progression.cfg"
@@ -597,10 +598,6 @@ const LAYOUTS := [
 ]
 # gdlint: enable=max-line-length
 
-## Coût relatif de chaque ennemi pour composer les vagues.
-const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0,
-	"spectre": 6.0, "siege_tower": 55.0, "necromancer": 15.0, "champion": 18.0}
-
 ## Points de vie des ennemis, niveau par niveau. Réglés par mesure avec les joueurs simulés
 ## (tests/human_campaign.gd) pour qu'on rate souvent au premier essai, puis qu'on gagne en
 ## changeant de stratégie, sans rester bloqué. Les niveaux 1 à 3 restent accueillants, un
@@ -633,8 +630,14 @@ const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7,
 	"spectre": 32, "siege_tower": 42, "necromancer": 52, "champion": 62}
 
 ## Intervalle entre deux apparitions, par type.
-const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0, "warlord": 1.0,
-	"spectre": 0.7, "siege_tower": 6.0, "necromancer": 2.5, "champion": 1.3}
+const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0,
+	"spectre": 0.7, "siege_tower": 6.0, "necromancer": 2.5, "champion": 1.3,
+	"wolf": 0.45, "boar": 1.3, "scarecrow": 0.9, "drummer": 2.0, "burned": 0.7, "royal_guard": 1.4, "wisp": 0.6,
+	"mudman": 1.6, "frozen": 0.8, "bear": 2.2, "drowned": 0.8, "crab": 1.7, "gargoyle": 0.9, "statue": 2.4,
+	"ghoul": 0.7, "coffin_bearer": 2.6, "horseman": 1.4, "pavisier": 1.8, "obsidian_guard": 1.6, "acolyte": 1.8}
+
+## Celui des généraux et des boss, dans les niveaux des joueurs qui en veulent plusieurs.
+const CHIEF_INTERVAL := 6.0
 
 ## Ennemis des chapitres 4 à 7 : ils apparaissent dès la 2e vague (la tour de siège
 ## dès la 3e), et plus souvent dans le chapitre qui les présente.
@@ -644,7 +647,7 @@ const NEW_ENEMIES := ["spectre", "siege_tower", "necromancer", "champion"]
 const CROWD_FROM := 10
 
 ## Par combien les armées multiplient chaque type d'ennemi.
-const CROWD := {"peasant": 2.2, "soldier": 2.0, "rider": 1.8, "knight": 1.6, "ram": 1.3, "warlord": 1.0,
+const CROWD := {"peasant": 2.2, "soldier": 2.0, "rider": 1.8, "knight": 1.6, "ram": 1.3,
 	"spectre": 1.8, "siege_tower": 1.0, "necromancer": 1.4, "champion": 1.5}
 
 ## Les ennemis d'une armée se suivent de plus près.
@@ -696,7 +699,7 @@ static func get_level(i: int) -> Dictionary:
 	var layout: Dictionary = LAYOUTS[i]
 	var lanes: Array = layout["lanes"]
 	var few := make_waves(i, rng, lanes.size(), reach(lanes))
-	var waves := crowd_waves(i, few, lanes.size())
+	var waves := cast_waves(i, crowd_waves(i, few, lanes.size()))
 	var lvl := {
 		"index": i,
 		"chapter": chapter_of(i),
@@ -840,32 +843,21 @@ static func make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, length_
 				special = extra[rng.randi() % extra.size()]
 			# Un ennemi très lourd (tour de siège) vient seul s'il dépasse la part de la vague.
 			if special != "" and not used.has(special) \
-					and share >= ENEMY_COST[special] * (0.25 if special == featured else 0.45):
+					and share >= Casting.COST[special] * (0.25 if special == featured else 0.45):
 				kind = special
-				share = maxf(share, ENEMY_COST[special])
+				share = maxf(share, Casting.COST[special])
 			# Un ennemi trop cher pour la part de la vague est remplacé par un plus faible.
-			while share < ENEMY_COST[kind] * 0.8 and kinds.find(kind) > 0:
+			while share < Casting.COST[kind] * 0.8 and kinds.find(kind) > 0:
 				kind = kinds[kinds.find(kind) - 1]
 			used[kind] = true
-			var cnt := maxi(1, int(round(share / ENEMY_COST[kind])))
+			var cnt := maxi(1, int(round(share / Casting.COST[kind])))
 			# Avec plusieurs entrées, les groupes se répartissent entre elles.
 			groups.append({"type": kind, "count": cnt, "interval": INTERVAL[kind], "delay": delay,
 					"lane": (g + w) % n_lanes})
 			delay += 3.0 + cnt * INTERVAL[kind] * 0.5
 		waves.append(groups)
-	# Boss de fin de chapitre.
-	if is_chapter_end(i):
-		var last: Array = waves[waves.size() - 1]
-		# L'escorte du boss est plus réduite que les autres groupes de la vague.
-		for g in last:
-			g["count"] = maxi(1, int(g["count"] * 0.6))
-		last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 10.0, "lane": 0})
-		# À la fin de la campagne, deux seigneurs arrivent par deux routes : chacun est un
-		# peu moins résistant, pour que le total reste à la portée d'une bonne défense.
-		if i == count() - 1:
-			last[last.size() - 1]["hp"] = 0.6
-			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1),
-					"hp": 0.6})
+	# Général ou boss.
+	Casting.add_chiefs(i, waves[waves.size() - 1], n_lanes)
 	return waves
 
 
@@ -881,13 +873,15 @@ static func crowd_waves(i: int, waves: Array, n_lanes: int) -> Array:
 		var total := 0
 		var delay := 0.0
 		for g in waves[w]:
+			# Un chef garde son moment d'arrivée ; les autres groupes se suivent.
+			if Casting.Bestiary.is_chief(g["type"]):
+				groups.append(g)
+				continue
 			var big: Dictionary = g.duplicate()
 			big["count"] = maxi(1, int(round(g["count"] * CROWD[g["type"]])))
 			big["interval"] = g["interval"] * CROWD_PACE
-			# Le boss garde son moment d'arrivée ; les autres groupes se suivent.
-			if g["type"] != "warlord":
-				big["delay"] = delay
-				delay += 3.0 + big["count"] * big["interval"] * 0.5
+			big["delay"] = delay
+			delay += 3.0 + big["count"] * big["interval"] * 0.5
 			groups.append(big)
 			used[g["type"]] = true
 			total += big["count"]
@@ -898,6 +892,11 @@ static func crowd_waves(i: int, waves: Array, n_lanes: int) -> Array:
 					"lane": (w + 1) % n_lanes})
 		out.append(groups)
 	return out
+
+
+## Donne une partie des rôles aux monstres du chapitre (voir casting.gd).
+static func cast_waves(i: int, waves: Array) -> Array:
+	return Casting.cast(i, waves, INTERVAL, 1.0 if i < CROWD_FROM else CROWD_PACE)
 
 
 ## Nombre minimal d'ennemis d'une vague : il monte jusqu'à la dernière, et d'un chapitre à

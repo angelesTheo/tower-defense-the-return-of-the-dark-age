@@ -165,8 +165,8 @@ static func _button_frames(b: Button, main: bool, side: float, top: float) -> vo
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
-static func style_button(b: Button, main := false) -> void:
-	_button_frames(b, main, 10.0, 5.0)
+static func style_button(b: Button, main := false, side := 10.0, top := 5.0) -> void:
+	_button_frames(b, main, side, top)
 	if main and title_font():
 		b.add_theme_font_override("font", title_font())
 	var tints := {"normal": TEXT, "hover": Color.WHITE, "pressed": Color(1.0, 0.93, 0.78),

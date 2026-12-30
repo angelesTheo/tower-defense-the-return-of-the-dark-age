@@ -43,15 +43,18 @@ static func eff_dps(kind: String, lvl: int, mix: Dictionary, melt := 0.0) -> flo
 	if kind == "banner":
 		return 0.0
 	for ek in mix:
-		var armor: float = GameData.ENEMIES[ek]["armor"] * (1.0 - melt)
+		var foe: Dictionary = GameData.ENEMIES[ek]
+		var armor: float = foe["armor"] * (1.0 - melt)
 		var per_s: float
+		if kind == "pikemen" and foe.get("flying", false) or kind == "poison" and foe.get("immune", []).has("poison"):
+			continue
 		if kind == "poison":
-			per_s = s["damage"]
+			per_s = s["damage"] * foe.get("poison_factor", 1.0)
 		elif kind == "mage":
-			per_s = s["damage"] / s["rate"] * (1.0 + s["crit"])
+			per_s = s["damage"] / s["rate"] * (1.0 + s["crit"]) * foe.get("magic_factor", 1.0)
 		else:
 			per_s = maxf(1.0, s["damage"] - armor * (1.0 - s["pierce"])) / s["rate"] * (1.0 + s["crit"] + s["double"])
-		if GameData.ENEMIES[ek].get("ethereal", false) and kind != "mage":
+		if foe.get("ethereal", false) and kind != "mage":
 			per_s *= GameData.ETHEREAL_FACTOR
 		total += mix[ek] * per_s
 	var aoe: float = AOE[kind]

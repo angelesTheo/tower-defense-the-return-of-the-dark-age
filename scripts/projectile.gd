@@ -56,9 +56,23 @@ func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, 
 		Models.spawn(self, "tours/fleche")
 
 
+## Rocher de la tour de Vorgrim : il s'écrase sur une tour du joueur et l'ensevelit.
+func throw_at_tower(main_node, from: Vector3, tower, block_time: float) -> void:
+	kind = "rubble"
+	main = main_node
+	target = tower
+	damage = block_time
+	_start = from
+	_dest_w = tower.wpos
+	position = from
+	_duration = 0.9
+	_arc = 1.8
+	Models.spawn(self, "tours/rocher", Vector3.ZERO, Models.visual_rng.randf() * TAU, 1.5)
+
+
 func _process(delta: float) -> void:
 	# Les deux projectiles suivent leur cible tant qu'elle est en vie.
-	if is_instance_valid(target) and target.alive:
+	if kind != "rubble" and is_instance_valid(target) and target.alive:
 		_dest_w = target.wpos
 	# Tirs en cloche : la cible peut s'enfuir pendant le vol, mais le projectile
 	# ne retombe jamais au-delà de la portée de sa tour.
@@ -75,13 +89,18 @@ func _process(delta: float) -> void:
 	var p := _start.lerp(dest, _t) + Vector3(0, sin(_t * PI) * _arc, 0)
 	if kind == "arrow" and p.distance_squared_to(position) > 0.00001:
 		look_at(p + (p - position), Vector3.UP)
-	elif kind == "boulder" or kind == "flask" or kind == "cannonball":
+	elif kind != "arrow":
 		rotate_x(delta * 8.0)
 	position = p
 
 
 func _impact() -> void:
-	if kind == "flask":
+	if kind == "rubble":
+		if is_instance_valid(target):
+			target.block(damage, "rocher", Color(0.72, 0.62, 0.50))
+		main.spawn_effect("blast", _dest_w, 36)
+		main.sfx.play("rocher", 0.1)
+	elif kind == "flask":
 		for e in main.enemies_in_range(_dest_w, splash):
 			e.apply_poison(damage, pierce, true, extra.get("melt", 0.0))
 		main.spawn_effect("poison", _dest_w, int(splash))

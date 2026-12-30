@@ -131,7 +131,7 @@ func _run() -> void:
 		announced += n
 	m.start_next_wave()
 	_check(announced > 0 and announced == m._spawn_queue.size(), "la vague annoncée est celle qui arrive")
-	for hint in GameData.WAVE_HINTS:
+	for hint in GameData.Bestiary.WAVE_HINTS:
 		for tower in GameData.TOWERS.values():
 			_check(not hint[1].to_lower().contains(tower["name"].to_lower()), "l'indice (%s) ne nomme pas la tour %s"
 					% [hint[0], tower["name"]])

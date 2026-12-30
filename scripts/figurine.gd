@@ -21,6 +21,13 @@ var cadence := 1.0
 ## Éclair (0 à 1) quand un coup porte.
 var eclair := 0.0
 
+## Liseré coloré d'un personnage sous influence (transparent : aucun).
+var lisere := Color(0, 0, 0, 0):
+	set(couleur):
+		if couleur != lisere:
+			lisere = couleur
+			set_instance_shader_parameter(&"lisere", couleur)
+
 var _nom := ""
 var _geste: Dictionary
 var _t := 0.0
@@ -45,6 +52,10 @@ static func creer(parent: Node3D, modele: String, pos := Vector3.ZERO, rot_y := 
 ## Vitesse de marche (m/s) pour laquelle les pieds ne glissent pas, à la taille 1.
 static func allure(geste: String) -> float:
 	return _gestes()[geste]["vitesse"]
+
+
+static func connait(geste: String) -> bool:
+	return _gestes().has(geste)
 
 
 static func _gestes() -> Dictionary:

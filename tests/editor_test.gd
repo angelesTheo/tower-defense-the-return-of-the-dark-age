@@ -219,7 +219,7 @@ func _test_editor() -> void:
 	var m = await _open("editor")
 	var e = m.hud._editor
 	var l: Dictionary = e.level
-	check(m.editing and not m.hud._panel.visible, "l'éditeur remplace le panneau de jeu")
+	check(m.editing and not m.hud.battle.visible, "l'éditeur remplace le panneau de jeu")
 	e.select_tool("erase")
 	_click(e, [Vector2i(4, 5)])
 	check(l["lanes"].is_empty() and m.path_tiles.is_empty(), "gomme : la route est retirée de la carte")
@@ -428,7 +428,7 @@ func _test_game() -> void:
 	CustomLevels.save(l)
 	var m = await _open("play")
 	check(not m.tower_available("mage") and m.tower_available("archer"), "seules les tours choisies sont proposées")
-	check(m.hud._wave_label.text == "Vague 0/%d" % l["waves"].size(), "pas de numéro de niveau")
+	check(m.hud.battle.wave_label.text == "Vague 0/%d" % l["waves"].size(), "pas de numéro de niveau")
 	Engine.time_scale = 4.0
 	SmartBot.allowed = l["towers"]
 	var frames := 0

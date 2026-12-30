@@ -4,6 +4,8 @@
 ## Options : level (0 à 99, ou plusieurs : 0,14,23), size=1920x1080, towers=1 (pose des tours),
 ## tier=0..2 (leur niveau), wave (première vague lancée), secs (durée simulée avant la photo),
 ## cam=x,z,distance,angle,cap (gros plan, ou plusieurs séparés par « + »), hud=1 (garde l'interface),
+## ennemis=wolf,boar… (posés le long de la route, tous les "pas" mètres depuis "depart"),
+## fiche=mage (choisit une tour posée de ce type), pose=mage (tour prête à construire),
 ## qualite=0..2 (voir qualite.gd), regle=soleil_force:2.5,contraste:1.1 (essaie d'autres valeurs du
 ## paysage, voir paysages.gd).
 ## Avec plusieurs niveaux ou plusieurs vues, leur numéro s'ajoute au nom de l'image.
@@ -12,7 +14,8 @@ extends SceneTree
 const ORDER := ["archer", "pikemen", "catapult", "poison", "mage", "bombard", "trebuchet", "banner"]
 
 var opts := {"level": "0", "out": "/tmp/capture.png", "size": "1280x720", "towers": "0", "tier": "1",
-	"wave": "0", "secs": "0", "hud": "0", "cam": "", "regle": "", "qualite": "2"}
+	"wave": "0", "secs": "0", "hud": "0", "cam": "", "regle": "", "qualite": "2",
+	"ennemis": "", "pas": "1.0", "depart": "2.0", "fiche": "", "pose": ""}
 
 
 func _initialize() -> void:
@@ -69,10 +72,19 @@ func _photographier(niveau: int, nom: String) -> void:
 	if int(opts["wave"]) > 0 or float(opts["secs"]) > 0.0:
 		m.wave_index = maxi(0, int(opts["wave"]) - 1)
 		m.start_next_wave()
+	var kinds: PackedStringArray = opts["ennemis"].split(",", false)
+	for i in kinds.size():
+		var e = m._spawn_enemy(kinds[i], 0)
+		e.advance((float(opts["depart"]) + float(opts["pas"]) * (kinds.size() - 1 - i)) * m.TILE)
 	for i in int(float(opts["secs"]) * 60.0):
 		await process_frame
 	print("simulé à ", Time.get_ticks_msec() / 1000, " s")
 	m.cancel_actions()
+	for tw in m.towers.values():
+		if tw.kind == opts["fiche"]:
+			m.select_tower(tw)
+	if opts["pose"] != "":
+		m.select_build(opts["pose"])
 	m.hud.visible = opts["hud"] != "0"
 	m.reperes.visible = opts["hud"] != "0"
 	_dessiner(true)

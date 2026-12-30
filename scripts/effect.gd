@@ -11,6 +11,9 @@ const NUAGES := {
 	"poison": [Color(0.46, 0.80, 0.14, 0.66), 1.2, 0.0, 0.35, 1.0],
 	"strike": [Color(1.0, 0.92, 0.72, 0.75), 0.35, 0.20, 0.5, 0.0],
 	"build": [Color(0.78, 0.68, 0.53, 0.70), 1.0, 0.75, 0.0, 0.0],
+	"grave": [Color(0.42, 0.34, 0.26, 0.80), 0.9, 0.42, 0.0, 0.0],
+	"mist": [Color(0.72, 0.86, 0.84, 0.75), 1.1, 0.55, 0.25, 0.0],
+	"power": [Color(1, 1, 1, 0.22), 0.8, 0.0, 0.6, 1.0],
 }
 
 const BOUFFEES := 14
@@ -24,6 +27,9 @@ static var _mat_eclair: StandardMaterial3D
 
 var kind := "blast"
 var value := 0
+
+## Pouvoir d'un chef : couleur du cercle.
+var tint := Color.WHITE
 var main
 
 ## Éclair : points 3D (dans le repère de la scène) à relier.
@@ -44,7 +50,10 @@ func _ready() -> void:
 			_visuel = _mesh(_ruban())
 		"coin":
 			_duration = 0.8
-			_visuel = _gain()
+			_visuel = _gain("+%d" % value, Color(1, 0.85, 0.2))
+		"theft":
+			_duration = 1.2
+			_visuel = _gain("-%d" % value, Color(1, 0.35, 0.2))
 		_:
 			var n: Array = NUAGES[kind]
 			_duration = n[1]
@@ -52,7 +61,8 @@ func _ready() -> void:
 			_lueur = n[3]
 			_cercle = n[4]
 			_visuel = _mesh(_bouffees())
-			_visuel.set_instance_shader_parameter(&"teinte", n[0])
+			var teinte: Color = n[0]
+			_visuel.set_instance_shader_parameter(&"teinte", Color(tint, teinte.a) if kind == "power" else teinte)
 			# Le shader écarte les bouffées du centre : sans cette marge, elles disparaîtraient au bord de l'écran.
 			_visuel.extra_cull_margin = 2.0
 			_avancer()
@@ -112,16 +122,16 @@ func _ruban() -> ArrayMesh:
 	return st.commit()
 
 
-## Or gagné, qui s'élève au-dessus de l'ennemi vaincu.
-func _gain() -> Label3D:
+## Or gagné ou volé, qui s'élève au-dessus de l'ennemi.
+func _gain(text: String, color: Color) -> Label3D:
 	var l := Label3D.new()
-	l.text = "+%d" % value
+	l.text = text
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.font_size = 44
 	l.outline_size = 12
 	l.pixel_size = 0.006
-	l.modulate = Color(1, 0.85, 0.2)
+	l.modulate = color
 	l.outline_modulate = Color(0.25, 0.15, 0.0)
 	l.position.y = 0.7
 	add_child(l)
@@ -135,7 +145,7 @@ func _process(delta: float) -> void:
 	elif kind == "bolt":
 		# L'éclair vacille avant de s'éteindre.
 		_visuel.visible = _t < 0.35 or fmod(_t * 9.0, 1.0) > 0.4
-	elif kind == "coin":
+	elif kind == "coin" or kind == "theft":
 		_visuel.position.y = 0.7 + _t * 0.6
 		(_visuel as Label3D).modulate.a = 1.0 - _t
 		(_visuel as Label3D).outline_modulate.a = 1.0 - _t

@@ -5,6 +5,7 @@ extends Node3D
 const Kit := preload("res://scripts/mesh_kit.gd")
 const Models := preload("res://scripts/models.gd")
 const Figurine := preload("res://scripts/figurine.gd")
+const Ambient := preload("res://scripts/ambient.gd")
 
 ## Hauteur du plancher de chaque niveau (PLATEAUX de tools/graphismes/tours.py).
 const PLATEAUX := {
@@ -49,6 +50,10 @@ const VEILLE := 2.0
 ## Vitesse à laquelle une arme se tourne vers sa cible.
 const VIRAGE := 14.0
 
+## Ce qui recouvre une tour bloquée par un chef : modèle posé dessus, ou fumée qui l'enveloppe.
+const ENTRAVES := {"glace": "decor/entrave_glace", "rocher": "decor/entrave_gravats"}
+const REGLAGES_ENTRAVE := {"hauteur": 0.8, "taille": 0.75, "duree": 1.8, "lueur": 0.35, "mobile": 1.0}
+
 var kind := ""
 
 ## Temps écoulé depuis le dernier tir.
@@ -66,6 +71,7 @@ var _gens: Array = []
 var _caps: Array = []
 var _tour := 0
 var _servant: Figurine
+var _entrave: Node3D
 
 
 func batir(tower_kind: String, level: int) -> void:
@@ -147,6 +153,28 @@ func tirer() -> void:
 				g.jouer("pique_estoc", "pique_repos")
 		"poison":
 			_servant.jouer("lancer", "touille")
+
+
+## La tour est figée par un chef : plus rien ne bouge dessus, et on voit ce qui la retient.
+func entraver(style: String, couleur: Color) -> void:
+	liberer()
+	if ENTRAVES.has(style):
+		_entrave = Models.spawn(self, ENTRAVES[style], Vector3.ZERO, Models.visual_rng.randf() * TAU)
+	else:
+		var sombre := Color(couleur * 0.35, 0.85) if style == "tenebres" else Color(couleur, 0.55)
+		_entrave = Ambient.fumee(self, Vector3(0, 0.05, 0), 1.35, sombre, REGLAGES_ENTRAVE)
+	for g in _gens + ([_servant] if _servant else []):
+		g.cadence = 0.0
+	set_process(false)
+
+
+func liberer() -> void:
+	if _entrave:
+		_entrave.queue_free()
+		_entrave = null
+	for g in _gens + ([_servant] if _servant else []):
+		g.cadence = 1.0
+	set_process(true)
 
 
 func _process(delta: float) -> void:

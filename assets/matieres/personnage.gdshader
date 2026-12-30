@@ -26,5 +26,6 @@ void fragment() {
 	METALLIC = 0.25 * metal;
 	ROUGHNESS = mix(m.relief.b, 0.42, metal);
 	SPECULAR = mix(0.2, 0.6, metal);
-	EMISSION = m.couleur * lueur + vec3(1.0, 0.7, 0.4) * pose.w * 0.25;
+	float bord = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	EMISSION = m.couleur * lueur + vec3(1.0, 0.7, 0.4) * pose.w * 0.25 + lisere.rgb * lisere.a * bord * bord * 0.9;
 }

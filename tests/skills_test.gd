@@ -405,25 +405,40 @@ func _test_effects() -> void:
 	await _test_targets()
 
 
-## Le panneau de droite et la carte des niveaux tiennent dans l'écran, même dans le pire
-## cas : les huit tours affichées et toutes les compétences acquises.
+## Les fiches du bas de l'écran et la carte des niveaux tiennent dans leur cadre, même dans le pire
+## cas : toutes les compétences acquises, et la plus longue annonce de vague de la campagne.
 func _test_layout() -> void:
 	_own_only(Skills.LIST.map(func(s: Array): return s[0]))
 	var screen := float(ProjectSettings.get_setting("display/window/size/viewport_height"))
 	var m = await _new_game(Levels.count() - 1)
+	var battle = m.hud.battle
+	var room := Vector2(battle.SIDE, battle.SCREEN.y - battle.BOTTOM)
+	check(battle.bar.get_combined_minimum_size().y <= room.y, "la barre des huit tours tient dans sa bande")
+	check(battle.bar.position.x >= battle.sheet.position.x + room.x
+			and battle.bar.position.x + battle.bar.size.x <= battle.wave_card.position.x,
+			"la barre des tours ne touche pas les fiches")
+	check(absf(battle.bar.position.x + battle.bar.size.x / 2.0 - battle.SCREEN.x / 2.0) < 1.0,
+			"la barre des tours est au milieu de l'écran")
 	for kind in GameData.TOWER_ORDER:
 		m.select_build(kind)
 		await process_frame
-		var choosing: float = m.hud._panel.get_combined_minimum_size().y
+		var need: Vector2 = battle.sheet.get_combined_minimum_size()
 		var tw = _build(m, kind)
 		m.select_tower(tw)
-		var selected := 0.0
 		for lvl in 3:
 			await process_frame
-			selected = maxf(selected, m.hud._panel.get_combined_minimum_size().y)
+			need = need.max(battle.sheet.get_combined_minimum_size())
 			m.upgrade_selected()
-		check(maxf(choosing, selected) <= screen, "%s : le panneau tient dans l'écran (%d puis %d / %d)" % [kind,
-				choosing, selected, screen])
+		check(need.x <= room.x and need.y <= room.y, "%s : la fiche tient dans son cadre (%s / %s)" % [kind, need, room])
+	_test_view(m)
+	for i in Levels.count():
+		m.level = Levels.get_level(i)
+		for w in m.total_waves():
+			m.wave_index = w
+			battle.refresh()
+			var need: Vector2 = battle.wave_card.get_combined_minimum_size()
+			if need.y > room.y or need.x > room.x:
+				check(false, "niveau %d, vague %d : l'annonce déborde %s" % [i + 1, w + 1, need])
 	for page in 4:
 		m.hud._map_page = page
 		m.hud._show_map()
@@ -436,6 +451,19 @@ func _test_layout() -> void:
 	_own_only([])
 
 
+## Texte de la fiche d'une tour, sans couleurs ni espaces insécables.
+func _sheet_text(m) -> String:
+	return m.hud.battle.info_text.get_parsed_text().replace("\u00a0", " ")
+
+
+## Toutes les cases de la carte sont visibles, entre les bandes du haut et du bas.
+func _test_view(m) -> void:
+	for t in [Vector2(0, 0), Vector2(m.COLS, 0), Vector2(0, m.ROWS), Vector2(m.COLS, m.ROWS)]:
+		var p: Vector2 = m.camera.unproject_position(Vector3(t.x, m.GROUND_Y, t.y))
+		check(p.x >= 0.0 and p.x <= m.hud.battle.SCREEN.x and p.y >= m.hud.battle.TOP and p.y <= m.hud.battle.BOTTOM,
+				"coin %s de la carte visible %s" % [t, p])
+
+
 ## Gain affiché avant une amélioration, et explication d'une défaite.
 func _test_guidance() -> void:
 	for kind in GameData.ENEMIES:
@@ -445,14 +473,14 @@ func _test_guidance() -> void:
 	var m = await _new_game(4)
 	var tw = _build(m, "archer")
 	m.select_tower(tw)
-	check(m.hud._info_text.text.contains("Dégâts : 11 → 17"), "amélioration : gain affiché avant de payer")
+	check(_sheet_text(m).contains("Dégâts : 11 → 17"), "amélioration : gain affiché avant de payer")
 	var pk = _build(m, "pikemen")
 	m.select_tower(pk)
-	check(m.hud._info_text.text.contains("(1.2 → 1.4 s)"), "piquiers : durée du ralentissement affichée")
+	check(_sheet_text(m).contains("(1.2 → 1.4 s)"), "piquiers : durée du ralentissement affichée")
 	m.select_tower(tw)
 	m.upgrade_selected()
 	m.upgrade_selected()
-	check(not m.hud._info_text.text.contains("→"), "niveau max : aucun gain affiché")
+	check(not _sheet_text(m).contains("→"), "niveau max : aucun gain affiché")
 	# Un éclaireur qui atteint le château est compté, puis nommé sur l'écran de défaite.
 	m.sell_selected()
 	m.lives = 1
@@ -589,9 +617,9 @@ func _test_targets() -> void:
 	check(m.find_target(ar, 200.0) == ahead, "cible par défaut : le plus avancé")
 	m.select_tower(ar)
 	for want in [["fort", tough], ["faible", feeble], ["avancé", ahead]]:
-		m.hud._target_button.pressed.emit()
+		m.hud.battle.target_button.pressed.emit()
 		check(m.find_target(ar, 200.0) == want[1], "cible : le plus %s" % want[0])
-		check(m.hud._target_button.text == "Cible : " + want[0], "bouton : cible %s" % want[0])
+		check(m.hud.battle.target_button.text == "Cible : " + want[0], "bouton : cible %s" % want[0])
 	ar.target_mode = "strong"
 	m.upgrade_selected()
 	check(ar.target_mode == "strong", "la cible choisie est gardée après une amélioration")
@@ -601,7 +629,7 @@ func _test_targets() -> void:
 		var before: String = tw.target_mode
 		m.cycle_target()
 		var fixed: bool = kind in ["pikemen", "banner"]
-		check(m.hud._target_button.visible != fixed and (tw.target_mode == before) == fixed,
+		check(m.hud.battle.target_button.visible != fixed and (tw.target_mode == before) == fixed,
 				"%s : cible au choix %s" % [kind, not fixed])
 
 	# Alchimiste : la fiole suivante va à ceux qui ne sont pas encore empoisonnés.

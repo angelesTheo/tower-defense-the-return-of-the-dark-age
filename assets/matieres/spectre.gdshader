@@ -6,6 +6,8 @@ render_mode cull_back, depth_draw_never, shadows_disabled, diffuse_lambert_wrap,
 #include "matiere.gdshaderinc"
 #include "gestes.gdshaderinc"
 
+uniform float ombre = 0.0; // 1 : ombre d'un chef vaincu, presque noire
+
 varying float hauteur;
 
 void vertex() {
@@ -20,7 +22,9 @@ void vertex() {
 void fragment() {
 	Matiere m = lire_matiere(UV, COLOR.rgb, 0.0);
 	float bord = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
-	ALBEDO = m.couleur * mix(1.0, COLOR.a, 0.6);
-	EMISSION = m.couleur * (0.22 + lueur) + vec3(0.30, 0.75, 1.0) * bord * 0.55 + vec3(1.0) * pose.w * 0.5;
+	vec3 c = mix(m.couleur, vec3(0.035, 0.02, 0.06) + m.couleur * 0.12, ombre);
+	ALBEDO = c * mix(1.0, COLOR.a, 0.6);
+	vec3 halo = mix(vec3(0.30, 0.75, 1.0), vec3(0.55, 0.16, 1.0), ombre);
+	EMISSION = c * (0.22 + lueur) + halo * bord * mix(0.55, 0.9, ombre) + vec3(1.0) * pose.w * 0.5;
 	ALPHA = clamp((0.66 + bord * 0.3) * smoothstep(0.0, 0.15, hauteur) + step(0.5, lueur), 0.0, 0.95);
 }

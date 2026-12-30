@@ -20,7 +20,7 @@ NUMERO = {nom: i for i, nom in enumerate(OS)}
 
 # Couleur moyenne de chaque matière : sert à trouver la teinte qui donne la couleur voulue.
 MOYENNE = {"uni": (218, 218, 218), "tissu": (208, 208, 208), "fer": (127, 129, 137), "planches": (138, 101, 62),
-           "foin": (168, 132, 62)}
+           "foin": (168, 132, 62), "roc": (148, 142, 132), "dalle": (151, 142, 125), "ecorce": (97, 80, 62), "bout": (189, 152, 106)}
 
 # Palette du royaume (bleu roi, crème, or) et de l'armée des Ténèbres (os, sang, fer noir).
 PEAU, PEAU_MATE, PEAU_BRUNE = "#dba682", "#bd8560", "#8f5f42"
@@ -145,6 +145,8 @@ def anneau(cote, r1, r2=None, x=0.0, y=0.0, z=0.0, n=10, axe="y", carre=0.0, ouv
 
 class Perso(Modele):
     """Modèle dont chaque sommet connaît ses os. On choisit `poids` avant d'ajouter des formes."""
+
+    matiere = "personnage"
 
     def __init__(self, seed=1):
         super().__init__(seed)
@@ -308,7 +310,7 @@ def soulier(m, c, couleur, mat="tissu", long=0.0, large=1.0):
     m.gaine(rs, couleur, mat, lisse=False, bouts=(1, 1))
 
 
-def bras(m, couleur, mat="tissu", poignet=None, main=PEAU, jusque=0.71, evase=0.0, avant=None):
+def bras(m, couleur, mat="tissu", poignet=None, main=PEAU, jusque=0.71, evase=0.0, avant=None, doublure=NOIR):
     """Bras et poings fermés. evase : manche large. avant : couleur de l'avant-bras (manche retroussée)."""
     prof = [(0.12, 0.072, 1.322, -0.030), (0.19, 0.084, 1.342, -0.055), (0.27, 0.076, 1.349, -0.065), (0.36, 0.066, 1.349, -0.067),
             (0.455, 0.060, 1.349, -0.069), (0.50, 0.059, 1.349, -0.069), (0.60, 0.054, 1.349, -0.067), (jusque, 0.046, 1.349, -0.065)]
@@ -319,7 +321,7 @@ def bras(m, couleur, mat="tissu", poignet=None, main=PEAU, jusque=0.71, evase=0.
             m.gaine(rs[:5], couleur, mat)
             m.gaine([anneau(x * s, r * 0.90, y=y, z=z, n=7, axe="x") for x, r, y, z in prof[4:]], avant, "uni")
         else:
-            m.gaine(rs, couleur, mat, envers=NOIR if evase else None)
+            m.gaine(rs, couleur, mat, envers=doublure if evase else None)
         if poignet:
             m.gaine([anneau(0.60 * s, 0.060, y=1.349, z=-0.067, n=7, axe="x"), anneau(0.715 * s, 0.054, y=1.349, z=-0.065, n=7, axe="x")],
                     poignet, lisse=False)
@@ -1106,6 +1108,7 @@ def necromancien():
 def spectre():
     """Linceul vide : ni jambes ni visage, deux yeux pâles."""
     m = Perso(81)
+    m.matiere = "spectre"
     pale = "#b9e2ee"
     tronc(m, pale, gros=1.02)
     m.poids = liens_spectre
@@ -1179,20 +1182,30 @@ def styliser(m, facteurs):
         m.polys[i] = (q,) + tuple(m.polys[i][1:])
 
 
+def catalogue():
+    """Tous les modèles : gens d'ici, monstres (monstres.py), bêtes (menagerie.py) et chefs (chefs.py)."""
+    from chefs import CHEFS
+    from menagerie import BETES
+    from monstres import MONSTRES
+    return {**PERSONNAGES, **MONSTRES, **BETES, **CHEFS}
+
+
 def _fabriquer_un(nom):
-    m = PERSONNAGES[nom]()
-    styliser(m, {**GROSSIR, **(GROSSIR_ARME if nom.startswith(A_L_ARME_COURTE) else {})})
+    m = catalogue()[nom]()
+    if not hasattr(m, "s"):
+        # Les bêtes ont leur propre squelette, déjà aux bonnes proportions.
+        styliser(m, {**GROSSIR, **(GROSSIR_ARME if nom.startswith(A_L_ARME_COURTE) else {})})
     m.ombrer(24, 0.30, sol=None, mini=0.35)
     # Taille du jeu ; la trame des étoffes est agrandie d'autant, pour rester nette de loin.
     m.polys = [(p * TAILLE, uv * 0.5, mat, t, l, n, c) for p, uv, mat, t, l, n, c in m.polys]
-    ecrire(SORTIE / f"{nom}.glb", m.surfaces(lambda _: "spectre" if nom == "spectre" else "personnage"), nom)
+    ecrire(SORTIE / f"{nom}.glb", m.surfaces(lambda _: m.matiere), nom)
     return f"{nom} {m.triangles()} triangles"
 
 
 def main():
     SORTIE.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(4) as ex:
-        for ligne in ex.map(_fabriquer_un, sys.argv[1:] or list(PERSONNAGES)):
+        for ligne in ex.map(_fabriquer_un, sys.argv[1:] or list(catalogue())):
             print(ligne, flush=True)
 
 

@@ -2,7 +2,7 @@
 ##
 ## Contrairement au joueur de référence (smart_bot.gd), qui calcule la meilleure action
 ## quatre fois par seconde et connaît les vagues à venir, celui-ci :
-##  - joue avec la souris : il clique sur les boutons du panneau et sur la carte ;
+##  - joue avec la souris : il clique sur les boutons du jeu et sur la carte ;
 ##  - met du temps à décider et à déplacer sa souris, et a des moments d'inattention ;
 ##  - ne connaît que les ennemis déjà vus (ou ceux des essais précédents, de mémoire) ;
 ##    il ne lit pas encore le bandeau « Prochaine vague » du jeu ;
@@ -261,7 +261,7 @@ func _decide() -> void:
 			_early_wave = _m.wave_index
 			_wants_early = not _m.towers.is_empty() and _rng.randf() < _p["early"]
 		if _wants_early:
-			_steps.append(_press.bind(_m.hud._wave_button, "vague",
+			_steps.append(_press.bind(_m.hud.battle.wave_button, "vague",
 					func() -> bool: return _m.wave_running))
 
 
@@ -271,7 +271,7 @@ func _adjust_speed() -> bool:
 	if int(Engine.time_scale) == wanted or not _m.wave_running:
 		return false
 	var before := Engine.time_scale
-	_steps.append(_press.bind(_m.hud._speed_button, "vitesse",
+	_steps.append(_press.bind(_m.hud.battle.speed_button, "vitesse",
 			func() -> bool: return not is_equal_approx(Engine.time_scale, before)))
 	return true
 
@@ -397,7 +397,7 @@ func _plan_build(kind: String, tile: Vector2i) -> void:
 	stats["actions"] += 1
 	_steps.append(func() -> void:
 		if _m.build_kind != kind:
-			_press(_m.hud._tower_buttons[kind], "tour " + kind, func() -> bool: return _m.build_kind == kind))
+			_press(_m.hud.battle.tower_buttons[kind], "tour " + kind, func() -> bool: return _m.build_kind == kind))
 	_steps.append(func() -> void:
 		if _m.build_kind != kind:
 			return
@@ -432,7 +432,7 @@ func _plan_upgrade(tw) -> void:
 		if not is_instance_valid(tw) or _m.selected_tower != tw or _m.gold < tw.upgrade_cost():
 			return
 		var before: int = tw.level
-		_press(_m.hud._upgrade_button, "améliorer", func() -> bool: return tw.level > before))
+		_press(_m.hud.battle.upgrade_button, "améliorer", func() -> bool: return tw.level > before))
 	_steps.append(_cancel)
 
 

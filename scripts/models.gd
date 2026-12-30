@@ -15,6 +15,8 @@ const MATERIAUX := {
 	"fleuri": ["feuillage", {"fleurs": 1.0}],
 	"personnage": ["personnage", {}],
 	"spectre": ["spectre", {}],
+	# Ombres des chefs vaincus : le même linceul, presque noir, au liseré violet.
+	"ombre": ["spectre", {"ombre": 1.0}],
 }
 
 ## Shaders qui animent des personnages : ils lisent leurs poses dans cette texture (voir figurine.gd).
@@ -64,13 +66,23 @@ static func habiller(racine: Node) -> void:
 static func materiau(nom: String) -> ShaderMaterial:
 	if not _materiaux.has(nom):
 		var m := _nouveau(MATERIAUX[nom][0])
-		if nom == "spectre":
+		if nom == "spectre" or nom == "ombre":
 			m = _deux_passages(m)
 		m.resource_name = nom
 		for cle in MATERIAUX[nom][1]:
-			m.set_shader_parameter(cle, MATERIAUX[nom][1][cle])
+			(m.next_pass if m.next_pass else m).set_shader_parameter(cle, MATERIAUX[nom][1][cle])
 		_materiaux[nom] = m
 	return _materiaux[nom]
+
+
+## Bulle d'un bouclier de runes.
+static func materiau_bulle() -> ShaderMaterial:
+	if not _materiaux.has("bulle"):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://assets/matieres/bulle.gdshader")
+		m.set_shader_parameter("bruits", load("res://assets/matieres/bruit.png"))
+		_materiaux["bulle"] = m
+	return _materiaux["bulle"]
 
 
 ## Rend un modèle translucide, dans la teinte demandée : aperçu d'une tour ou d'un objet à poser.

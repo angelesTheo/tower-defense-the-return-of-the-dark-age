@@ -45,16 +45,22 @@ func _gesture(name: String) -> bool:
 
 
 func _check_enemies() -> void:
-	var enemy := load("res://scripts/enemy.gd")
+	var look := load("res://scripts/enemy_look.gd")
 	for kind in GameData.ENEMIES:
-		if enemy.MACHINES.has(kind):
-			_check(ResourceLoader.exists("res://assets/models/%s.glb" % enemy.MACHINES[kind][0]), "modèle de « %s »" % kind)
+		if look.MACHINES.has(kind):
+			_check(ResourceLoader.exists("res://assets/models/%s.glb" % look.MACHINES[kind]["modele"]),
+					"modèle de « %s »" % kind)
 			continue
-		_check(enemy.SKINS.has(kind), "apparence de « %s »" % kind)
-		var skin: Dictionary = enemy.SKINS[kind]
-		_check(_gesture(skin["marche"]), "geste de « %s »" % kind)
+		_check(look.SKINS.has(kind), "apparence de « %s »" % kind)
+		var skin: Dictionary = look.SKINS[kind]
+		_check(_gesture(skin["marche"]), "marche de « %s »" % kind)
+		_check(_gesture(skin.get("mort", "mort")), "chute de « %s »" % kind)
 		for model: String in skin["modeles"]:
 			_check(ResourceLoader.exists(GENS % model), "personnage « %s »" % model)
+	for gesture in ["incante", "sonne", "releve"]:
+		_check(_gesture(gesture), "geste des chefs « %s »" % gesture)
+	for model in ["entrave_glace", "entrave_gravats"]:
+		_check(ResourceLoader.exists("res://assets/models/decor/%s.glb" % model), "entrave « %s »" % model)
 
 
 func _check_towers() -> void:

@@ -21,15 +21,15 @@ var _steps := [
 	["Bienvenue, commandant !",
 		"Les armées des Ténèbres sortent de la forêt, à gauche, et suivent la route jusqu'à votre château, à droite.\nChaque ennemi qui l'atteint vous coûte des vies : à zéro, le château tombe.", ""],
 	["Choisir une tour",
-		"Cliquez sur « Piquiers » dans le panneau de droite (ou appuyez sur 1).\nLes piquiers frappent tous les ennemis proches et les ralentissent.", "pikemen_selected"],
+		"Cliquez sur « Piquiers » en bas de l'écran (ou appuyez sur 1).\nLes piquiers frappent tous les ennemis proches et les ralentissent.", "pikemen_selected"],
 	["Construire",
 		"Cliquez sur la case qui clignote, au creux du virage.\nLes piquiers ont une courte portée : placez-les tout contre le chemin, là où il tourne.", "tower_built"],
 	["Lancer la vague",
-		"Votre défense est prête. Cliquez sur « Lancer la vague » (ou Espace) : les ennemis arrivent par la route.", "wave_started"],
+		"Votre défense est prête. Cliquez sur « Lancer la vague », en bas à droite (ou Espace) : les ennemis arrivent par la route.", "wave_started"],
 	["Renforcer la ligne",
 		"Chaque ennemi abattu rapporte de l'or. Placez un second poste de piquiers près d'un autre virage.", "two_towers"],
 	["Améliorer",
-		"Cliquez sur une de vos tours, puis sur « Améliorer » (ou U) : elle gagne un étage, plus de dégâts et de portée.\nLa revente rend 70 % de l'or investi.", "upgraded"],
+		"Cliquez sur une de vos tours, puis sur « Améliorer », en bas à gauche (ou U) : elle gagne un étage, plus de dégâts et de portée.\nLa revente rend 70 % de l'or investi.", "upgraded"],
 	["Les autres tours",
 		"De nouvelles tours arrivent avec de nouveaux ennemis : les archers au niveau 3, la catapulte au niveau 6, l'alchimiste au niveau 8.\nVos étoiles s'échangent contre des compétences, sur la carte des niveaux.", ""],
 	["À vous de jouer !",
@@ -41,7 +41,7 @@ var _steps := [
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var panel := PanelContainer.new()
-	panel.position = Vector2(16, 16)
+	panel.position = Vector2(16, 48)
 	panel.custom_minimum_size = Vector2(430, 0)
 	theme = UiSkin.theme()
 	panel.add_theme_stylebox_override("panel", UiSkin.frame("card", UiSkin.SLATE, UiSkin.EDGE_LIGHT, 20.0))
