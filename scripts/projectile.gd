@@ -6,7 +6,6 @@
 extends Node3D
 
 const Models := preload("res://scripts/models.gd")
-const Kit := preload("res://scripts/mesh_kit.gd")
 
 var kind := "arrow"
 var main
@@ -40,23 +39,21 @@ func setup(p_kind: String, main_node, from: Vector3, p_target, p_damage: float, 
 	if kind == "flask":
 		_duration = 0.7
 		_arc = 1.1
-		Kit.sphere(self, 0.07, Vector3.ZERO, Color(0.45, 0.95, 0.3), Vector3.ONE, 1.0)
-		Kit.cyl(self, 0.025, 0.025, 0.07, Vector3(0, 0.05, 0), Color(0.75, 0.85, 0.8))
-		Kit.cyl(self, 0.03, 0.03, 0.025, Vector3(0, 0.12, 0), Color(0.5, 0.32, 0.18))
+		Models.spawn(self, "tours/fiole")
 	elif kind == "boulder":
 		# Les tirs lointains (trébuchet) volent plus longtemps et plus haut.
 		var dist := from.distance_to(main.to_3d(_dest_w))
 		_duration = maxf(0.8, dist / 4.5)
 		_arc = maxf(1.6, dist * 0.35)
-		Models.spawn(self, "td/weapon-ammo-boulder", Vector3.ZERO, Models.visual_rng.randf() * TAU, 0.7)
+		Models.spawn(self, "tours/rocher", Vector3.ZERO, Models.visual_rng.randf() * TAU)
 	elif kind == "cannonball":
 		_duration = maxf(0.25, from.distance_to(main.to_3d(_dest_w)) / 7.0)
 		_arc = 0.4
-		Models.spawn(self, "td/weapon-ammo-cannonball", Vector3.ZERO, 0.0, 0.6)
+		Models.spawn(self, "tours/boulet")
 	else:
 		_duration = maxf(0.12, from.distance_to(main.to_3d(_dest_w)) / 9.0)
 		_arc = 0.25
-		Models.spawn(self, "td/weapon-ammo-arrow", Vector3.ZERO, 0.0, 0.55)
+		Models.spawn(self, "tours/fleche")
 
 
 func _process(delta: float) -> void:
@@ -98,7 +95,7 @@ func _impact() -> void:
 			# ne prennent que les éclats.
 			var part := 1.0 if kind == "boulder" or e == target else 0.3
 			e.take_damage(damage * part, pierce)
-		main.spawn_effect("blast", _dest_w, int(splash))
+		main.spawn_effect("blast" if kind == "boulder" else "boulet", _dest_w, int(splash))
 		main.sfx.play("rocher", 0.1)
 	elif is_instance_valid(target) and target.alive:
 		target.take_damage(damage, pierce)

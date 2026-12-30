@@ -1,5 +1,4 @@
-## Petite boîte à outils pour construire des modèles low-poly en code
-## (couleurs unies, sans texture : l'image reste nette à toutes les tailles).
+## Formes simples en couleur unie : bulles du chaudron, repères de l'éditeur.
 extends RefCounted
 
 static var _mats := {}
@@ -49,15 +48,6 @@ static func box(parent: Node3D, size: Vector3, pos: Vector3, c: Color, rot := Ve
 	return _add(parent, _meshes[key], pos, c, rot)
 
 
-## Cylindre (ou cône si r_top = 0) posé par sa base à "pos".
-static func cyl(parent: Node3D, r_top: float, r_bottom: float, h: float, pos: Vector3, c: Color, sides := 12,
-		rot := Vector3.ZERO) -> MeshInstance3D:
-	var mi := _add(parent, _cylinder(r_top, r_bottom, h, sides), pos, c, rot)
-	if rot == Vector3.ZERO:
-		mi.position.y += h / 2.0
-	return mi
-
-
 static func sphere(parent: Node3D, r: float, pos: Vector3, c: Color, squash := Vector3.ONE,
 		emission := 0.0) -> MeshInstance3D:
 	var key := ["sphere", r]
@@ -71,32 +61,3 @@ static func sphere(parent: Node3D, r: float, pos: Vector3, c: Color, squash := V
 	var mi := _add(parent, _meshes[key], pos, c, Vector3.ZERO, emission)
 	mi.scale = squash
 	return mi
-
-
-## Toit à deux pans (prisme) posé par sa base à "pos".
-static func roof(parent: Node3D, size: Vector3, pos: Vector3, c: Color, rot_y := 0.0) -> MeshInstance3D:
-	var key := ["roof", size]
-	if not _meshes.has(key):
-		var m := PrismMesh.new()
-		m.size = size
-		_meshes[key] = m
-	return _add(parent, _meshes[key], pos + Vector3(0, size.y / 2.0, 0), c, Vector3(0, rot_y, 0))
-
-
-## Ombre "pastille" sous un objet : un disque sombre translucide, net et sans
-## artefacts (les ombres temps réel produisent du grain sur certaines cartes).
-static func blob(parent: Node3D, radius: float, pos := Vector3.ZERO) -> MeshInstance3D:
-	return _add(parent, _cylinder(radius, radius, 0.005, 20), pos + Vector3(0, 0.012, 0), Color(0.05, 0.08, 0.05, 0.32))
-
-
-static func _cylinder(r_top: float, r_bottom: float, h: float, sides: int) -> CylinderMesh:
-	var key := ["cyl", r_top, r_bottom, h, sides]
-	if not _meshes.has(key):
-		var m := CylinderMesh.new()
-		m.top_radius = r_top
-		m.bottom_radius = r_bottom
-		m.height = h
-		m.radial_segments = sides
-		m.rings = 1
-		_meshes[key] = m
-	return _meshes[key]

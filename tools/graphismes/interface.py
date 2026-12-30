@@ -1,0 +1,95 @@
+"""Habillage de l'interface : grain d'ardoise des panneaux et icônes claires des boutons.
+
+Usage : python3 tools/graphismes/interface.py <icons.json du paquet npm @iconify-json/game-icons>
+
+Écrit assets/ui/grain.png et assets/ui/icones/*.svg. Les pictogrammes viennent de
+game-icons.net (CC BY 3.0, à créditer) ; les petites pièces (curseur, cases à cocher,
+flèches) sont dessinées ici.
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+import peinture as p
+
+UI = Path(__file__).resolve().parents[2] / "assets" / "ui"
+
+# Nom dans le jeu -> pictogramme de game-icons.net.
+ICONES = {
+    "or": "two-coins", "vies": "hearts", "vague": "skull-crossed-bones", "cor": "hunting-horn",
+    "vitesse": "fast-forward-button", "pause": "pause-button", "lecture": "play-button",
+    "ameliorer": "upgrade", "vendre": "receive-money", "cible": "archery-target",
+    "epees": "crossed-swords", "carte": "treasure-map", "livre": "open-book", "coupe": "trophy-cup",
+    "porte": "exit-door", "competences": "skills", "retour": "return-arrow", "recommencer": "anticlockwise-rotation",
+    "retablir": "clockwise-rotation", "chateau": "castle", "tour": "white-tower", "cadenas": "padlock",
+    "musique": "musical-notes", "son": "speaker", "etoile": "round-star", "reglages": "settings-knobs",
+    "route": "stone-path", "riviere": "river", "lac": "water-drop", "objets": "oak", "deplacer": "compass",
+    "gomme": "broom", "corbeille": "trash-can", "plume": "quill-ink", "partager": "tied-scroll",
+    "copier": "scroll-unfurled", "marteau": "flat-hammer", "valider": "check-mark", "fermer": "cancel",
+    "suivant": "fast-arrow",
+}
+
+# Petites pièces des curseurs, cases à cocher et listes : largeur, hauteur, dessin.
+PIECES = {
+    "curseur": (12, 18, '<rect x="1.5" y="1.5" width="9" height="15" rx="1.5" fill="#dfe3e2" stroke="#0c1013"/>'
+                '<path d="M4.5 5.5v7M7.5 5.5v7" stroke="#7d8a90" stroke-width="1"/>'),
+    "curseur_vif": (12, 18, '<rect x="1.5" y="1.5" width="9" height="15" rx="1.5" fill="#ffd27a" stroke="#0c1013"/>'
+                    '<path d="M4.5 5.5v7M7.5 5.5v7" stroke="#8a6a2c" stroke-width="1"/>'),
+    "case": (18, 18, '<rect x="1.5" y="1.5" width="15" height="15" rx="1.5" fill="#14191d" stroke="#5a6972"/>'),
+    "case_cochee": (18, 18, '<rect x="1.5" y="1.5" width="15" height="15" rx="1.5" fill="#1d5566" stroke="#8fb4c0"/>'
+                    '<path d="M4.8 9.4l3 3 5.6-6.6" fill="none" stroke="#fff" stroke-width="2.2"/>'),
+    "bas": (12, 12, '<path d="M2 4l4 4.6L10 4" fill="none" stroke="#e6e4dc" stroke-width="1.8"/>'),
+    "haut": (12, 12, '<path d="M2 8l4-4.6L10 8" fill="none" stroke="#e6e4dc" stroke-width="1.8"/>'),
+}
+
+LICENCE = """Icônes de l'interface : game-icons.net
+Auteurs : Lorc, Delapouite et contributeurs (https://game-icons.net/about.html#authors)
+Licence : Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/)
+Modifications : recadrage en 24 x 24 et couleur blanche, teintée par le jeu.
+
+Dessinés pour le jeu (tools/graphismes/interface.py), sans rapport avec game-icons.net :
+{pieces}
+"""
+
+
+def grain(n=256):
+    """Ardoise : grain très fin, nuages légers et quelques rayures. Blanc ou noir selon le signe,
+    l'opacité dit la force : l'image se pose telle quelle sur n'importe quelle couleur."""
+    fin = p.rng(1).normal(size=(n, n))
+    a = 0.55 * fin + 1.3 * (p.bruit(3, seed=2, n=n) - 0.5) + 1.5 * (p.bruit(40, seed=3, n=n) - 0.5)
+    a += 1.1 * (p.bruit(26, 2, seed=4, n=n) - 0.5)
+    r = p.rng(9)
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(16):
+        x, y, ang, long = r.uniform(0, n), r.uniform(0, n), r.normal(0.5, 0.35), r.uniform(12, 46)
+        dx, dy = (xx - x + n / 2) % n - n / 2, (yy - y + n / 2) % n - n / 2
+        le, tr = dx * np.cos(ang) + dy * np.sin(ang), -dx * np.sin(ang) + dy * np.cos(ang)
+        a += 1.5 * r.uniform(0.4, 1.0) * np.exp(-((tr / 0.6) ** 2)) * np.clip(1 - np.abs(le) / long, 0, 1)
+    a = np.clip(a / 3.0, -1, 1)
+    img = np.zeros((n, n, 4))
+    img[..., :3] = (a > 0)[..., None]
+    img[..., 3] = np.abs(a)
+    return Image.fromarray((img * 255).astype(np.uint8), "RGBA")
+
+
+def main(source):
+    dossier = UI / "icones"
+    dossier.mkdir(parents=True, exist_ok=True)
+    grain().save(UI / "grain.png")
+    dessins = json.loads(Path(source).read_text())["icons"]
+    for nom, origine in ICONES.items():
+        corps = dessins[origine]["body"].replace("currentColor", "#fff")
+        (dossier / f"{nom}.svg").write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 512 512">{corps}</svg>\n')
+    for nom, (w, h, corps) in PIECES.items():
+        (dossier / f"{nom}.svg").write_text(
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{corps}</svg>\n')
+    (dossier / "LICENCE-game-icons.txt").write_text(LICENCE.format(pieces=", ".join(f"{n}.svg" for n in PIECES)))
+    print(len(ICONES), "icônes,", len(PIECES), "pièces")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

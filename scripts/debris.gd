@@ -3,7 +3,6 @@
 ## Purement visuel : rien ici ne touche aux ennemis ni aux tours.
 extends Node3D
 
-const Kit := preload("res://scripts/mesh_kit.gd")
 const Models := preload("res://scripts/models.gd")
 
 ## Au-delà, les nouveaux débris sont ignorés (parties en vitesse x3, grosses vagues).
@@ -13,9 +12,6 @@ const FADE := 0.4
 
 ## Débris entre eux et avec le sol seulement.
 const LAYER := 1 << 9
-
-const STONE := [Color(0.62, 0.6, 0.56), Color(0.5, 0.48, 0.45)]
-const WOOD := [Color(0.42, 0.3, 0.19), Color(0.55, 0.39, 0.24)]
 
 var _pieces: Array = []
 
@@ -33,19 +29,22 @@ func setup(ground_y: float) -> void:
 
 func stones(pos: Vector3, count := 5) -> void:
 	for i in count:
-		_throw(pos, Vector3.ONE * [0.06, 0.08, 0.1][i % 3], STONE[i % 2], 1.3, 2.4)
+		var cote: float = [0.06, 0.08, 0.1][i % 3]
+		_throw(pos, Vector3.ONE * cote, "decor/eclat_pierre", cote * 1.25, 1.3, 2.4)
 
 
 func planks(pos: Vector3, count := 10) -> void:
 	for i in count:
-		_throw(pos + Vector3(0, 0.25, 0), Vector3(0.05, 0.04, [0.2, 0.3][i % 2]), WOOD[i % 2], 1.4, 2.8)
+		var long: float = [0.2, 0.3][i % 2]
+		_throw(pos + Vector3(0, 0.25, 0), Vector3(0.05, 0.04, long), "decor/eclat_bois", long * 4.0, 1.4, 2.8)
 
 
 func count() -> int:
 	return _pieces.size()
 
 
-func _throw(pos: Vector3, size: Vector3, color: Color, side: float, up: float) -> void:
+## "size" : boîte de collision ; "modele" et "taille" : son apparence.
+func _throw(pos: Vector3, size: Vector3, modele: String, taille: float, side: float, up: float) -> void:
 	if _pieces.size() >= MAX_PIECES:
 		return
 	var rng := Models.visual_rng
@@ -58,7 +57,7 @@ func _throw(pos: Vector3, size: Vector3, color: Color, side: float, up: float) -
 	box.size = size
 	shape.shape = box
 	body.add_child(shape)
-	var look := Kit.box(body, size, Vector3.ZERO, color)
+	var look := Models.spawn(body, modele, Vector3.ZERO, 0.0, taille)
 	var angle := rng.randf() * TAU
 	var out := Vector3(cos(angle), 0, sin(angle))
 	body.position = pos + out * 0.08 + Vector3(0, 0.1, 0)
@@ -66,7 +65,7 @@ func _throw(pos: Vector3, size: Vector3, color: Color, side: float, up: float) -
 	body.linear_velocity = out * side * rng.randf_range(0.5, 1.0) + Vector3(0, up * rng.randf_range(0.7, 1.0), 0)
 	body.angular_velocity = Vector3(rng.randf_range(-9, 9), rng.randf_range(-9, 9), rng.randf_range(-9, 9))
 	add_child(body)
-	_pieces.append([body, look, 0.0])
+	_pieces.append([body, look, 0.0, taille])
 
 
 func _process(delta: float) -> void:
@@ -78,4 +77,4 @@ func _process(delta: float) -> void:
 			_pieces.remove_at(i)
 		elif piece[2] > LIFETIME - FADE:
 			# Seule l'apparence rétrécit : la physique n'aime pas les corps redimensionnés.
-			piece[1].scale = Vector3.ONE * maxf(0.01, (LIFETIME - piece[2]) / FADE)
+			piece[1].scale = Vector3.ONE * piece[3] * maxf(0.01, (LIFETIME - piece[2]) / FADE)

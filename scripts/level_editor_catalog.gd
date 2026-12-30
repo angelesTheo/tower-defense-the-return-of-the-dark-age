@@ -3,8 +3,9 @@
 extends PanelContainer
 
 const CustomLevels := preload("res://scripts/custom_levels.gd")
+const Figurine := preload("res://scripts/figurine.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
-const Models := preload("res://scripts/models.gd")
+const Paysages := preload("res://scripts/decor/paysages.gd")
 const Props := preload("res://scripts/props.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 
@@ -31,13 +32,22 @@ var _busy := false
 class Stage:
 	extends RefCounted
 	var level := {"theme": "forest"}
+	var ponds: Array = []
+	var trodden: Array = []
 	var holder: Node3D
+
+	func is_barren() -> bool:
+		return false
 
 	func add_spinner(_node: Node3D, _axis: Vector3, _speed: float) -> void:
 		pass
 
-	func add_ambient(_kind: String, pos: Vector3) -> void:
-		Props.make(holder, Props.FIRE).position = pos
+	func add_ambient(kind: String, pos: Vector3) -> void:
+		if kind == "fire":
+			Props.make(holder, Props.FIRE).position = pos
+
+	func add_figurant(modele: String, pos: Vector3, rot_y: float, geste: String, taille := 1.15) -> void:
+		Figurine.creer(holder, modele, pos, rot_y, taille).jouer(geste, geste)
 
 
 func setup(editor, hud) -> void:
@@ -46,7 +56,7 @@ func setup(editor, hud) -> void:
 	visible = false
 	position = Vector2(40, 40)
 	size = Vector2(960, 640)
-	add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.11, 0.08, 0.07, 0.97), UiSkin.GOLD, 24.0))
+	add_theme_stylebox_override("panel", UiSkin.frame("card", Color(UiSkin.SLATE, 0.98), UiSkin.EDGE_LIGHT, 24.0))
 
 
 func _ready() -> void:
@@ -136,17 +146,26 @@ func _build_studio() -> void:
 	_studio.msaa_3d = Viewport.MSAA_4X
 	_studio.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_studio)
+	# Lumière d'un beau jour en forêt, quel que soit le paysage du niveau.
+	var jour := Paysages.lire("forest")
 	var env := Environment.new()
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.66, 0.75)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = jour["ambiance"]
+	env.ambient_light_energy = jour["ambiance_force"] * 1.6
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
 	_camera = Camera3D.new()
 	_camera.environment = env
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.rotation_degrees = Vector3(-32, 32, 0)
 	_studio.add_child(_camera)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -20, 0)
+	sun.rotation_degrees = Vector3(-46, 68, 0)
+	sun.light_color = jour["soleil_couleur"]
+	sun.light_energy = jour["soleil_force"]
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 40.0
 	_studio.add_child(sun)
 
 
@@ -171,6 +190,23 @@ func _take_pictures() -> void:
 	_busy = false
 
 
+## Dans le jeu, l'eau des mares fait partie du terrain : ici, un simple disque la montre.
+func _pour(holder: Node3D, pond: Array) -> void:
+	var water := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = pond[2]
+	disc.bottom_radius = pond[2]
+	disc.height = 0.01
+	water.mesh = disc
+	water.scale.z = pond[3] / pond[2]
+	water.position = Vector3(pond[1].x, Props.GROUND + 0.01, pond[1].y)
+	var look := StandardMaterial3D.new()
+	look.albedo_color = Color(0.07, 0.36, 0.38)
+	look.roughness = 0.25
+	water.material_override = look
+	holder.add_child(water)
+
+
 func _pose(kind: String) -> Node3D:
 	var holder := Node3D.new()
 	_studio.add_child(holder)
@@ -179,8 +215,12 @@ func _pose(kind: String) -> Node3D:
 		var stage := Stage.new()
 		stage.holder = holder
 		MapBuilder.build_scene(stage, holder, kind, Vector2i.ZERO, RandomNumberGenerator.new())
+		for pond in stage.ponds:
+			_pour(holder, pond)
 		var foot: Vector2i = MapBuilder.FOOT[kind]
-		frame = AABB(Vector3(0, Props.GROUND, 0), Vector3(foot.x, 1.0, foot.y))
+		frame = AABB(Vector3(0, Props.GROUND, 0), Vector3(foot.x, 0.6, foot.y))
+		for b in Props.mesh_boxes(holder, Transform3D.IDENTITY):
+			frame = frame.merge(b)
 	else:
 		Props.make(holder, kind)
 		frame = Props.box(kind)

@@ -7,8 +7,8 @@ const Levels := preload("res://scripts/levels.gd")
 const StarRow := preload("res://scripts/star_row.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 
-const GREY := Color(0.85, 0.8, 0.72)
-const RED := Color(1.0, 0.5, 0.4)
+const GREY := UiSkin.SOFT
+const RED := UiSkin.RED
 
 var _hud
 var _list: VBoxContainer
@@ -19,7 +19,7 @@ var _dialog: Control
 
 func setup(hud) -> void:
 	_hud = hud
-	color = Color(0.05, 0.03, 0.08, 0.93)
+	color = Color(UiSkin.VEIL, 0.93)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
@@ -81,7 +81,7 @@ func refresh() -> void:
 func _row(l: Dictionary) -> Control:
 	var todo := CustomLevels.problems(l)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiSkin.frame("015", Color(0.2, 0.13, 0.08, 0.95),
+	card.add_theme_stylebox_override("panel", UiSkin.frame("cell", UiSkin.CARD,
 			_hud.CHAPTER_COLORS[CustomLevels.chapter_of(l["theme"])], 10.0))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -90,7 +90,7 @@ func _row(l: Dictionary) -> Control:
 	col.add_theme_constant_override("separation", 0)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(col)
-	var name_label: Label = _hud._label(l["title"], 20, Color(1.0, 0.93, 0.8))
+	var name_label: Label = _hud._label(l["title"], 20, UiSkin.TEXT)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(name_label)
 	var n: int = l["waves"].size()
@@ -163,14 +163,14 @@ func _back() -> void:
 func _open_dialog(title: String) -> VBoxContainer:
 	_close_dialog()
 	_dialog = ColorRect.new()
-	_dialog.color = Color(0, 0, 0, 0.7)
+	_dialog.color = Color(UiSkin.VEIL, 0.75)
 	_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_dialog)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dialog.add_child(center)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _hud._card_style(UiSkin.GOLD))
+	card.add_theme_stylebox_override("panel", _hud._card_style(UiSkin.EDGE_LIGHT))
 	center.add_child(card)
 	var vb := VBoxContainer.new()
 	vb.custom_minimum_size = Vector2(620, 0)

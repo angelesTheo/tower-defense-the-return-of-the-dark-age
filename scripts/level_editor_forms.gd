@@ -6,7 +6,7 @@ const GameData := preload("res://scripts/game_data.gd")
 const Levels := preload("res://scripts/levels.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 
-const GREY := Color(0.85, 0.8, 0.72)
+const GREY := UiSkin.SOFT
 
 var _editor
 var _hud
@@ -25,7 +25,7 @@ func setup(editor, hud) -> void:
 	visible = false
 	position = Vector2(40, 40)
 	size = Vector2(960, 640)
-	add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.11, 0.08, 0.07, 0.97), UiSkin.GOLD, 24.0))
+	add_theme_stylebox_override("panel", UiSkin.frame("card", Color(UiSkin.SLATE, 0.98), UiSkin.EDGE_LIGHT, 24.0))
 
 
 func toggle(which: String) -> void:

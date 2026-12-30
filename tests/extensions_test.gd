@@ -82,10 +82,15 @@ func _check_villagers(m) -> void:
 		break
 	m.gold = 9999
 	_check(m.try_build(spot, "pikemen"), "tour posée près de la porte")
-	await _frames(3)
+	# Le moteur met la carte des passages à jour en arrière-plan : on lui laisse jusqu'à deux secondes.
 	var target: Vector3 = m.tile_3d(spot)
-	var path: PackedVector3Array = village.path_to(from, target)
-	_check(path.is_empty() or Vector2i(floori(path[-1].x), floori(path[-1].z)) != spot, "la case de la tour est fermée")
+	var closed := false
+	var limit := Time.get_ticks_msec() + 2000
+	while not closed and Time.get_ticks_msec() < limit:
+		await _frames(1)
+		var path: PackedVector3Array = village.path_to(from, target)
+		closed = path.is_empty() or Vector2i(floori(path[-1].x), floori(path[-1].z)) != spot
+	_check(closed, "la case de la tour est fermée")
 	m.start_next_wave()
 	await _frames(600)
 	_check(people.all(func(v): return not v.visible), "ils s'abritent pendant la vague")

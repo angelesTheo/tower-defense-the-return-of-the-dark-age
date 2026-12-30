@@ -2,7 +2,6 @@
 ## avance quand le joueur a fait ce qui est demandé (ou avec « Suivant »).
 extends Control
 
-const GameData := preload("res://scripts/game_data.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 
 ## Case conseillée pour la première tour (herbe libre au bord du chemin).
@@ -45,7 +44,7 @@ func _ready() -> void:
 	panel.position = Vector2(16, 16)
 	panel.custom_minimum_size = Vector2(430, 0)
 	theme = UiSkin.theme()
-	panel.add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.1, 0.07, 0.12, 0.92), UiSkin.GOLD, 18.0))
+	panel.add_theme_stylebox_override("panel", UiSkin.frame("card", UiSkin.SLATE, UiSkin.EDGE_LIGHT, 20.0))
 	add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
@@ -54,19 +53,19 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 24)
 	_title.add_theme_font_override("font", UiSkin.title_font())
-	_title.add_theme_color_override("font_color", Color(0.95, 0.75, 0.35))
+	_title.add_theme_color_override("font_color", UiSkin.GOLD)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)
 	_count = Label.new()
 	_count.add_theme_font_size_override("font_size", 13)
-	_count.add_theme_color_override("font_color", Color(0.7, 0.65, 0.75))
+	_count.add_theme_color_override("font_color", UiSkin.SOFT)
 	top.add_child(_count)
 	vb.add_child(top)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size = Vector2(400, 0)
 	_text.add_theme_font_size_override("font_size", 15)
-	_text.add_theme_color_override("font_color", Color(0.95, 0.92, 0.86))
+	_text.add_theme_color_override("font_color", UiSkin.TEXT)
 	vb.add_child(_text)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END

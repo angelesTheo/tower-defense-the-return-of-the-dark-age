@@ -41,6 +41,7 @@ lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autr
 | Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
 | Vitesse x1 / x2 / x3 (gardée au niveau suivant) | bouton en bas du panneau | |
 | Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
+| Régler la qualité des graphismes (basse, moyenne, haute) | bouton « Graphismes » (accueil et pause) | |
 | Couper / remettre le son | | `M` |
 
 Les vagues partent aussi toutes seules : 30 s de préparation avant la première, puis 20 s entre deux
@@ -137,7 +138,7 @@ fait toujours avec les seuls piquiers (sauf en mode admin).
 Chaque tour qui tire a sa cible au choix : l'ennemi le plus avancé (par défaut), le plus fort (par
 défaut pour le trébuchet) ou le plus faible.
 
-Touches `1` à `8` pour choisir une tour ; le panneau les range sur deux colonnes.
+Touches `1` à `8` pour choisir une tour ; le panneau les range sur quatre colonnes, avec leur portrait.
 
 ### Arbre de compétences
 
@@ -170,14 +171,10 @@ des chapitres 4 à 7 :
 - **nécromanciens** (niveau 53) : relèvent 2 pillards toutes les 4 secondes tant qu'ils vivent ;
 - **champions** (niveau 63) : armure lourde dorée, il faut percer.
 
-Ces ennemis reviennent ensuite de temps en temps dans les chapitres suivants. Ils réutilisent les
-modèles déjà présents (squelettes recolorés, tour de siège du Castle Kit).
-
-L'armée des Ténèbres est animée (course, marche, chute) : squelettes du pack
-[KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) de Kay Lousberg pour les pillards,
-hommes d'armes, éclaireurs et le Seigneur (mage squelette géant), et
-[chevalier animé de Quaternius](https://quaternius.itch.io/lowpoly-animated-knight), assombri,
-pour les chevaliers noirs (tous deux CC0).
+Ces ennemis reviennent ensuite de temps en temps dans les chapitres suivants. Chaque type a sa
+silhouette, reconnaissable d'en haut : capuches et os pour les pillards, chapeaux de fer et boucliers
+pour les hommes d'armes, plumet rouge des chevaliers noirs, cornes dorées des champions, crosse verte
+des nécromanciens, grande cape et couronne de fer du Seigneur (voir [Graphismes](#graphismes)).
 
 ## Créer ses niveaux
 
@@ -224,64 +221,109 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 - `scripts/my_levels.gd` : écran « Mes niveaux ».
 - `scripts/tower_text.gd` : texte des statistiques d'une tour.
 - `scripts/defeat_tips.gd` : indices de l'écran de défaite ; `scripts/star_row.gd` : rangée d'étoiles.
-- `scripts/ui_skin.gd` : habillage de l'interface (cadres du pack Kenney Fantasy UI Borders).
+- `scripts/ui_skin.gd` : habillage de l'interface (couleurs, cadres d'ardoise, boutons, icônes) ;
+  `scripts/tower_button.gd` : case d'une tour dans le panneau.
+- `scripts/qualite.gd` : qualité graphique en trois crans, et baisse automatique si l'ordinateur peine.
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
 - `scripts/hud.gd` : interface, bandeau de la prochaine vague, page d'accueil, carte des niveaux,
   récits, volume, musique, écrans de victoire et de défaite.
 - `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
-- `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
-- `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
+- `scripts/map_builder.gd` : construction 3D de la carte (rivières, forêts, château, camp ennemi).
+- `scripts/decor/` : `paysages.gd` (couleurs et lumière des 10 paysages), `terrain.gd` (sol, route
+  dallée, falaises en gradins, eau), `vegetation.gd` (herbe, fleurs, arbres), `scenes.gd` (hameau, moulin,
+  champs, camps de guerre…).
+- `scripts/tower_look.gd` : apparence et gestes des tours ; `scripts/figurine.gd` : personnage animé.
+- `scripts/reperes.gd` : case visée et portée tracées au sol.
+- `scripts/models.gd` : chargement des modèles et de leurs matières.
 - `scripts/debris.gd`, `scripts/efx.gd`, `scripts/villagers/` : débris physiques, effets Effekseer, villageois.
-- `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
-- `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
+- `scripts/ambient.gd` : feux de camp, torches et fumée.
+- `assets/matieres/` : textures peintes et shaders (sol, matières, herbe, feuillage, eau, personnages…).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
 - `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
 - `tests/editor_test.gd` : vérifie l'éditeur, l'enregistrement et le partage des niveaux de joueurs.
+- `tests/graphismes_test.gd` : vérifie que modèles, gestes et icônes existent, et que le sol est plat où l'on bâtit.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
 - `tests/stars.gd` : vérifie que les 3 étoiles sont accessibles, niveau par niveau
   (mode d'emploi en tête du fichier).
-- `tools/` : outils de fabrication (cartes, musique, bruitages, cadres de l'interface, bilan des tests).
+- `tools/` : outils de fabrication (graphismes, cartes, musique, bruitages, captures, bilan des tests).
 - `.claude/skills/` : guides de développement pour l'assistant Claude ; ils ne font pas partie du jeu.
 
 ## Graphismes
 
-Jeu en **3D low-poly** vu de trois quarts, avec les packs gratuits
-[Kenney Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit),
-[Kenney Castle Kit](https://kenney.nl/assets/castle-kit) et
-[Kenney Mini Forest](https://kenney.nl/assets/mini-forest) (licence CC0, domaine public,
-voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, sans texture :
-l'image reste nette quelle que soit la résolution. L'interface (panneau, boutons, cartes,
-séparateurs, bulles d'aide) utilise les cadres du pack
-[Kenney Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) (CC0), teintés en code ;
-`tools/prepare_ui.py` copie les cadres retenus dans `assets/ui/`.
+Jeu en **3D low-poly peinte**, vu de trois quarts. La direction artistique s'inspire des jeux de
+colonie médiévaux comme *Going Medieval* : terrain en gradins de terre, chemins de dalles, maisons de
+bois, de torchis et de chaume, soleil bas et chaud, ombres douces. **Aucun fichier de ce jeu n'est
+utilisé** : les textures, les modèles et les personnages ont été créés pour celui-ci.
 
-Polices (licence SIL Open Font License, dans `assets/fonts/`) : **Pirata One** pour les titres,
-une gothique épaisse dans l'esprit des jeux de fantasy sombre, et **Alegreya** (demi-gras) pour
-le texte, une écriture calligraphique de livre ancien qui reste lisible en petit. La caméra plonge assez pour que les tours,
-volontairement basses, ne cachent jamais le chemin.
+- **Matières** : 25 textures peintes par calcul (planches, moellons, chaume, tuiles, terre, herbe,
+  neige…), rangées dans une seule planche. Tout le décor partage le même matériau, ce qui l'accorde
+  et l'allège. Les textures restent nettes même en gros plan (512 pixels pour 40 cm à 1,60 m).
+- **Modèles** : tours, château, village, machines de guerre, arbres et rochers sont construits par des
+  scripts Python. Les 196 objets des packs Kenney ([Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit),
+  [Castle Kit](https://kenney.nl/assets/castle-kit), [Mini Forest](https://kenney.nl/assets/mini-forest), CC0,
+  voir `assets/models/LICENSE-*.txt`), toujours proposés dans l'éditeur de niveaux, ont été habillés des
+  mêmes matières.
+- **Personnages** : 22 modèles et 32 gestes. Les mouvements partent de la
+  [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) de Quaternius (CC0),
+  adaptés aux armes du jeu. Leurs poses sont rangées dans une texture que lit le shader : une armée
+  entière s'anime sans charger le processeur.
+- **Lisibilité** : la caméra plonge et les tours restent basses, pour ne jamais cacher le chemin. Les
+  têtes, les armes et les boucliers sont un peu plus gros que nature, les soldats du royaume sont en
+  bleu, l'armée des Ténèbres en rouge, en os et en fer noir.
+- **Interface** : ardoise et boutons bleu pétrole dessinés en code (nets à toutes les tailles), portraits des
+  tours photographiés dans le jeu (`tools/portraits_tours.gd`), et icônes de
+  [game-icons.net](https://game-icons.net) par Lorc, Delapouite et contributeurs
+  ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), **à créditer** : c'est fait sur la page d'accueil).
+- **Polices** (licence SIL Open Font License, dans `assets/fonts/`) : **Pirata One** pour les titres, une
+  gothique épaisse, et **Alegreya** (demi-gras) pour le texte, une écriture de livre ancien lisible en petit.
 
-Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau (avec des
-clairières), le premier plan reste bas, de petites scènes racontent quelque chose (camp des
-Ténèbres, bûcherons, champ de tir, mare, cabane de guet, éperon rocheux) et de larges clairières
-restent libres le long du chemin pour construire. Les petits détails posés sur l'herbe
-disparaissent quand on construit une tour à leur place. Chaque chapitre recolore les feuillages
-et l'herbe (automne, cendre, marais, neige, herbe dorée de la côte et des ruines, nuit du
-cimetière, terre brûlée, obsidienne), change l'eau des lacs et des mares, les arbres (sapins sur
-les cols, arbres tordus dans les marais) et la lumière et le ciel (`map_builder.gd` et `MOODS`
-dans `main.gd`).
+Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau, le premier plan
+reste bas, de petites scènes racontent quelque chose (camp des Ténèbres, bûcherons, champ de tir,
+mare, cabane de guet) et de larges clairières restent libres le long du chemin pour construire. Les
+petits détails posés sur l'herbe disparaissent quand on construit une tour à leur place. Chaque chapitre
+a ses couleurs, sa lumière, ses arbres et son eau : tout est réglé dans `scripts/decor/paysages.gd`.
 
-### Performances
+### Refaire ou retoucher les graphismes
+
+Les outils sont dans `tools/graphismes/` et demandent Python 3.13, avec
+`pip install numpy scipy pillow bpy` (`bpy` est le module de Blender : il calcule les creux sombres).
+
+| Script | Ce qu'il fabrique |
+| --- | --- |
+| `matieres.py`, `feuilles.py` | les textures (`assets/matieres/`) |
+| `nature.py` | arbres, buissons, rochers |
+| `tours.py`, `chateau.py`, `village.py`, `guerre.py`, `decor.py` | bâtiments, machines, objets |
+| `gestes.py` puis `gestes.gd` | les gestes des personnages (demande la bibliothèque de Quaternius) |
+| `personnages.py` | soldats, villageois, ennemis |
+| `habiller.py` | les modèles Kenney avec les matières du jeu |
+| `interface.py` | le grain des panneaux et les icônes |
+
+Chacun accepte des noms pour ne refaire qu'une partie : `python tools/graphismes/tours.py archer_1`.
+Pour juger le résultat, `tools/capture.gd` photographie n'importe quel niveau (options en tête du fichier).
+
+### Qualité graphique et performances
+
+Le jeu utilise le rendu **Forward+** de Godot (Vulkan). Sur un ordinateur qui n'en est pas capable, Godot
+passe tout seul à Direct3D 12 puis à OpenGL, avec le même décor et des effets un peu plus simples.
+
+| Qualité | Bords | Ombres | Creux et halos | Herbe | Mémoire vidéo |
+| --- | --- | --- | --- | --- | --- |
+| Haute | MSAA 4x | 4096, très douces | oui | 100 % | environ 390 Mo |
+| Moyenne | MSAA 2x | 3072, douces | oui | 70 % | environ 310 Mo |
+| Basse | FXAA | 2048 | non | 40 % | environ 230 Mo |
+
+Tant que le joueur n'a rien choisi, le jeu commence en qualité haute et baisse d'un cran s'il affiche
+moins de 38 images par seconde. Le réglage est gardé d'une partie à l'autre.
 
 Le décor ne bouge pas : une fois la carte construite, `MapBuilder._batch_static` regroupe toutes
-les copies d'un même modèle (tuiles, arbres, rochers, murailles…) dans un seul `MultiMesh`.
-Une carte se dessine en environ 130 appels au lieu de 900, avec 300 nœuds au lieu de 3 400.
-Restent à part les ailes de moulin (animées) et les détails d'herbe qui disparaissent quand on
-construit. Les formes simples de `mesh_kit.gd` sont partagées entre objets de même taille, et
-chaque niveau charge d'avance ses types d'ennemis (`main._preload_enemies`) : leur première
-apparition ne fige plus le jeu. La logique d'une partie chargée coûte environ 0,2 ms par image.
+les copies d'un même modèle dans un seul `MultiMesh`. Dans la dernière vague du jeu, avec 54 ennemis à
+l'écran et 16 tours, une image demande environ 210 appels de dessin et 740 000 triangles, ombres comprises,
+et la logique de la partie coûte moins de 1 ms. Chaque niveau charge d'avance ses types d'ennemis
+(`main._preload_enemies`) : leur première apparition ne fige pas le jeu. Au tout premier lancement, la
+préparation des shaders peut prendre quelques secondes de plus.
 
 ## Musique
 
@@ -343,6 +385,7 @@ sauvegardé avec la progression (`scripts/achievements.gd`, `user://progression.
 | [LimboAI 1.8.1](https://github.com/limbonaut/limboai) (MIT) | comportement des villageois : se promener, fuir, se cacher |
 | [Effekseer 1.80.5.1](https://github.com/effekseer/EffekseerForGodot4) (MIT) | foudre du mage, impacts, amélioration d'une tour (`scripts/efx.gd`, effets CC0) |
 | [Material Maker 1.8](https://github.com/RodZill4/material-maker) (MIT) | motif de l'eau des lacs (`tools/material_maker/eau.ptex`) |
+| [Blender](https://www.blender.org) (module Python `bpy`, GPL, hors du jeu) | creux sombres des modèles (`tools/graphismes/forge.py`) |
 | [godot-mcp 0.1.1](https://github.com/Coding-Solo/godot-mcp) (MIT) | laisse Claude Code lancer le jeu et lire ses erreurs (`.mcp.json`, hors du jeu) |
 
 Écartés : **Terrain3D** (la caméra ne voit jamais l'horizon, et la version 1.0.2 affiche des erreurs
@@ -419,6 +462,14 @@ godot --headless --fixed-fps 60 --path . -s tests/extensions_test.gd
 ```
 
 Vérifie les débris, les villageois et le chargement des effets.
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/graphismes_test.gd
+```
+
+Vérifie les graphismes sans écran (environ 215 contrôles) : chaque ennemi, tour, soldat et villageois a son
+modèle et ses gestes, chaque bouton son icône, le réglage de qualité est gardé, et le sol est plat sous les
+cases à bâtir et la route dans les 10 paysages.
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
