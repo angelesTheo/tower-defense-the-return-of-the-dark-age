@@ -604,24 +604,27 @@ const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0
 ## Points de vie des ennemis, niveau par niveau. Réglés par mesure avec les joueurs simulés
 ## (tests/human_campaign.gd) pour qu'on rate souvent au premier essai, puis qu'on gagne en
 ## changeant de stratégie, sans rester bloqué. Les niveaux 1 à 3 restent accueillants, un
-## niveau sur trois est un peu plus facile et le dernier de chaque chapitre plus dur. Le
-## joueur de référence (tests/campaign.gd) vérifie que chaque niveau reste gagnable.
+## niveau sur trois est un peu plus facile et le dernier de chaque chapitre plus dur. À partir
+## du niveau 11, les valeurs tiennent compte des armées (voir crowd_waves) : elles sont souvent
+## plus basses, mais les ennemis sont deux à cinq fois plus nombreux. Le joueur de référence
+## (tests/campaign.gd) vérifie que chaque niveau reste gagnable.
 const HP_SCALE := [1.36, 2.5, 1.42, 2.84, 2.69, 3.35, 3.48, 3.1, 3.87, 3.14,
-	3.91, 3.57, 3.83, 4.48, 5.4, 4.13, 4.03, 5.87, 2.54, 5.08,
-	5.46, 4.66, 4.5, 3.31, 4.26, 7.3, 4.51, 5.34, 5.03, 10.56,
-	5.82, 6.95, 2.42, 2.85, 2.48, 3.09, 2.59, 3.53, 3.13, 4.43,
-	6.01, 4.63, 4.75, 3.91, 4.22, 2.45, 4.41, 4.17, 4, 5.67,
-	6.48, 6.63, 6.22, 6.59, 4.04, 6.53, 7.94, 7.45, 5.67, 9.87,
-	5.38, 7.06, 5.17, 5, 5.28, 2.92, 6.13, 6.29, 6.91, 7.04,
-	5.68, 7.34, 6.94, 5.87, 5.88, 5.23, 6.59, 6.89, 6.15, 8.89,
-	5.72, 6.23, 6.28, 5.96, 6.89, 6.48, 7.37, 6.43, 5.84, 8.79,
-	5.03, 6.92, 5.54, 5.94, 7.22, 5.18, 4.59, 5.53, 5.02, 7.33]
+	1.82, 2.17, 4.92, 3.37, 2.73, 2.83, 2.25, 2.23, 0.95, 3.41,
+	2.9, 3.78, 3.26, 1.38, 2.58, 3.31, 1.76, 2.48, 1.83, 4.13,
+	4.35, 5.55, 2.43, 2.84, 2.79, 2.08, 2.79, 3.17, 3.09, 3.5,
+	4.88, 4.15, 3.73, 3.8, 4.59, 2.51, 4.73, 5.18, 5.08, 5.68,
+	5.96, 5.34, 4.19, 4.77, 4.65, 4.68, 4.16, 6.18, 4.15, 7.11,
+	4.18, 4.73, 2.72, 2.72, 2.82, 2.87, 4.53, 6.28, 5.17, 4.81,
+	5.21, 4.13, 4.43, 4.89, 4.05, 4, 6.12, 5.78, 4.51, 6.32,
+	3.89, 3.84, 3.29, 4.41, 4.49, 3.72, 6.07, 4.35, 5.44, 8.09,
+	2.86, 5.34, 4.58, 5.25, 4.19, 2.78, 2.8, 4.68, 4.7, 7.27]
 
 ## Vies à garder pour les 3 étoiles, sur les niveaux (0-99) où finir sans perdre une vie est
 ## presque hors de portée, même pour un bon joueur (mesuré avec tests/stars.gd). Partout
 ## ailleurs, il ne faut perdre aucune vie. Ne change rien à la difficulté des combats.
-const THREE_STARS_LIVES := {3: 16, 13: 16, 16: 18, 18: 12, 19: 14, 22: 16, 28: 18, 31: 18, 35: 18, 42: 16, 46: 18,
-	52: 18, 56: 14, 61: 18, 64: 16, 78: 16, 81: 18, 82: 16, 87: 18, 91: 14, 93: 16, 94: 16, 96: 18, 97: 18}
+const THREE_STARS_LIVES := {3: 16, 12: 12, 13: 12, 22: 16, 31: 16, 41: 12, 42: 16, 44: 16, 46: 14, 49: 16, 50: 14,
+	52: 12, 55: 14, 57: 18, 58: 12, 61: 14, 63: 16, 66: 16, 67: 14, 68: 16, 71: 18, 74: 14, 75: 14, 76: 14, 77: 12,
+	78: 14, 79: 12, 80: 18, 81: 16, 82: 16, 88: 16, 91: 12, 92: 12, 93: 14, 94: 16, 96: 12, 97: 12, 98: 18}
 
 ## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
 ## ennemis des chapitres 4 à 7 arrive au 3e niveau du chapitre, avec la tour qui le
@@ -636,6 +639,20 @@ const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4,
 ## Ennemis des chapitres 4 à 7 : ils apparaissent dès la 2e vague (la tour de siège
 ## dès la 3e), et plus souvent dans le chapitre qui les présente.
 const NEW_ENEMIES := ["spectre", "siege_tower", "necromancer", "champion"]
+
+## À partir de ce niveau (0-99), donc du chapitre 2, les vagues deviennent des armées : voir crowd_waves.
+const CROWD_FROM := 10
+
+## Par combien les armées multiplient chaque type d'ennemi.
+const CROWD := {"peasant": 2.2, "soldier": 2.0, "rider": 1.8, "knight": 1.6, "ram": 1.3, "warlord": 1.0,
+	"spectre": 1.8, "siege_tower": 1.0, "necromancer": 1.4, "champion": 1.5}
+
+## Les ennemis d'une armée se suivent de plus près.
+const CROWD_PACE := 0.75
+
+## Or total rapporté par les ennemis d'une armée, par rapport aux vagues d'origine : bien plus
+## d'ennemis, mais à peine plus d'or, sinon chaque renfort ennemi paierait sa propre défense.
+const CROWD_GOLD := 1.25
 
 ## Niveau choisi pour la prochaine partie (0 à 99).
 static var current := 0
@@ -678,6 +695,8 @@ static func get_level(i: int) -> Dictionary:
 	rng.seed = 7919 * (i + 1)
 	var layout: Dictionary = LAYOUTS[i]
 	var lanes: Array = layout["lanes"]
+	var few := make_waves(i, rng, lanes.size(), reach(lanes))
+	var waves := crowd_waves(i, few, lanes.size())
 	var lvl := {
 		"index": i,
 		"chapter": chapter_of(i),
@@ -691,7 +710,8 @@ static func get_level(i: int) -> Dictionary:
 		"lakes": layout["lakes"],
 		"water": water_tiles(layout),
 		"decor": layout["decor"],
-		"waves": make_waves(i, rng, lanes.size(), reach(lanes)),
+		"waves": waves,
+		"bounty": bounty(few, waves),
 		"gold": start_gold(i, lanes.size()),
 		"lives": GameData.START_LIVES,
 		"star_lives": THREE_STARS_LIVES.get(i, GameData.START_LIVES),
@@ -847,6 +867,59 @@ static func make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, length_
 			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1),
 					"hp": 0.6})
 	return waves
+
+
+## Transforme les vagues d'un niveau en armées, à partir du chapitre 2 : chaque groupe grossit, et une
+## horde complète les vagues encore trop maigres. Les vagues d'origine ne sont pas modifiées.
+static func crowd_waves(i: int, waves: Array, n_lanes: int) -> Array:
+	if i < CROWD_FROM:
+		return waves
+	var out: Array = []
+	for w in waves.size():
+		var groups: Array = []
+		var used := {}
+		var total := 0
+		var delay := 0.0
+		for g in waves[w]:
+			var big: Dictionary = g.duplicate()
+			big["count"] = maxi(1, int(round(g["count"] * CROWD[g["type"]])))
+			big["interval"] = g["interval"] * CROWD_PACE
+			# Le boss garde son moment d'arrivée ; les autres groupes se suivent.
+			if g["type"] != "warlord":
+				big["delay"] = delay
+				delay += 3.0 + big["count"] * big["interval"] * 0.5
+			groups.append(big)
+			used[g["type"]] = true
+			total += big["count"]
+		var missing := crowd_size(i, w, waves.size()) - total
+		if missing > 0:
+			var kind := "peasant" if used.has("soldier") or w < int(waves.size() / 2.0) else "soldier"
+			groups.append({"type": kind, "count": missing, "interval": INTERVAL[kind] * CROWD_PACE, "delay": 2.0,
+					"lane": (w + 1) % n_lanes})
+		out.append(groups)
+	return out
+
+
+## Nombre minimal d'ennemis d'une vague : il monte jusqu'à la dernière, et d'un chapitre à
+## l'autre. Une vague sur trois laisse un peu souffler.
+static func crowd_size(i: int, w: int, n: int) -> int:
+	var size := 11.0 + 0.05 * i + (27.0 + 0.12 * i) * w / (n - 1)
+	return int(round(size * (0.75 if w % 3 == 2 and w < n - 1 else 1.0)))
+
+
+## Part de sa récompense habituelle que rapporte chaque ennemi d'une armée (voir CROWD_GOLD).
+static func bounty(few: Array, many: Array) -> float:
+	if few == many:
+		return 1.0
+	return minf(1.0, CROWD_GOLD * _reward_of(few) / _reward_of(many))
+
+
+static func _reward_of(waves: Array) -> float:
+	var total := 0.0
+	for wave in waves:
+		for g in wave:
+			total += g["count"] * GameData.ENEMIES[g["type"]]["reward"]
+	return total
 
 
 ## Nom complet d'un niveau : « Niveau 4 · Le gué », ou seulement le titre d'un niveau de joueur.

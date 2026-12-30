@@ -50,7 +50,7 @@ La vitesse x2 ou x3 n'accélère pas cette attente, seulement les combats.
 
 ### Règles de base
 
-- Chaque ennemi tué rapporte de l'or, et chaque vague repoussée donne un bonus qui augmente
+- Chaque ennemi tué rapporte de l'or (moins par tête à partir du chapitre 2, où ils arrivent en armées), et chaque vague repoussée donne un bonus qui augmente
   de vague en vague. Un niveau compte de 6 à 13 vagues.
 - On commence chaque niveau avec 20 vies. Un ennemi qui atteint le château en coûte de 1 à 10
   selon son type (5 pour un bélier, 10 pour un boss) ; à zéro, la partie est perdue.
@@ -524,12 +524,16 @@ gdlint scripts tests
 ## Équilibrage
 
 Le but : rater, changer de stratégie, puis gagner. La difficulté se règle par mesure, avec les
-joueurs simulés au comportement humain. Mesuré au premier essai, à partir du niveau 11 : environ
-sept réussites sur dix pour un joueur moyen et moins d'une sur deux pour un débutant, qui gagne en
-un peu plus de deux essais. Plus dur, des joueurs moyens restent bloqués. Les niveaux 1 à 3
+joueurs simulés au comportement humain. À partir du chapitre 2, le jeu est volontairement **dur** :
+un bon joueur (profil `habitue`) gagne environ quatre niveaux sur dix au premier essai et a besoin
+d'un peu plus de trois essais en moyenne ; il lui arrive de rester bloqué après huit essais. Ces
+niveaux opposent de vraies armées (`crowd_waves` dans `scripts/levels.gd`) : `CROWD` multiplie
+chaque type d'ennemi, `crowd_size` fixe le nombre minimal d'ennemis d'une vague (de 12 environ à 40
+ou plus à la dernière), et `CROWD_GOLD` règle l'or qu'elles rapportent. Pour alléger tous ces niveaux d'un coup, baisser
+`CROWD` et `crowd_size` ou augmenter `CROWD_GOLD`. Les niveaux 1 à 3
 restent accueillants, un niveau sur trois est un peu plus facile et le dernier de chaque chapitre
 plus dur. Le joueur de référence vérifie que tout est gagnable. Les points de vie de chaque niveau
-sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une valeur rend le niveau plus dur. Chaque
+sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une valeur rend le niveau plus dur, la baisser l'allège. Chaque
 tour a son rôle, et il faut les associer.
 
 Le joueur de référence ne joue qu'avec les tours débloquées au niveau mesuré, et achète des
