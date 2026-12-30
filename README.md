@@ -9,8 +9,8 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ![Niveau 15, dans les Marches d'Automne](docs/capture_automne.png)
 
-**En bref** : 100 niveaux, 8 tours à 3 niveaux chacune, 80 compétences, 10 types d'ennemis,
-300 étoiles et 41 succès à obtenir, une musique différente par niveau.
+**En bref** : 100 niveaux, 8 tours à 3 niveaux chacune, 80 compétences, 29 types d'ennemis,
+10 généraux, 9 boss, 300 étoiles et 49 succès à obtenir, une musique différente par niveau.
 
 **Sommaire** : [Lancer le jeu](#lancer-le-jeu) · [Comment jouer](#comment-jouer) · [Créer ses niveaux](#créer-ses-niveaux) ·
 [Organisation du code](#organisation-du-code) · [Graphismes](#graphismes) · [Musique](#musique) ·
@@ -25,22 +25,27 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 
 ## Comment jouer
 
+En jeu, la carte occupe tout l'écran. **En bas au milieu**, les tours à construire (celles à venir sont
+verrouillées, avec le niveau où elles arrivent) ; à gauche, la fiche de la tour choisie ; à droite, la
+prochaine vague. **En haut**, l'or, les vies et la vague, la vie des généraux et des boss, la vitesse et la pause.
+
 La page d'accueil propose **Jouer** (carte de la campagne), **Mes niveaux** (créer et partager ses propres niveaux), **Tutoriel** (8 étapes guidées : choisir, poser et améliorer une tour,
 lancer une vague…) et le réglage du volume, mémorisé d'une partie à l'autre.
 
 | Action | Souris | Clavier |
 | --- | --- | --- |
-| Choisir une tour à construire | bouton du panneau de droite | `1` à `8` |
+| Choisir une tour à construire | case de la barre, en bas au milieu | `1` à `8` |
 | Poser la tour | clic gauche sur une case d'herbe libre | |
 | Poser plusieurs tours d'affilée | `Maj` + clic gauche | |
 | Sélectionner une tour | clic gauche sur la tour | |
-| Améliorer / vendre la tour sélectionnée | boutons du panneau | `U` / `Suppr` |
+| Améliorer / vendre la tour sélectionnée | boutons de sa fiche, en bas à gauche | `U` / `Suppr` |
 | Changer la cible de la tour sélectionnée (le plus avancé, le plus fort, le plus faible) | bouton « Cible » | `C` |
 | Annuler | clic droit | `Échap` |
 | Pause : reprendre, recommencer, carte des niveaux, menu principal | bouton « Pause » | `Échap` ou `P` |
-| Lancer la vague suivante | bouton « Lancer la vague » | `Espace` |
-| Vitesse x1 / x2 / x3 (gardée au niveau suivant) | bouton en bas du panneau | |
-| Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et panneau) | |
+| Lancer la vague suivante | bouton « Lancer la vague », en bas à droite | `Espace` |
+| Vitesse x1 / x2 / x3 (gardée au niveau suivant) | bouton en haut à droite | |
+| Régler le volume de la musique et des bruitages | curseurs « Musique » et « Effets » (accueil et pause) | |
+| Régler la qualité des graphismes (basse, moyenne, haute) | bouton « Graphismes » (accueil et pause) | |
 | Couper / remettre le son | | `M` |
 
 Les vagues partent aussi toutes seules : 30 s de préparation avant la première, puis 20 s entre deux
@@ -52,10 +57,10 @@ La vitesse x2 ou x3 n'accélère pas cette attente, seulement les combats.
 - Chaque ennemi tué rapporte de l'or (moins par tête à partir du chapitre 2, où ils arrivent en armées), et chaque vague repoussée donne un bonus qui augmente
   de vague en vague. Un niveau compte de 6 à 13 vagues.
 - On commence chaque niveau avec 20 vies. Un ennemi qui atteint le château en coûte de 1 à 10
-  selon son type (5 pour un bélier, 10 pour un boss) ; à zéro, la partie est perdue.
-- Un bandeau en bas de la carte annonce la **prochaine vague** : le nombre d'ennemis de chaque type
-  et un indice sur le plus redoutable, sans dire quelle tour construire.
-- Quand une tour est sélectionnée, le panneau montre ce que l'amélioration change (« Dégâts : 11 → 17 »).
+  selon son type (5 pour un bélier, 6 pour un général, 10 pour un boss) ; à zéro, la partie est perdue.
+- En bas à droite, la **prochaine vague** : le nombre d'ennemis de chaque type et un indice sur le plus
+  redoutable (ou le pouvoir du chef qui la mène), sans dire quelle tour construire.
+- Quand une tour est sélectionnée, sa fiche montre ce que l'amélioration change (« Dégâts : 11 → 17 »).
 - La revente rend 70 % de l'or investi dans la tour.
 - Après une défaite, l'écran de fin nomme les ennemis qui sont passés et donne un indice sur le plus
   dangereux, là encore sans nommer de tour (`scripts/defeat_tips.gd`).
@@ -75,10 +80,8 @@ La vitesse x2 ou x3 n'accélère pas cette attente, seulement les combats.
 | 9 | Les Plaines Brûlées | terre calcinée, camps de guerre, machines brisées, ciel de feu |
 | 10 | La Citadelle des Ténèbres | obsidienne, cristaux noirs, ciel pourpre |
 
-Chaque chapitre compte 10 niveaux et se conclut par un boss (Malgrave le nécromancien, le
-Seigneur des Ténèbres, puis ses généraux : la Reine des Brumes, Vorgrim le Briseur, l'Amiral
-Noyé, le Champion-Roi, le Fossoyeur, le Héraut de la Fin, et enfin le Seigneur renaissant
-avec ses deux ombres au niveau 100). La carte de la campagne montre 3 chapitres
+Chaque chapitre compte 10 niveaux. Un **général** ennemi mène la dernière vague du 5e, et un **boss**
+celle du 10e (voir [Généraux et boss](#généraux-et-boss)). La carte de la campagne montre 3 chapitres
 par page. Un court récit précède chaque niveau, et une introduction et une conclusion encadrent
 chaque chapitre. Un niveau s'ouvre quand le précédent est gagné ; la progression est
 sauvegardée (`user://progression.cfg`). Après une victoire : **Niveau suivant**, **Rejouer** ou
@@ -122,7 +125,7 @@ Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), 
 
 On commence avec les seuls piquiers ; chaque nouvelle tour arrive avec l'ennemi qui la rend
 nécessaire. Le récit du niveau l'annonce, une fiche l'explique avant la première vague, et son
-bouton est encadré d'or dans le panneau. Seul le niveau joué compte : rejouer le niveau 2 se
+case est encadrée d'or dans la barre. Seul le niveau joué compte : rejouer le niveau 2 se
 fait toujours avec les seuls piquiers (sauf en mode admin).
 
 - **Piquiers** (90 or, dès le niveau 1) : courte portée, frappent tous les ennemis proches et les ralentissent.
@@ -136,8 +139,6 @@ fait toujours avec les seuls piquiers (sauf en mode admin).
 
 Chaque tour qui tire a sa cible au choix : l'ennemi le plus avancé (par défaut), le plus fort (par
 défaut pour le trébuchet) ou le plus faible.
-
-Touches `1` à `8` pour choisir une tour ; le panneau les range sur deux colonnes.
 
 ### Arbre de compétences
 
@@ -159,25 +160,49 @@ modifiée : victoires, étoiles et succès ne sont pas enregistrés tant qu'il e
 
 ### Ennemis
 
-Pillards, hommes d'armes, éclaireurs (rapides), chevaliers noirs (très blindés),
-béliers (énormes points de vie) et, à la fin de chaque chapitre, un boss très résistant.
-Les ennemis plus coriaces apparaissent au fil de la campagne (éclaireurs au niveau 3,
-chevaliers noirs au niveau 6, béliers au niveau 8). Puis un nouvel ennemi dans chacun
-des chapitres 4 à 7 :
+L'armée des Ténèbres compte neuf sortes de soldats et de machines : pillards, hommes d'armes, éclaireurs
+(rapides, niveau 3), chevaliers noirs (très blindés, niveau 6), béliers (énormes points de vie, niveau 8), puis :
 
 - **spectres** (niveau 33) : les armes ordinaires ne leur font que 25 % de dégâts, le poison aussi ;
 - **tours de siège** (niveau 43) : énormes et lentes, très blindées, elles libèrent 4 hommes d'armes en tombant ;
 - **nécromanciens** (niveau 53) : relèvent 2 pillards toutes les 4 secondes tant qu'ils vivent ;
 - **champions** (niveau 63) : armure lourde dorée, il faut percer.
 
-Ces ennemis reviennent ensuite de temps en temps dans les chapitres suivants. Ils réutilisent les
-modèles déjà présents (squelettes recolorés, tour de siège du Castle Kit).
+Vingt **monstres** s'y ajoutent, deux nouveaux par chapitre, tirés du lieu et de son histoire. Ils prennent la
+place d'une partie des soldats, à force égale (`scripts/casting.gd`) : ils changent la façon de se défendre.
 
-L'armée des Ténèbres est animée (course, marche, chute) : squelettes du pack
-[KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) de Kay Lousberg pour les pillards,
-hommes d'armes, éclaireurs et le Seigneur (mage squelette géant), et
-[chevalier animé de Quaternius](https://quaternius.itch.io/lowpoly-animated-knight), assombri,
-pour les chevaliers noirs (tous deux CC0).
+| Chapitre | Monstres | Particularité |
+| --- | --- | --- |
+| 1 | Loup des brumes, Sanglier maudit | rapide et en meute ; charge par à-coups |
+| 2 | Épouvantail maudit, Tambour de guerre | se relève une fois ; fait presser le pas à ses voisins |
+| 3 | Brûlé, Garde des anciens rois | insensible au poison ; pare les six premiers coups |
+| 4 | Feu follet, Bourbeux | vole, seule la magie le blesse vraiment ; se reforme, sauf empoisonné |
+| 5 | Pillard gelé, Ours des neiges | ne ralentit jamais ; enragé quand il est blessé |
+| 6 | Noyé, Crabe géant | craint peu le poison ; carapace très épaisse |
+| 7 | Gargouille, Statue vivante | vole au-dessus des lames ; énorme armure, rien ne la ralentit |
+| 8 | Goule, Porteur de cercueil | court plus vite blessée ; libère trois goules |
+| 9 | Cavalier noir, Pavoisier | charge au galop ; abrite ses voisins derrière son grand bouclier |
+| 10 | Garde d'obsidienne, Acolyte noir | la magie glisse sur lui ; soigne ses voisins |
+
+### Généraux et boss
+
+Chaque chef a son modèle, son nom, sa barre de vie en haut de l'écran et un pouvoir, annoncé à son arrivée.
+
+| Niveau | Général | Pouvoir | Niveau | Boss | Pouvoir |
+| --- | --- | --- | --- | --- | --- |
+| 5 | Grimoald, gardien des Pierres | bouclier de runes | 10 | Malgrave le nécromancien | relève les morts |
+| 15 | Roderic le Faucon | appelle ses éclaireurs | 20 | Malgrave le Relevé | se relève une fois |
+| 25 | Aldemar, capitaine de la garde | mur de boucliers | 30 | Seigneur des Ténèbres | éteint deux tours |
+| 35 | Le Passeur | fait franchir la brume à ses voisins | 40 | La Reine des Brumes | rend ses voisins insaisissables |
+| 45 | Skarn, seigneur du gel | gèle une tour | 50 | Vorgrim le Briseur | arrive dans une tour de siège qui bombarde les vôtres |
+| 55 | Morgane la contrebandière | vole de l'or, rendu à sa mort | 60 | L'Amiral Noyé | appelle ses noyés et les soigne |
+| 65 | Le légat Octave | sonne la charge | 70 | Le Champion-Roi | appelle et protège ses champions |
+| 75 | La Pleureuse | son cri fait taire les tours proches | 80 | Le Fossoyeur | ouvre des tombes devant lui |
+| 85 | Harduin le Rouge | charge, rien ne le ralentit | 90 | Le Héraut de la Fin | son cor fige les tours et presse ses troupes |
+| 95 | Le connétable | la magie glisse sur lui, appelle sa garde | 100 | Le Seigneur renaissant | revient avec ses deux ombres |
+
+Une tour gelée, éteinte ou ensevelie ne tire plus pendant quelques secondes, puis elle est à l'abri un moment :
+jamais bloquée deux fois de suite. Au niveau 97, les ombres des quatre généraux vaincus reviennent ensemble.
 
 ## Créer ses niveaux
 
@@ -200,7 +225,7 @@ Accueil > **Mes niveaux** > **Créer un niveau** ouvre l'éditeur, directement s
   s'empile sur un autre. Il se pose aussi autour du plateau. Un gros objet empêche de bâtir sur sa
   case ; une plante ou des cailloux disparaissent quand on y construit. 500 objets au plus.
 - **Paysage** : un des 10 de la campagne, avec sa lumière et sa musique.
-- **Vagues** : jusqu'à 20 vagues de 6 groupes (type d'ennemi, nombre, route suivie). **Remplir**
+- **Vagues** : jusqu'à 20 vagues de 6 groupes (type d'ennemi, généraux et boss compris, nombre, route suivie). **Remplir**
   reprend les vagues, l'or et la résistance d'un niveau de la campagne, adaptés à la carte dessinée.
 - **Réglages** : nom de l'auteur, récit, musique (les 100 de la campagne), forêt automatique autour de la
   carte, or, vies, résistance des ennemis et tours permises.
@@ -215,73 +240,126 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 
 - `scripts/skills.gd` : arbre de compétences (80 compétences) et niveau de déblocage des tours.
 - `scripts/achievements.gd` : étoiles, succès, statistiques et mode admin.
-- `scripts/game_data.gd` : équilibrage des tours et des ennemis (prix, dégâts, points de vie).
+- `scripts/game_data.gd` : équilibrage des tours (prix, dégâts).
+- `scripts/bestiary.gd` : **tous les ennemis** : points de vie, particularités, pouvoirs et indices ;
+  `scripts/powers.gd` : les pouvoirs des généraux et des boss.
+- `scripts/casting.gd` : quels monstres peuplent chaque chapitre, et quel chef mène quel niveau.
 - `scripts/levels.gd` : **la campagne** : chapitres, histoire de chaque niveau, cartes dessinées
   (chemins, rivières, lacs, décor), vagues (graine fixe, identiques à chaque partie), or, progression.
 - `scripts/custom_levels.gd` : niveaux des joueurs (format, règles de dessin, fichiers, codes de partage).
 - `scripts/level_editor.gd`, `scripts/level_editor_forms.gd` : éditeur de niveaux (carte ; vagues et réglages).
 - `scripts/level_editor_catalog.gd`, `scripts/props.gd` : catalogue des objets à poser.
 - `scripts/my_levels.gd` : écran « Mes niveaux ».
-- `scripts/tower_text.gd` : texte des statistiques d'une tour.
+- `scripts/battle_hud.gd` : interface pendant la partie (or, vies, tours à construire, fiche d'une tour,
+  prochaine vague) ; `scripts/chief_bars.gd` : vie et annonce des chefs ; `scripts/tower_text.gd` : statistiques.
 - `scripts/defeat_tips.gd` : indices de l'écran de défaite ; `scripts/star_row.gd` : rangée d'étoiles.
-- `scripts/ui_skin.gd` : habillage de l'interface (cadres du pack Kenney Fantasy UI Borders).
+- `scripts/ui_skin.gd` : habillage de l'interface (couleurs, cadres d'ardoise, boutons, icônes) ;
+  `scripts/tower_button.gd` : case d'une tour dans la barre du bas.
+- `scripts/qualite.gd` : qualité graphique en trois crans, et baisse automatique si l'ordinateur peine.
+- `scripts/sortie.gd` : ferme le jeu proprement (Godot 4.8 se fige en quittant pendant un premier chargement).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
 - `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
-- `scripts/hud.gd` : interface, bandeau de la prochaine vague, page d'accueil, carte des niveaux,
+- `scripts/hud.gd` : page d'accueil, carte des niveaux,
   récits, volume, musique, écrans de victoire et de défaite.
 - `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
-- `scripts/map_builder.gd` : construction 3D de la carte (route, forêts, collines, château, camp ennemi).
-- `scripts/models.gd` : chargement des modèles Kenney (`assets/models/td` et `assets/models/castle`).
+- `scripts/map_builder.gd` : construction 3D de la carte (rivières, forêts, château, camp ennemi).
+- `scripts/decor/` : `paysages.gd` (couleurs et lumière des 10 paysages), `terrain.gd` (sol, route
+  dallée, falaises en gradins, eau), `vegetation.gd` (herbe, fleurs, arbres), `scenes.gd` (hameau, moulin,
+  champs, camps de guerre…).
+- `scripts/tower_look.gd` : apparence et gestes des tours ; `scripts/enemy_look.gd` : ceux des ennemis ; `scripts/figurine.gd` : personnage animé.
+- `scripts/reperes.gd` : case visée et portée tracées au sol.
+- `scripts/models.gd` : chargement des modèles et de leurs matières.
 - `scripts/debris.gd`, `scripts/efx.gd`, `scripts/villagers/` : débris physiques, effets Effekseer, villageois.
-- `scripts/ambient.gd` : animations de décor (feux de camp et fumée).
-- `scripts/mesh_kit.gd` : petites formes en code (soldats, piquiers, ombres sous les unités).
+- `scripts/ambient.gd` : feux de camp, torches et fumée.
+- `assets/matieres/` : textures peintes et shaders (sol, matières, herbe, feuillage, eau, personnages…).
 - `tests/simulate.gd` : test automatique qui joue des parties entières sans affichage.
 - `tests/skills_test.gd` : vérifie l'arbre de compétences, les nouvelles tours et ennemis, et l'interface.
+- `tests/monsters_test.gd` : vérifie les monstres, les généraux, les boss et leurs pouvoirs.
 - `tests/editor_test.gd` : vérifie l'éditeur, l'enregistrement et le partage des niveaux de joueurs.
+- `tests/graphismes_test.gd` : vérifie que modèles, gestes et icônes existent, et que le sol est plat où l'on bâtit.
+- `tests/sortie_test.gd` : vérifie que le jeu se ferme sans se figer.
 - `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
 - `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
 - `tests/stars.gd` : vérifie que les 3 étoiles sont accessibles, niveau par niveau
   (mode d'emploi en tête du fichier).
-- `tools/` : outils de fabrication (cartes, musique, bruitages, cadres de l'interface, bilan des tests).
+- `tools/` : outils de fabrication (graphismes, cartes, musique, bruitages, captures, bilan des tests).
 - `.claude/skills/` : guides de développement pour l'assistant Claude ; ils ne font pas partie du jeu.
 
 ## Graphismes
 
-Jeu en **3D low-poly** vu de trois quarts, avec les packs gratuits
-[Kenney Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit),
-[Kenney Castle Kit](https://kenney.nl/assets/castle-kit) et
-[Kenney Mini Forest](https://kenney.nl/assets/mini-forest) (licence CC0, domaine public,
-voir `assets/models/LICENSE-*.txt`). Les modèles utilisent des couleurs unies, sans texture :
-l'image reste nette quelle que soit la résolution. L'interface (panneau, boutons, cartes,
-séparateurs, bulles d'aide) utilise les cadres du pack
-[Kenney Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) (CC0), teintés en code ;
-`tools/prepare_ui.py` copie les cadres retenus dans `assets/ui/`.
+Jeu en **3D low-poly peinte**, vu de trois quarts. La direction artistique s'inspire des jeux de
+colonie médiévaux comme *Going Medieval* : terrain en gradins de terre, chemins de dalles, maisons de
+bois, de torchis et de chaume, soleil bas et chaud, ombres douces. **Aucun fichier de ce jeu n'est
+utilisé** : les textures, les modèles et les personnages ont été créés pour celui-ci.
 
-Polices (licence SIL Open Font License, dans `assets/fonts/`) : **Pirata One** pour les titres,
-une gothique épaisse dans l'esprit des jeux de fantasy sombre, et **Alegreya** (demi-gras) pour
-le texte, une écriture calligraphique de livre ancien qui reste lisible en petit. La caméra plonge assez pour que les tours,
-volontairement basses, ne cachent jamais le chemin.
+- **Matières** : 25 textures peintes par calcul (planches, moellons, chaume, tuiles, terre, herbe,
+  neige…), rangées dans une seule planche. Tout le décor partage le même matériau, ce qui l'accorde
+  et l'allège. Les textures restent nettes même en gros plan (512 pixels pour 40 cm à 1,60 m).
+- **Modèles** : tours, château, village, machines de guerre, arbres et rochers sont construits par des
+  scripts Python. Les 196 objets des packs Kenney ([Tower Defense Kit](https://kenney.nl/assets/tower-defense-kit),
+  [Castle Kit](https://kenney.nl/assets/castle-kit), [Mini Forest](https://kenney.nl/assets/mini-forest), CC0,
+  voir `assets/models/LICENSE-*.txt`), toujours proposés dans l'éditeur de niveaux, ont été habillés des
+  mêmes matières.
+- **Personnages** : 65 modèles, bêtes et chefs compris, et une soixantaine de gestes. Les mouvements partent de la
+  [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) de Quaternius (CC0),
+  adaptés aux armes du jeu. Leurs poses sont rangées dans une texture que lit le shader : une armée
+  entière s'anime sans charger le processeur.
+- **Lisibilité** : la caméra plonge et les tours restent basses, pour ne jamais cacher le chemin. Les
+  têtes, les armes et les boucliers sont un peu plus gros que nature, les soldats du royaume sont en
+  bleu, l'armée des Ténèbres en rouge, en os et en fer noir.
+- **Interface** : ardoise et boutons bleu pétrole dessinés en code (nets à toutes les tailles), portraits des
+  tours photographiés dans le jeu (`tools/portraits_tours.gd`), et icônes de
+  [game-icons.net](https://game-icons.net) par Lorc, Delapouite et contributeurs
+  ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), **à créditer** : c'est fait sur la page d'accueil).
+- **Polices** (licence SIL Open Font License, dans `assets/fonts/`) : **Pirata One** pour les titres, une
+  gothique épaisse, et **Alegreya** (demi-gras) pour le texte, une écriture de livre ancien lisible en petit.
 
-Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau (avec des
-clairières), le premier plan reste bas, de petites scènes racontent quelque chose (camp des
-Ténèbres, bûcherons, champ de tir, mare, cabane de guet, éperon rocheux) et de larges clairières
-restent libres le long du chemin pour construire. Les petits détails posés sur l'herbe
-disparaissent quand on construit une tour à leur place. Chaque chapitre recolore les feuillages
-et l'herbe (automne, cendre, marais, neige, herbe dorée de la côte et des ruines, nuit du
-cimetière, terre brûlée, obsidienne), change l'eau des lacs et des mares, les arbres (sapins sur
-les cols, arbres tordus dans les marais) et la lumière et le ciel (`map_builder.gd` et `MOODS`
-dans `main.gd`).
+Le décor suit quelques règles de mise en scène : une forêt dense encadre le plateau, le premier plan
+reste bas, de petites scènes racontent quelque chose (camp des Ténèbres, bûcherons, champ de tir,
+mare, cabane de guet) et de larges clairières restent libres le long du chemin pour construire. Les
+petits détails posés sur l'herbe disparaissent quand on construit une tour à leur place. Chaque chapitre
+a ses couleurs, sa lumière, ses arbres et son eau : tout est réglé dans `scripts/decor/paysages.gd`.
 
-### Performances
+### Refaire ou retoucher les graphismes
+
+Les outils sont dans `tools/graphismes/` et demandent Python 3.13, avec
+`pip install numpy scipy pillow bpy` (`bpy` est le module de Blender : il calcule les creux sombres).
+
+| Script | Ce qu'il fabrique |
+| --- | --- |
+| `matieres.py`, `feuilles.py` | les textures (`assets/matieres/`) |
+| `nature.py` | arbres, buissons, rochers |
+| `tours.py`, `chateau.py`, `village.py`, `guerre.py`, `decor.py` | bâtiments, machines, objets |
+| `gestes.py` et `betes.py`, puis `gestes.gd` | les gestes des personnages (demande la bibliothèque de Quaternius) et des bêtes |
+| `personnages.py`, `monstres.py`, `menagerie.py`, `chefs.py` | soldats et villageois, monstres, bêtes, généraux et boss |
+| `habiller.py` | les modèles Kenney avec les matières du jeu |
+| `interface.py` | le grain des panneaux, les icônes, et l'image d'ouverture (à partir d'une photo du niveau 1) |
+| `effets.py` puis `tools/bake_effects.gd` | braises, étincelles et éclats d'or (demande l'outil [Effekseer](https://github.com/effekseer/Effekseer/releases)) |
+
+Chacun accepte des noms pour ne refaire qu'une partie : `python tools/graphismes/tours.py archer_1`.
+Pour juger le résultat, `tools/capture.gd` photographie n'importe quel niveau (options en tête du fichier).
+
+### Qualité graphique et performances
+
+Le jeu utilise le rendu **Forward+** de Godot (Vulkan). Sur un ordinateur qui n'en est pas capable, Godot
+passe tout seul à Direct3D 12 puis à OpenGL, avec le même décor et des effets un peu plus simples.
+
+| Qualité | Bords | Ombres | Creux et halos | Herbe |
+| --- | --- | --- | --- | --- |
+| Haute | MSAA 4x | 4096, très douces | oui | 100 % |
+| Moyenne | MSAA 2x | 3072, douces | oui | 70 % |
+| Basse | FXAA, 3D calculée à 85 % puis affinée (FSR) | 2048, bord franc | non | 40 % |
+
+Tant que le joueur n'a rien choisi, le jeu commence en qualité haute et baisse d'un cran s'il affiche
+moins de 38 images par seconde. Le réglage est gardé d'une partie à l'autre.
 
 Le décor ne bouge pas : une fois la carte construite, `MapBuilder._batch_static` regroupe toutes
-les copies d'un même modèle (tuiles, arbres, rochers, murailles…) dans un seul `MultiMesh`.
-Une carte se dessine en environ 130 appels au lieu de 900, avec 300 nœuds au lieu de 3 400.
-Restent à part les ailes de moulin (animées) et les détails d'herbe qui disparaissent quand on
-construit. Les formes simples de `mesh_kit.gd` sont partagées entre objets de même taille, et
-chaque niveau charge d'avance ses types d'ennemis (`main._preload_enemies`) : leur première
-apparition ne fige plus le jeu. La logique d'une partie chargée coûte environ 0,2 ms par image.
+les copies d'un même modèle dans un seul `MultiMesh`. Dans la dernière vague du jeu, avec 54 ennemis à
+l'écran et 16 tours, une image demande environ 210 appels de dessin et 740 000 triangles, ombres comprises,
+et la logique de la partie coûte moins de 1 ms. Chaque niveau charge d'avance ses types d'ennemis
+(`main._preload_enemies`) : leur première apparition ne fige pas le jeu. Au tout premier lancement, la
+préparation des shaders peut prendre quelques secondes de plus.
 
 ## Musique
 
@@ -323,10 +401,10 @@ python3 tools/prepare_sfx.py <dossier contenant Sonniss.com-GDC2026-GameAudioBun
 ## Étoiles et succès
 
 Chaque niveau gagné rapporte des étoiles : **3** sans perdre une seule vie, **2** en gardant au
-moins la moitié des vies, **1** sinon. Sur les 24 niveaux les plus durs, les 3 étoiles acceptent quelques
+moins la moitié des vies, **1** sinon. Sur les 39 niveaux les plus durs, les 3 étoiles acceptent quelques
 vies perdues (de 2 à 8, voir `THREE_STARS_LIVES` dans `scripts/levels.gd`) ; le but est affiché avant le niveau. La meilleure note est gardée et affichée sur la carte de
-la campagne (300 étoiles en tout). 41 **succès** récompensent les étoiles, l'avancée dans la
-campagne, les ennemis abattus (béliers, spectres, tours de siège, champions, boss…), les tours construites,
+la campagne (300 étoiles en tout). 49 **succès** récompensent les étoiles, l'avancée dans la
+campagne, les ennemis abattus (béliers, loups, gargouilles, chaque général, chaque boss…), les tours construites,
 améliorées ou revendues, l'or gagné, et quelques défis (gagner avec 4 tours au plus, avec un seul
 type de tour, avec une seule vie, lancer les vagues en avance…). Un bandeau annonce chaque succès
 obtenu, et l'écran « Succès » (accueil et carte) montre l'avancement de chacun. Le tout est
@@ -341,8 +419,9 @@ sauvegardé avec la progression (`scripts/achievements.gd`, `user://progression.
 | Recast (dans Godot) | trajets des villageois autour des tours, de l'eau et du décor (`scripts/villagers/`) |
 | meshoptimizer (dans Godot) | allège les modèles 3D à l'import (option `generate_lods`, active sur tous les modèles) |
 | [LimboAI 1.8.1](https://github.com/limbonaut/limboai) (MIT) | comportement des villageois : se promener, fuir, se cacher |
-| [Effekseer 1.80.5.1](https://github.com/effekseer/EffekseerForGodot4) (MIT) | foudre du mage, impacts, amélioration d'une tour (`scripts/efx.gd`, effets CC0) |
+| [Effekseer 1.80.5.1](https://github.com/effekseer/EffekseerForGodot4) (MIT) | foudre du mage, impacts, amélioration d'une tour (`scripts/efx.gd`, effets créés pour le jeu) |
 | [Material Maker 1.8](https://github.com/RodZill4/material-maker) (MIT) | motif de l'eau des lacs (`tools/material_maker/eau.ptex`) |
+| [Blender](https://www.blender.org) (module Python `bpy`, GPL, hors du jeu) | creux sombres des modèles (`tools/graphismes/forge.py`) |
 | [godot-mcp 0.1.1](https://github.com/Coding-Solo/godot-mcp) (MIT) | laisse Claude Code lancer le jeu et lire ses erreurs (`.mcp.json`, hors du jeu) |
 
 Écartés : **Terrain3D** (la caméra ne voit jamais l'horizon, et la version 1.0.2 affiche des erreurs
@@ -396,13 +475,21 @@ est perdue, et qu'un joueur automatique simple gagne le premier niveau.
 godot --headless --fixed-fps 60 --path . -s tests/skills_test.gd
 ```
 
-Vérifie l'arbre de compétences (environ 690 contrôles) : données (10 compétences par tour,
+Vérifie l'arbre de compétences (environ 740 contrôles) : données (10 compétences par tour,
 prérequis valides, descriptions conformes aux effets, chaque compétence a un effet réel),
 règles d'achat (étoiles, prérequis, tours verrouillées, réinitialisation, mode admin),
 sauvegarde sur disque, et effets en partie (prix, portée, ralentissement, critique,
 étourdissement et immunité, volée, poison, corrosion, contagion, onde de choc), ainsi que les
 nouvelles tours et ennemis (spectres et dégâts magiques, rebonds de l'éclair, étendard,
 cible prioritaire du trébuchet, morts relevés par le nécromancien, soldats de la tour de siège).
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/monsters_test.gd
+```
+
+Vérifie les monstres et les chefs (environ 4 400 contrôles) : fiches complètes, place de chacun dans les
+100 niveaux, particularités (vol, charge, garde, soin, retour à la vie…), pouvoirs, tours bloquées puis
+libérées, barre de vie des chefs et succès.
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/editor_test.gd
@@ -419,6 +506,20 @@ godot --headless --fixed-fps 60 --path . -s tests/extensions_test.gd
 ```
 
 Vérifie les débris, les villageois et le chargement des effets.
+
+```
+godot --headless --fixed-fps 60 --path . -s tests/graphismes_test.gd
+```
+
+Vérifie les graphismes sans écran (environ 390 contrôles) : chaque ennemi, tour, soldat et villageois a son
+modèle et ses gestes, chaque bouton son icône, le réglage de qualité est gardé, et le sol est plat sous les
+cases à bâtir et la route dans les 10 paysages.
+
+```
+godot --headless --path . -s tests/sortie_test.gd
+```
+
+Vérifie que le jeu se ferme même si des matières sont encore en préparation pour la carte graphique.
 
 ```
 godot --headless --fixed-fps 60 --path . -s tests/campaign.gd -- 0 99 4
@@ -475,6 +576,10 @@ restent accueillants, un niveau sur trois est un peu plus facile et le dernier d
 plus dur. Le joueur de référence vérifie que tout est gagnable. Les points de vie de chaque niveau
 sont dans `HP_SCALE` (`scripts/levels.gd`) : augmenter une valeur rend le niveau plus dur, la baisser l'allège. Chaque
 tour a son rôle, et il faut les associer.
+
+Les monstres, les généraux et les boss gardent cette difficulté. Pour chaque niveau, on a mesuré avant et après
+leur arrivée par combien multiplier la vie des ennemis avant que le joueur de référence ne perde, puis
+corrigé `HP_SCALE` du même rapport ; les niveaux où il perdait des vies de plus ont été repris un par un.
 
 Le joueur de référence ne joue qu'avec les tours débloquées au niveau mesuré, et achète des
 compétences avec les étoiles qu'un bon joueur aurait à ce moment (2,5 par niveau terminé). Un joueur

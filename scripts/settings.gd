@@ -1,4 +1,4 @@
-## Réglages conservés entre deux parties (volume de la musique et des effets).
+## Réglages conservés entre deux parties (volume de la musique et des effets, qualité graphique).
 extends RefCounted
 
 const PATH := "user://reglages.cfg"
@@ -43,4 +43,19 @@ static func save_muted(on: bool) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(PATH)
 	cfg.set_value("son", "muet", on)
+	cfg.save(PATH)
+
+
+## Qualité graphique : [cran de 0 à 2, vrai si le joueur l'a choisi lui-même].
+static func load_quality() -> Array:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	return [clampi(int(cfg.get_value("graphismes", "cran", 2)), 0, 2), bool(cfg.get_value("graphismes", "choisi", false))]
+
+
+static func save_quality(cran: int, chosen: bool) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	cfg.set_value("graphismes", "cran", cran)
+	cfg.set_value("graphismes", "choisi", chosen)
 	cfg.save(PATH)

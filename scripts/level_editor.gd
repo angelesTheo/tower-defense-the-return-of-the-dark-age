@@ -6,6 +6,7 @@ extends Control
 const CustomLevels := preload("res://scripts/custom_levels.gd")
 const Levels := preload("res://scripts/levels.gd")
 const Kit := preload("res://scripts/mesh_kit.gd")
+const Models := preload("res://scripts/models.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 const FormsScript := preload("res://scripts/level_editor_forms.gd")
 const CatalogScript := preload("res://scripts/level_editor_catalog.gd")
@@ -15,17 +16,20 @@ const PANEL_X := 1040
 const NOWHERE := Vector2i(-100, -100)
 const HISTORY := 100
 
-## Outils : identifiant, nom du bouton, mode d'emploi.
+## Outils : identifiant, nom du bouton, mode d'emploi, icône.
 const TOOLS := [
-	["castle", "Château", "Cliquez là où placer le château à défendre. Les routes s'y raccordent toutes seules."],
+	["castle", "Château", "Cliquez là où placer le château à défendre. Les routes s'y raccordent toutes seules.",
+			"tour"],
 	["road", "Route", "Cliquez sur un bord de la carte (gauche, haut ou bas), puis de virage en virage jusqu'au "
-			+ "château. On peut aussi glisser, ou finir sur une autre route pour la rejoindre."],
+			+ "château. On peut aussi glisser, ou finir sur une autre route pour la rejoindre.", "route"],
 	["river", "Rivière", "Cliquez sur un bord, puis de virage en virage jusqu'à un autre bord. "
-			+ "Un pont se crée là où elle croise une route tout droit."],
-	["lake", "Lac", "Cliquez pour poser un petit lac, ou glissez pour l'agrandir."],
-	["decor", "Objets", "Cliquez pour poser, glissez pour en poser plusieurs. Molette ou R : tourner."],
-	["move", "Déplacer", "Cliquez sur un objet, une scène ou le château pour le prendre, puis là où le reposer."],
-	["erase", "Gomme", "Cliquez sur ce que vous voulez retirer : objet, scène, lac, rivière, route ou château."],
+			+ "Un pont se crée là où elle croise une route tout droit.", "riviere"],
+	["lake", "Lac", "Cliquez pour poser un petit lac, ou glissez pour l'agrandir.", "lac"],
+	["decor", "Objets", "Cliquez pour poser, glissez pour en poser plusieurs. Molette ou R : tourner.", "objets"],
+	["move", "Déplacer", "Cliquez sur un objet, une scène ou le château pour le prendre, puis là où le reposer.",
+			"deplacer"],
+	["erase", "Gomme", "Cliquez sur ce que vous voulez retirer : objet, scène, lac, rivière, route ou château.",
+			"gomme"],
 ]
 
 const OK_COLOR := Color(0.3, 1.0, 0.3, 0.45)
@@ -112,7 +116,7 @@ func _ready() -> void:
 	_main.add_child(_numbers)
 	_build_panel()
 	_message = _hud._label("", 20, UiSkin.GOLD)
-	_message.add_theme_color_override("font_outline_color", Color(0.15, 0.06, 0.02))
+	_message.add_theme_color_override("font_outline_color", UiSkin.OUTLINE)
 	_message.add_theme_constant_override("outline_size", 8)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.position = Vector2(0, 16)
@@ -137,8 +141,7 @@ func _build_panel() -> void:
 	panel.position = Vector2(PANEL_X, 0)
 	panel.size = Vector2(1280 - PANEL_X, 720)
 	panel.clip_contents = true
-	panel.add_theme_stylebox_override("panel", UiSkin.frame("011", Color(0.17, 0.12, 0.08), Color(0.62, 0.46, 0.26),
-			12.0))
+	panel.add_theme_stylebox_override("panel", UiSkin.frame("panel", Color(UiSkin.SLATE, 1.0), UiSkin.EDGE, 12.0))
 	add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
@@ -159,15 +162,15 @@ func _build_panel() -> void:
 	_theme_choice.item_selected.connect(func(i: int) -> void: set_theme_name(Levels.CHAPTERS[i]["theme"]))
 	vb.add_child(_theme_choice)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 4
 	vb.add_child(grid)
 	for entry in TOOLS:
 		var b := _button(grid, entry[1], _click_tool.bind(entry[0]))
 		b.toggle_mode = true
-		b.add_theme_font_size_override("font_size", 13)
+		UiSkin.style_tile(b, entry[3])
 		_tool_buttons[entry[0]] = b
 	var clear := _button(grid, "Tout vider", clear_map)
-	clear.add_theme_font_size_override("font_size", 13)
+	UiSkin.style_tile(clear, "corbeille")
 	clear.tooltip_text = "Retire tout de la carte (Ctrl+Z pour revenir en arrière)."
 	_help = _hud._label("", 14)
 	_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -183,6 +186,7 @@ func _build_panel() -> void:
 	vb.add_child(history)
 	_undo_button = _button(history, "Annuler", undo)
 	_undo_button.tooltip_text = "Ctrl+Z"
+	UiSkin.set_icon(_undo_button, "recommencer")
 	_redo_button = _button(history, "Rétablir", redo)
 	_redo_button.tooltip_text = "Ctrl+Y"
 	var forms := HBoxContainer.new()
@@ -336,7 +340,7 @@ func refresh() -> void:
 	var todo := CustomLevels.problems(level)
 	_test_button.disabled = not todo.is_empty()
 	_status.text = "Prêt à jouer. Tout est enregistré." if todo.is_empty() else "À faire : " + todo[0]
-	_status.add_theme_color_override("font_color", Color(0.6, 0.9, 0.5) if todo.is_empty() else Color(1.0, 0.6, 0.45))
+	_status.add_theme_color_override("font_color", UiSkin.GREEN if todo.is_empty() else UiSkin.RED)
 	_show_numbers()
 
 
@@ -875,7 +879,7 @@ func _show_ghost() -> void:
 		if _ghost:
 			_ghost.queue_free()
 		_ghost = Props.make(_main, kind)
-		_main._tint_ghost(_ghost, Color(0.8, 1.0, 0.8, 0.6))
+		Models.fantome(_ghost, Color(0.8, 1.0, 0.8, 0.6))
 		_ghost_kind = kind
 	if _ghost:
 		_ghost.visible = shown
@@ -907,7 +911,7 @@ func _show_numbers() -> void:
 		label.font = UiSkin.title_font()
 		label.font_size = 96
 		label.outline_size = 28
-		label.outline_modulate = Color(0.2, 0.08, 0.02)
+		label.outline_modulate = UiSkin.OUTLINE
 		label.modulate = UiSkin.GOLD
 		label.pixel_size = 0.008
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

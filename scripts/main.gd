@@ -11,9 +11,10 @@ signal state_changed
 const GameData := preload("res://scripts/game_data.gd")
 const Levels := preload("res://scripts/levels.gd")
 const Models := preload("res://scripts/models.gd")
-const Kit := preload("res://scripts/mesh_kit.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
+const Figurine := preload("res://scripts/figurine.gd")
+const Reperes := preload("res://scripts/reperes.gd")
 const TowerScript := preload("res://scripts/tower.gd")
 const ProjectileScript := preload("res://scripts/projectile.gd")
 const EffectScript := preload("res://scripts/effect.gd")
@@ -25,6 +26,9 @@ const AmbientScript := preload("res://scripts/ambient.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 const DebrisScript := preload("res://scripts/debris.gd")
 const Efx := preload("res://scripts/efx.gd")
+const Paysages := preload("res://scripts/decor/paysages.gd")
+const Qualite := preload("res://scripts/qualite.gd")
+const Vegetation := preload("res://scripts/decor/vegetation.gd")
 
 const TILE := GameData.TILE
 const COLS := 16
@@ -42,40 +46,8 @@ const END_SCREEN_DELAY := 2.2
 const FIRST_WAVE_WAIT := 30.0
 const NEXT_WAVE_WAIT := 20.0
 
-# --- Scène : caméra, lumière, environnement -------------------------------
-
-## Ambiance lumineuse de chaque chapitre : forêt claire, automne doré, terres de cendre.
-## Ciel et lumière de chaque paysage.
-const MOODS := {
-	"forest": {"sky_top": Color(0.36, 0.55, 0.82), "horizon": Color(0.72, 0.82, 0.9),
-			"sky_bottom": Color(0.3, 0.38, 0.45),
-		"ambient": Color(0.62, 0.66, 0.75), "ambient_energy": 0.55, "sun": Color(1.0, 0.96, 0.88), "sun_energy": 1.0},
-	"autumn": {"sky_top": Color(0.45, 0.52, 0.72), "horizon": Color(0.95, 0.78, 0.58),
-			"sky_bottom": Color(0.4, 0.33, 0.3),
-		"ambient": Color(0.68, 0.64, 0.62), "ambient_energy": 0.55, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 1.0},
-	"ash": {"sky_top": Color(0.16, 0.13, 0.2), "horizon": Color(0.62, 0.3, 0.22), "sky_bottom": Color(0.14, 0.11, 0.12),
-		"ambient": Color(0.56, 0.52, 0.66), "ambient_energy": 0.6, "sun": Color(0.95, 0.82, 0.86), "sun_energy": 0.9},
-	"swamp": {"sky_top": Color(0.32, 0.4, 0.36), "horizon": Color(0.62, 0.68, 0.58),
-			"sky_bottom": Color(0.25, 0.3, 0.26),
-		"ambient": Color(0.6, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(0.92, 0.95, 0.85), "sun_energy": 0.85},
-	"snow": {"sky_top": Color(0.5, 0.62, 0.82), "horizon": Color(0.88, 0.92, 0.98),
-			"sky_bottom": Color(0.6, 0.65, 0.72),
-		"ambient": Color(0.7, 0.74, 0.82), "ambient_energy": 0.6, "sun": Color(1.0, 0.98, 0.95), "sun_energy": 0.95},
-	"coast": {"sky_top": Color(0.3, 0.58, 0.88), "horizon": Color(0.78, 0.88, 0.94),
-			"sky_bottom": Color(0.3, 0.45, 0.55),
-		"ambient": Color(0.64, 0.68, 0.74), "ambient_energy": 0.55, "sun": Color(1.0, 0.97, 0.9), "sun_energy": 1.05},
-	"ruins": {"sky_top": Color(0.4, 0.6, 0.85), "horizon": Color(0.98, 0.88, 0.7), "sky_bottom": Color(0.45, 0.4, 0.32),
-		"ambient": Color(0.7, 0.66, 0.6), "ambient_energy": 0.55, "sun": Color(1.0, 0.93, 0.8), "sun_energy": 1.05},
-	"graveyard": {"sky_top": Color(0.1, 0.12, 0.22), "horizon": Color(0.36, 0.4, 0.55),
-			"sky_bottom": Color(0.1, 0.1, 0.14),
-		"ambient": Color(0.5, 0.55, 0.7), "ambient_energy": 0.65, "sun": Color(0.75, 0.82, 1.0), "sun_energy": 0.75},
-	"burnt": {"sky_top": Color(0.25, 0.16, 0.14), "horizon": Color(0.85, 0.42, 0.2),
-			"sky_bottom": Color(0.2, 0.12, 0.1),
-		"ambient": Color(0.66, 0.56, 0.5), "ambient_energy": 0.6, "sun": Color(1.0, 0.78, 0.6), "sun_energy": 0.95},
-	"citadel": {"sky_top": Color(0.08, 0.05, 0.12), "horizon": Color(0.45, 0.15, 0.3),
-			"sky_bottom": Color(0.06, 0.04, 0.08),
-		"ambient": Color(0.55, 0.48, 0.66), "ambient_energy": 0.65, "sun": Color(0.9, 0.75, 0.9), "sun_energy": 0.85},
-}
+## Résistance des généraux et des boss, quelle que soit la vague où ils arrivent.
+const CHIEF_GROWTH := 1.8
 
 ## Affiche l'écran titre au lancement (désactivé par les tests automatiques).
 var show_intro := true
@@ -107,6 +79,13 @@ var blocked := {}
 
 ## Petits détails de décor par case, retirés quand on y construit une tour.
 var tile_decor := {}
+
+## Relief et sol du niveau (decor/terrain.gd), mares creusées par les scènes du décor,
+## sols foulés [centre, rayon, force] et brins d'herbe de chaque case.
+var terrain
+var ponds: Array = []
+var trodden: Array = []
+var grass := {}
 var towers := {}
 var enemies: Array = []
 
@@ -135,20 +114,20 @@ var sfx
 var debris
 var villagers
 
+## Case visée et portée, tracées au sol (voir reperes.gd).
+var reperes
+
 var _spawn_queue: Array = []
 var _wave_time := 0.0
 var _bounty_rest := 0.0
 var _env: Environment
 var _sun: DirectionalLight3D
+var _fill: DirectionalLight3D
 var _world: Node3D
 var _ambients: Node3D
 var _units: Node3D
 var _fx: Node3D
-var _cursor: MeshInstance3D
-var _range_disc: MeshInstance3D
-var _range_ring: MeshInstance3D
 var _spinners: Array = []
-var _hint: MeshInstance3D
 
 ## Aperçu translucide de la tour à construire, sous le curseur.
 var _ghost: Node3D
@@ -158,7 +137,6 @@ var _ghost_ok := true
 ## Pour les succès : tours construites pendant la partie, et leurs types.
 var _built_count := 0
 var _kinds_built := {}
-var _hint_t := 0.0
 
 
 func _ready() -> void:
@@ -194,9 +172,10 @@ func build_world() -> void:
 		if old:
 			remove_child(old)
 			old.queue_free()
-	for d in [path_tiles, path_links, water, blocked, tile_decor]:
+	for d in [path_tiles, path_links, water, blocked, tile_decor, grass]:
 		d.clear()
 	lanes.clear()
+	trodden.clear()
 	_spinners.clear()
 	_world = Node3D.new()
 	_world.name = "World"
@@ -216,54 +195,72 @@ func _add_villagers() -> void:
 	villagers.setup(self)
 
 
-## Ciel et lumière du paysage.
+## Ciel, soleil et teintes du paysage.
 func apply_mood() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	var mood: Dictionary = MOODS.get(level["theme"], MOODS["forest"])
-	sky_mat.sky_top_color = mood["sky_top"]
-	sky_mat.sky_horizon_color = mood["horizon"]
-	sky_mat.ground_horizon_color = mood["horizon"]
-	sky_mat.ground_bottom_color = mood["sky_bottom"]
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	_env.sky = sky
-	_env.ambient_light_color = mood["ambient"]
-	_env.ambient_light_energy = mood["ambient_energy"]
-	_sun.light_energy = mood["sun_energy"]
-	_sun.light_color = mood["sun"]
+	Paysages.eclairer(level["theme"], _env, _sun, _fill)
 
 
 func _setup_scene() -> void:
 	var env := Environment.new()
 	_env = env
 	env.background_mode = Environment.BG_SKY
-	# Lumière ambiante neutre et tonemap linéaire : on garde les couleurs d'origine des modèles.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 6.0
+	env.ssao_enabled = true
+	env.ssao_radius = 0.55
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.4
+	env.ssao_light_affect = 0.15
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.1
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -38, 0)
-	# Pas d'ombres temps réel (grain sur certaines cartes graphiques) :
-	# tours et ennemis ont une ombre "pastille" nette à la place.
-	sun.shadow_enabled = false
-	add_child(sun)
-	_sun = sun
+	_sun = DirectionalLight3D.new()
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_sun.directional_shadow_max_distance = 34.0
+	# Le rendu de secours (OpenGL) a des ombres moins précises : il les décolle un peu plus du sol.
+	var secours := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	_sun.shadow_bias = 0.08 if secours else 0.03
+	_sun.shadow_normal_bias = 2.4 if secours else 1.2
+	_sun.shadow_blur = 1.0
+	add_child(_sun)
+	# Lumière douce à l'opposé du soleil : les faces à l'ombre gardent du relief.
+	_fill = DirectionalLight3D.new()
+	_fill.shadow_enabled = false
+	_fill.light_specular = 0.0
+	_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(_fill)
 	apply_mood()
+	var qualite := Qualite.new()
+	add_child(qualite)
+	qualite.setup(env)
+	qualite.allege.connect(func() -> void:
+		hud.flash("Graphismes allégés pour un jeu plus fluide (réglage dans la pause)."))
 
 	camera = Camera3D.new()
 	camera.fov = 34.0
-	# Vue de trois quarts assez plongeante : les tours ne masquent pas le chemin.
-	var target := Vector3(COLS / 2.0, 0.0, ROWS / 2.0 + 0.4)
-	var pitch := deg_to_rad(58.0)
-	var dist := 21.0
 	add_child(camera)
-	camera.look_at_from_position(target + Vector3(0, sin(pitch) * dist, cos(pitch) * dist), target)
-	# Décale l'image vers la gauche pour laisser la place au panneau de droite.
-	camera.h_offset = 1.55
+	frame_camera()
+	camera.near = 4.0
+	camera.far = 60.0
 	camera.current = true
+
+
+## Vue de trois quarts assez plongeante : les tours ne masquent pas le chemin. En jeu, toute la carte
+## tient entre les bandes du haut et du bas (battle_hud.gd : TOP et BOTTOM) ; l'éditeur la décale à
+## gauche de son panneau.
+func frame_camera() -> void:
+	var dist := 21.0 if editing else 18.2
+	var pitch := deg_to_rad(58.0)
+	var target := Vector3(COLS / 2.0, 0.0, 5.9 if editing else 6.9)
+	camera.look_at_from_position(target + Vector3(0, sin(pitch), cos(pitch)) * dist, target)
+	camera.h_offset = 1.55 if editing else 0.0
 
 
 # --- Conversions -------------------------------------------------------------
@@ -290,6 +287,8 @@ func can_build(t: Vector2i) -> bool:
 
 func add_spinner(node: Node3D, axis: Vector3, speed: float) -> void:
 	_spinners.append([node, axis, speed])
+	# Groupe des nœuds animés, que MapBuilder ne doit pas figer dans un MultiMesh.
+	node.add_to_group("tournants")
 
 
 ## Charge d'avance les modèles et animations des ennemis du niveau (en en construisant
@@ -299,21 +298,21 @@ func _preload_enemies() -> void:
 	var kinds := {}
 	for wave in level["waves"]:
 		for group in wave:
-			var d: Dictionary = GameData.ENEMIES[group["type"]]
 			kinds[group["type"]] = true
-			if d.has("raise"):
-				kinds[d["raise"]["kind"]] = true
-			for follower in d.get("spawn_on_death", {}):
+			for follower in GameData.Bestiary.followers(group["type"]):
 				kinds[follower] = true
+				# La tour de Vorgrim libère Vorgrim, qui a lui aussi ses renforts.
+				for other in GameData.Bestiary.followers(follower):
+					kinds[other] = true
 	for kind in kinds:
 		var e = EnemyScript.new()
 		e.setup(kind, 1.0, lanes[0], self)
 		e.free()
 
 
-## Nœuds du décor animés par add_spinner (à ne pas figer dans un MultiMesh).
-func spinner_nodes() -> Array:
-	return _spinners.map(func(entry: Array): return entry[0])
+## Paysage sans arbres vivants : souches, rochers et cristaux.
+func is_barren() -> bool:
+	return level["theme"] in MapBuilder.BARREN
 
 
 # --- Carte -----------------------------------------------------------------
@@ -394,72 +393,34 @@ func spawn_tile(entry: Vector2i) -> Vector2i:
 
 
 func _build_indicators() -> void:
-	_cursor = Kit.box(self, Vector3(0.96, 0.03, 0.96), Vector3.ZERO, Color(1, 1, 1, 0.35))
-	_range_disc = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 1.0
-	disc.bottom_radius = 1.0
-	disc.height = 0.02
-	disc.radial_segments = 48
-	_range_disc.mesh = disc
-	_range_disc.material_override = Kit.mat(Color(1, 1, 0.8, 0.13))
-	_range_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_range_disc)
-	_range_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.97
-	ring.outer_radius = 1.0
-	ring.rings = 48
-	ring.ring_segments = 4
-	_range_ring.mesh = ring
-	_range_ring.material_override = Kit.mat(Color(1, 1, 0.8, 0.8))
-	_range_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_range_ring)
+	reperes = Reperes.new()
+	reperes.position.y = GROUND_Y
+	add_child(reperes)
 	_update_indicators()
-
-
-func _show_range(center: Vector3, r_world: float) -> void:
-	var r := r_world / TILE
-	_range_disc.visible = true
-	_range_ring.visible = true
-	_range_disc.position = center + Vector3(0, 0.03, 0)
-	_range_disc.scale = Vector3(r, 1, r)
-	_range_ring.position = center + Vector3(0, 0.04, 0)
-	_range_ring.scale = Vector3(r, 1, r)
 
 
 ## Repère clignotant sur une case (tutoriel). Une case hors carte le cache.
 func set_hint_tile(t: Vector2i) -> void:
-	if _hint == null:
-		_hint = Kit.box(self, Vector3(0.9, 0.04, 0.9), Vector3.ZERO, Color(1.0, 0.85, 0.2, 0.55))
-		_hint.material_override = _hint.material_override.duplicate()
-	_hint.visible = in_map(t)
-	_hint.position = tile_3d(t, GROUND_Y + 0.03)
+	reperes.conseiller(tile_3d(t), in_map(t))
 
 
 func _update_indicators() -> void:
-	if _cursor == null:
+	if reperes == null:
 		return
-	_range_disc.visible = false
-	_range_ring.visible = false
-	_cursor.visible = false
+	reperes.cacher()
 	if game_over or editing:
 		return
 	_update_ghost()
 	if is_instance_valid(selected_tower):
-		_cursor.visible = true
-		_cursor.position = tile_3d(selected_tower.tile, GROUND_Y + 0.02)
-		_cursor.material_override = Kit.mat(Color(1, 0.85, 0.3, 0.45))
-		_show_range(tile_3d(selected_tower.tile), selected_tower.stats()["range"])
+		reperes.viser(tile_3d(selected_tower.tile), Color(1.0, 0.82, 0.32))
+		reperes.portee(tile_3d(selected_tower.tile), selected_tower.stats()["range"] / TILE)
 	elif in_map(hover_tile):
-		_cursor.visible = true
-		_cursor.position = tile_3d(hover_tile, GROUND_Y + 0.02)
 		if build_kind != "":
 			var ok := can_build(hover_tile) and gold >= Skills.cost(build_kind)
-			_cursor.material_override = Kit.mat(Color(0.3, 1.0, 0.3, 0.45) if ok else Color(1.0, 0.25, 0.2, 0.45))
-			_show_range(tile_3d(hover_tile), Skills.stats(build_kind, 0)["range"])
+			reperes.viser(tile_3d(hover_tile), Color(0.55, 1.0, 0.45) if ok else Color(1.0, 0.32, 0.24))
+			reperes.portee(tile_3d(hover_tile), Skills.stats(build_kind, 0)["range"] / TILE)
 		else:
-			_cursor.material_override = Kit.mat(Color(1, 1, 1, 0.25))
+			reperes.viser(tile_3d(hover_tile), Color(1, 1, 1, 0.7))
 
 
 ## Aperçu de la tour pendant le placement : le vrai modèle, translucide,
@@ -482,29 +443,9 @@ func _update_ghost() -> void:
 	var ok := can_build(hover_tile) and gold >= Skills.cost(build_kind)
 	if ok != _ghost_ok:
 		_ghost_ok = ok
-		_tint_ghost(_ghost, Color(0.75, 1.0, 0.75, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55))
+		Models.fantome(_ghost, Color(0.75, 1.0, 0.75, 0.6) if ok else Color(1.0, 0.45, 0.4, 0.55))
 	_ghost.position = tile_3d(hover_tile)
 	_ghost.visible = true
-
-
-func _tint_ghost(node: Node, tint: Color) -> void:
-	for c in node.get_children():
-		_tint_ghost(c, tint)
-	var mi := node as MeshInstance3D
-	if mi == null or mi.mesh == null:
-		return
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in mi.mesh.get_surface_count():
-		var meta := "ghost_base_%d" % i
-		var base: Material = mi.get_meta(meta) if mi.has_meta(meta) else mi.get_active_material(i)
-		mi.set_meta(meta, base)
-		var m := base.duplicate() as BaseMaterial3D
-		if m == null:
-			continue
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = m.albedo_color * tint
-		mi.set_surface_override_material(i, m)
-	mi.material_override = null
 
 
 # --- Tours -------------------------------------------------------------------
@@ -551,6 +492,7 @@ func try_build(t: Vector2i, kind: String) -> bool:
 	for n in tile_decor.get(t, []):
 		n.queue_free()
 	tile_decor.erase(t)
+	Vegetation.faucher(grass, t)
 	var tw = TowerScript.new()
 	tw.setup(kind, self, t)
 	_units.add_child(tw)
@@ -586,7 +528,7 @@ func upgrade_selected() -> void:
 	gold -= cost
 	tw.upgrade(cost)
 	spawn_effect("build", tile_center(tw.tile))
-	Efx.play(_fx, "amelioration", tile_3d(tw.tile), 0.9)
+	Efx.play(_fx, "amelioration", tile_3d(tw.tile))
 	_notify(Achievements.add("upgrades") + (Achievements.add("max_level") if not tw.can_upgrade() else []))
 	_update_indicators()
 	state_changed.emit()
@@ -649,7 +591,8 @@ func start_next_wave() -> void:
 	for group in level["waves"][wave_index]:
 		for i in int(group["count"]):
 			_spawn_queue.append({"time": group["delay"] + i * group["interval"], "type": group["type"],
-					"lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0))})
+					"lane": int(group.get("lane", 0)), "hp": float(group.get("hp", 1.0)),
+					"shade": bool(group.get("shade", false))})
 	_spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
 	_wave_time = 0.0
 	wave_index += 1
@@ -665,9 +608,6 @@ func _process(delta: float) -> void:
 	_update_hover()
 	if editing:
 		return
-	if _hint and _hint.visible:
-		_hint_t += delta
-		(_hint.material_override as StandardMaterial3D).albedo_color.a = 0.25 + 0.4 * absf(sin(_hint_t * 4.0))
 	if not wave_running:
 		if can_start_wave() and auto_waves_active():
 			# En secondes réelles : la vitesse x2 ou x3 accélère les combats, pas la préparation.
@@ -678,18 +618,18 @@ func _process(delta: float) -> void:
 	_wave_time += delta
 	while not _spawn_queue.is_empty() and _spawn_queue[0]["time"] <= _wave_time:
 		var next: Dictionary = _spawn_queue.pop_front()
-		_spawn_enemy(next["type"], next["lane"], next["hp"])
+		_spawn_enemy(next["type"], next["lane"], next["hp"], next["shade"])
 	if _spawn_queue.is_empty() and enemies.is_empty():
 		_end_wave()
 
 
-func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0):
+func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0, shade := false):
 	var e = EnemyScript.new()
-	# La résistance gagnée à chaque vague plafonne à la 9e vague.
-	var hp_mult: float = (1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)) * level["hp_mult"]
-	if kind == "warlord":
-		hp_mult = 1.8 * level["hp_mult"]
-	e.setup(kind, hp_mult * hp_scale, lanes[lane % lanes.size()], self)
+	# La résistance gagnée à chaque vague plafonne à la 9e vague. Celle d'un chef n'en dépend pas.
+	var growth := 1.0 + GameData.HP_GROWTH_PER_WAVE * mini(wave_index - 1, 8)
+	if GameData.Bestiary.is_chief(kind):
+		growth = CHIEF_GROWTH
+	e.setup(kind, growth * level["hp_mult"] * hp_scale, lanes[lane % lanes.size()], self, shade)
 	e.died.connect(_on_enemy_died)
 	e.reached_end.connect(_on_enemy_escaped)
 	_units.add_child(e)
@@ -698,12 +638,27 @@ func _spawn_enemy(kind: String, lane := 0, hp_scale := 1.0):
 
 
 ## Ennemi qui apparaît là où se trouve un autre : morts relevés par un nécromancien,
-## soldats qui sortent d'une tour de siège détruite.
-func spawn_follower(kind: String, source, back := 0.0) -> void:
+## soldats qui sortent d'une tour de siège détruite, renforts d'un chef.
+func spawn_follower(kind: String, source, back := 0.0):
 	if game_over:
-		return
-	var e = _spawn_enemy(kind, 0, 0.7)
+		return null
+	var e = _spawn_enemy(kind, 0, 1.0 if GameData.Bestiary.is_chief(kind) else 0.7)
 	e.follow(source, back)
+	return e
+
+
+## Chefs en vie, du plus avancé au moins avancé sur la carte.
+func chiefs() -> Array:
+	var out := enemies.filter(func(e) -> bool: return is_instance_valid(e) and e.chief != "")
+	out.sort_custom(func(a, b) -> bool: return a.progress > b.progress)
+	return out
+
+
+## Un chef dérobe de l'or.
+func lose_gold(amount: int, from: Vector2) -> void:
+	gold -= amount
+	spawn_effect("theft", from, amount)
+	state_changed.emit()
 
 
 func _end_wave() -> void:
@@ -725,8 +680,11 @@ func _on_enemy_died(e) -> void:
 	_bounty_rest += e.reward * level.get("bounty", 1.0)
 	var pay := int(_bounty_rest + 0.001)
 	_bounty_rest -= pay
-	gold += pay
-	_notify(Achievements.add("kills") + Achievements.add("kills_" + e.kind) + Achievements.add("gold", pay))
+	var returned: int = e.stolen_gold()
+	if returned > 0:
+		hud.flash("%s rend les %d pièces d'or volées." % [e.display_name(), returned])
+	gold += pay + returned
+	_notify(Achievements.enemy_killed(e.kind) + Achievements.add("gold", pay))
 	if pay > 0:
 		spawn_effect("coin", e.wpos, pay)
 	state_changed.emit()
@@ -818,7 +776,7 @@ func find_target(tw, radius: float):
 				score += 1.0e6
 		elif tw.target_mode == "weak":
 			score = -e.hp
-		if tw.kind == "poison" and e.is_poisoned():
+		if tw.kind == "poison" and (e.is_poisoned() or not e.can_be_poisoned()):
 			score -= 1.0e7
 		if best == null or score > best_score or (score == best_score and e.progress > best.progress):
 			best_score = score
@@ -847,7 +805,7 @@ func spawn_bolt(points: Array) -> void:
 	fx.main = self
 	_fx.add_child(fx)
 	# La foudre tombe sur la cible visée ; les rebonds gardent le seul éclair.
-	Efx.play(_fx, "eclair", points[1] - Vector3(0, 0.3, 0), 0.17)
+	Efx.play(_fx, "eclair", points[1] - Vector3(0, 0.3, 0))
 
 
 func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float,
@@ -866,6 +824,12 @@ func add_ambient(kind: String, pos: Vector3) -> void:
 	a.setup(kind)
 
 
+## Personnage de décor qui répète le même geste (moissonneur, archer à l'entraînement…).
+func add_figurant(modele: String, pos: Vector3, rot_y: float, geste: String, taille := 1.15) -> void:
+	if DisplayServer.get_name() != "headless":
+		Figurine.creer(_ambients, modele, pos, rot_y, taille).jouer(geste, geste)
+
+
 func ambients() -> Node3D:
 	return _ambients
 
@@ -882,9 +846,34 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 	fx.main = self
 	_fx.add_child(fx)
 	fx.position = to_3d(world_pos, GROUND_Y)
-	if kind == "blast":
+	if kind == "blast" or kind == "boulet":
 		debris.stones(fx.position)
-		Efx.play(_fx, "impact", fx.position + Vector3(0, 0.15, 0), 0.3)
+	if kind == "boulet":
+		Efx.play(_fx, "impact", fx.position)
+
+
+## Cercle qui s'élargit autour d'un chef quand il use d'un pouvoir ("radius" en unités du jeu).
+func spawn_power(world_pos: Vector2, color: Color, radius: float) -> void:
+	var fx = EffectScript.new()
+	fx.kind = "power"
+	fx.tint = color
+	fx.value = int(radius)
+	fx.main = self
+	_fx.add_child(fx)
+	fx.position = to_3d(world_pos, GROUND_Y)
+
+
+## Une tour vient d'être bloquée par un chef.
+func tower_blocked(tower) -> void:
+	if tower == selected_tower:
+		state_changed.emit()
+
+
+## Rocher lancé sur une tour, qui reste sous les gravats pendant "time" secondes.
+func throw_rock(from, tower, time: float) -> void:
+	var rock = ProjectileScript.new()
+	_fx.add_child(rock)
+	rock.throw_at_tower(self, from.position + Vector3(0, 1.1, 0), tower, time)
 
 
 # --- Entrées -----------------------------------------------------------------

@@ -4,11 +4,18 @@ config_version=5
 
 [application]
 
+boot_splash/bg_color=Color(0.022, 0.036, 0.048, 1)
+boot_splash/stretch_mode=4
+boot_splash/image="res://assets/ui/ouverture.png"
 config/name="The Return of the Dark Age"
 config/description="Tower defense médiéval original."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.8", "GL Compatibility")
+config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+Sortie="*res://scripts/sortie.gd"
 
 [display]
 
@@ -32,7 +39,46 @@ color_space=0
 [rendering]
 
 anti_aliasing/quality/msaa_3d=2
-
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.45, 0.62, 0.85, 1)
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.web="gl_compatibility"
+textures/canvas_textures/default_texture_filter=2
+textures/default_filters/anisotropic_filtering_level=3
+
+[shader_globals]
+
+climat_neige={
+"type": "float",
+"value": 0.0
+}
+climat_vent={
+"type": "float",
+"value": 1.0
+}
+climat_feuilles_a={
+"type": "color",
+"value": Color(0.2, 0.32, 0.07, 1)
+}
+climat_feuilles_b={
+"type": "color",
+"value": Color(0.42, 0.5, 0.12, 1)
+}
+climat_feuilles_c={
+"type": "color",
+"value": Color(0.5, 0.5, 0.12, 0)
+}
+climat_sapin={
+"type": "color",
+"value": Color(0.12, 0.24, 0.12, 1)
+}
+climat_herbe_a={
+"type": "color",
+"value": Color(0.2, 0.27, 0.08, 1)
+}
+climat_herbe_b={
+"type": "color",
+"value": Color(0.42, 0.48, 0.17, 1)
+}

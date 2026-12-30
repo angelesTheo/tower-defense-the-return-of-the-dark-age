@@ -1,6 +1,11 @@
-## Données d'équilibrage du jeu : tours, ennemis et vagues.
-## Tout est réuni ici pour pouvoir ajuster la difficulté sans toucher au code.
+## Données d'équilibrage du jeu : tours et règles générales.
+## Tout est réuni ici et dans bestiary.gd pour pouvoir ajuster la difficulté sans toucher au code.
 extends RefCounted
+
+const Bestiary := preload("res://scripts/bestiary.gd")
+
+## Les ennemis sont décrits dans bestiary.gd.
+const ENEMIES := Bestiary.ENEMIES
 
 const TILE := 40
 const START_GOLD := 235
@@ -126,47 +131,5 @@ const TOWERS := {
 
 ## Spectres : ne subissent que ETHEREAL_FACTOR des dégâts non magiques (poison compris).
 const ETHEREAL_FACTOR := 0.25
-
-## Noms au pluriel, pour annoncer la prochaine vague.
-const ENEMY_PLURALS := {"peasant": "Pillards", "soldier": "Hommes d'armes", "rider": "Éclaireurs",
-	"knight": "Chevaliers noirs", "ram": "Béliers", "warlord": "Seigneurs des Ténèbres", "spectre": "Spectres",
-	"siege_tower": "Tours de siège", "necromancer": "Nécromanciens", "champion": "Champions"}
-
-## Point fort de chaque ennemi redoutable, du plus au moins urgent : le bandeau de la prochaine
-## vague n'affiche que le premier. Comme sur l'écran de défaite (defeat_tips.gd), la tour à
-## construire n'est jamais nommée : au joueur de trouver sa stratégie.
-const WAVE_HINTS := [["warlord", "le Seigneur est blindé, mais lent."],
-	["spectre", "les spectres ne craignent ni le fer, ni les flèches, ni le poison."],
-	["champion", "l'armure des champions arrête presque tout."],
-	["siege_tower", "une tour de siège libère ses soldats en tombant."],
-	["necromancer", "les nécromanciens relèvent les morts autour d'eux."],
-	["ram", "un bélier encaisse très longtemps."],
-	["knight", "l'armure des chevaliers noirs use les petits coups."],
-	["rider", "les éclaireurs ne restent qu'un instant à portée."]]
-
-## "lives" = vies perdues si l'ennemi atteint le château.
-const ENEMIES := {
-	"peasant": {"name": "Pillard", "hp": 28.0, "speed": 68.0, "armor": 0.0, "reward": 4, "lives": 1, "radius": 9.0},
-	"soldier": {"name": "Homme d'armes", "hp": 60.0, "speed": 52.0, "armor": 1.0, "reward": 6, "lives": 1,
-			"radius": 10.0},
-	"rider": {"name": "Éclaireur", "hp": 55.0, "speed": 100.0, "armor": 1.0, "reward": 8, "lives": 2, "radius": 11.0},
-	"knight": {"name": "Chevalier noir", "hp": 170.0, "speed": 38.0, "armor": 7.0, "reward": 14, "lives": 2,
-			"radius": 12.0},
-	"ram": {"name": "Bélier", "hp": 650.0, "speed": 26.0, "armor": 10.0, "reward": 45, "lives": 5, "radius": 16.0},
-	"warlord": {"name": "Seigneur des Ténèbres", "hp": 1500.0, "speed": 28.0, "armor": 9.0, "reward": 150, "lives": 10,
-			"radius": 18.0},
-	# Chapitre 4 : spectres, que seule la magie blesse vraiment.
-	"spectre": {"name": "Spectre", "hp": 90.0, "speed": 60.0, "armor": 0.0, "reward": 10, "lives": 2, "radius": 10.0,
-			"ethereal": true},
-	# Chapitre 5 : tours de siège, énormes ; libèrent des hommes d'armes en tombant.
-	"siege_tower": {"name": "Tour de siège", "hp": 1300.0, "speed": 18.0, "armor": 12.0, "reward": 70, "lives": 6,
-			"radius": 18.0, "spawn_on_death": {"soldier": 4}},
-	# Chapitre 6 : nécromanciens, qui relèvent les morts autour d'eux.
-	"necromancer": {"name": "Nécromancien", "hp": 210.0, "speed": 30.0, "armor": 3.0, "reward": 22, "lives": 3,
-			"radius": 11.0, "raise": {"every": 4.0, "count": 2, "kind": "peasant"}},
-	# Chapitre 7 : champions en armure lourde.
-	"champion": {"name": "Champion", "hp": 380.0, "speed": 36.0, "armor": 18.0, "reward": 24, "lives": 3,
-			"radius": 13.0},
-}
 
 ## Les vagues, chemins et châteaux de chaque niveau sont définis dans levels.gd.

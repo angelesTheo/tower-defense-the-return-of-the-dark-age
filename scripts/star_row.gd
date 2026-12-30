@@ -3,8 +3,8 @@
 extends Control
 
 const GOLD := Color(1.0, 0.8, 0.25)
-const EMPTY := Color(0.3, 0.25, 0.2, 0.9)
-const EDGE := Color(0.25, 0.12, 0.03)
+const EMPTY := Color(0.2, 0.235, 0.26, 0.95)
+const EDGE := Color(0.05, 0.06, 0.07)
 
 var filled := 0
 var total := 3

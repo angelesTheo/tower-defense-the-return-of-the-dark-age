@@ -6,7 +6,10 @@ const GameData := preload("res://scripts/game_data.gd")
 const Levels := preload("res://scripts/levels.gd")
 const UiSkin := preload("res://scripts/ui_skin.gd")
 
-const GREY := Color(0.85, 0.8, 0.72)
+const GREY := UiSkin.SOFT
+
+## Titres de la liste des ennemis (voir Bestiary.ENEMIES, "chief").
+const RANKS := {"general": "Généraux", "boss": "Boss"}
 
 var _editor
 var _hud
@@ -25,7 +28,7 @@ func setup(editor, hud) -> void:
 	visible = false
 	position = Vector2(40, 40)
 	size = Vector2(960, 640)
-	add_theme_stylebox_override("panel", UiSkin.frame("027", Color(0.11, 0.08, 0.07, 0.97), UiSkin.GOLD, 24.0))
+	add_theme_stylebox_override("panel", UiSkin.frame("card", Color(UiSkin.SLATE, 0.98), UiSkin.EDGE_LIGHT, 24.0))
 
 
 func toggle(which: String) -> void:
@@ -160,10 +163,7 @@ func _build_wave(right: VBoxContainer, wave: Array) -> void:
 ## Un groupe : type d'ennemi, nombre et route suivie.
 func _build_group(parent: Control, wave: Array, i: int) -> void:
 	var row := _row(parent)
-	var kinds := GameData.ENEMIES.keys()
-	var kind := _choice(row, kinds.map(func(k): return GameData.ENEMIES[k]["name"]), kinds.find(wave[i][0]),
-			func(k: int) -> void: _set_group(i, 0, kinds[k]))
-	kind.custom_minimum_size = Vector2(230, 34)
+	_foe_choice(row, wave[i][0], func(kind: String) -> void: _set_group(i, 0, kind))
 	_number(row, wave[i][1], 1, CustomLevels.MAX_COUNT, 1, func(v: float) -> void: _set_group(i, 1, int(v)))
 	var n_lanes: int = _editor.level["lanes"].size()
 	if n_lanes > 1:
@@ -172,13 +172,31 @@ func _build_group(parent: Control, wave: Array, i: int) -> void:
 	_button(row, "Retirer", _remove_group.bind(i), 80)
 
 
+## Tous les ennemis du jeu : les troupes, puis les généraux et les boss.
+func _foe_choice(parent: Control, chosen: String, action: Callable) -> void:
+	var o := _choice(parent, [], -1, Callable())
+	var rank := ""
+	for kind: String in GameData.ENEMIES:
+		var chief: String = GameData.ENEMIES[kind].get("chief", "")
+		if chief != rank:
+			rank = chief
+			o.add_separator(RANKS[rank])
+		o.add_item(GameData.ENEMIES[kind]["name"])
+		o.set_item_metadata(-1, kind)
+		if kind == chosen:
+			o.select(o.item_count - 1)
+	o.item_selected.connect(func(k: int) -> void: action.call(o.get_item_metadata(k)))
+	o.custom_minimum_size = Vector2(270, 34)
+
+
 func _choice(parent: Control, names: Array, selected: int, action: Callable) -> OptionButton:
 	var o := OptionButton.new()
 	o.focus_mode = Control.FOCUS_NONE
 	for n in names:
 		o.add_item(n)
 	o.select(selected)
-	o.item_selected.connect(action)
+	if action.is_valid():
+		o.item_selected.connect(action)
 	parent.add_child(o)
 	return o
 
@@ -252,7 +270,8 @@ func _build_settings(vb: VBoxContainer) -> void:
 		field.text_changed.connect(_editor.set_text.bind(entry[0]))
 		row.add_child(field)
 	for entry in [["gold", "Or de départ", 5, ""], ["lives", "Vies du château", 1, ""],
-			["hp", "Résistance des ennemis", 1, "%   (campagne : de 136 % au niveau 1 à 733 % au niveau 100)"]]:
+			["hp", "Résistance des ennemis", 1, "%%   (campagne : de %d %% au niveau 1 à %d %% au niveau 100)" % [
+					roundi(Levels.HP_SCALE[0] * 100.0), roundi(Levels.HP_SCALE[-1] * 100.0)]]]:
 		var row := _row(vb)
 		_text(row, entry[1], 220)
 		var limits: Array = CustomLevels.LIMITS[entry[0]]

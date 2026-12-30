@@ -6,6 +6,7 @@ extends RefCounted
 
 const GameData := preload("res://scripts/game_data.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const Casting := preload("res://scripts/casting.gd")
 
 const LEVELS_PER_CHAPTER := 10
 const SAVE_PATH := "user://progression.cfg"
@@ -82,7 +83,7 @@ const STORIES := [
 	["Le moulin de la Saule", "Le meunier signale des silhouettes dans la brume, le long de la rivière. Protégez le moulin : il nourrit toute la vallée."],
 	["Le gué des Corbeaux", "Les éclaireurs à capuche rouge traversent le gué à toute allure. Ils sont rapides : postez vos archers tôt."],
 	["Le village de Fougères", "Les villageois se sont réfugiés derrière la palissade. Les hommes d'armes squelettes arrivent en rangs serrés."],
-	["La clairière des Pierres", "Au centre de la forêt, un cercle de pierres anciennes. Malgrave y puise sa magie. Repoussez ses gardes."],
+	["La clairière des Pierres", "Au centre de la forêt, un cercle de pierres anciennes. Malgrave y puise sa magie, et Grimoald en garde les runes. Repoussez-le."],
 	["Les premiers chevaliers", "Pour la première fois, des chevaliers en armure noire marchent avec les squelettes. Leurs armures arrêtent les flèches : pensez à l'alchimiste."],
 	["Le pont de bois", "Le seul pont vers l'est doit tenir. Si l'ennemi le franchit, les renforts du roi seront coupés de vous."],
 	["L'abbaye de Saint-Fiacre", "Les moines ont sonné les cloches toute la nuit. Un bélier de siège approche de leurs portes."],
@@ -93,7 +94,7 @@ const STORIES := [
 	["Le château de Rousseval", "Le vieux baron de Rousseval vous ouvre ses portes. En échange, il vous demande de défendre ses terres."],
 	["Les vergers brûlés", "Les vergers de pommiers fument encore. Des éclaireurs y pillent les dernières récoltes."],
 	["La foire de Mirecourt", "La ville marchande a fermé ses portes. Les chevaliers noirs veulent prendre son or pour payer leur guerre."],
-	["Le col du Faucon", "Un passage étroit entre deux collines. L'ennemi doit s'y engager en file : c'est l'endroit idéal pour une catapulte."],
+	["Le col du Faucon", "Un passage étroit entre deux collines. L'ennemi doit s'y engager en file, derrière Roderic le Faucon et ses éclaireurs."],
 	["Les béliers de Vorn", "Le maître de siège Vorn a construit de nouveaux béliers. Ils sont lents mais énormes : ralentissez-les avec les piquiers."],
 	["Le monastère rouge", "Les moines guerriers du monastère rouge se joignent à vous, mais les morts sont plus nombreux que jamais."],
 	["La vallée des Vents", "Le vent emporte les feuilles et les cris des morts. Trois armées convergent vers la vallée."],
@@ -104,7 +105,7 @@ const STORIES := [
 	["Les ruines d'Ostrel", "Une ancienne cité engloutie par les ténèbres. Ses morts se relèvent pour défendre leur maître."],
 	["Le lac de suie", "Une eau noire et immobile. Les squelettes en sortent par centaines, encore ruisselants."],
 	["La forge des Ombres", "C'est ici que sont forgées les armures des chevaliers noirs. Détruisez la forge en tenant la position."],
-	["Le cimetière des rois", "Les anciens rois oubliés reposent ici. Le Seigneur des Ténèbres a réveillé leur garde personnelle."],
+	["Le cimetière des rois", "Les anciens rois oubliés reposent ici. Le Seigneur des Ténèbres a réveillé leur garde personnelle, et Aldemar, son capitaine."],
 	["Le pont d'os", "Un pont fait d'ossements traverse un gouffre sans fond. L'ennemi ne doit pas atteindre l'autre rive."],
 	["Les cristaux maudits", "Des cristaux violets nourrissent l'armée des morts. Chaque vague est plus forte que la précédente."],
 	["L'éclipse", "Le soleil disparaît derrière la lune. Pendant l'éclipse, les morts ne craignent plus rien."],
@@ -115,7 +116,7 @@ const STORIES := [
 	["Le village sur pilotis", "Les pêcheurs de Morteval vivent sur des maisons de bois plantées dans la vase. Les pillards arrivent par les passerelles."],
 	["Les feux follets", "Des silhouettes pâles glissent au-dessus de l'eau. Flèches et lames les traversent sans les blesser. La vieille mage Iselde propose son aide."],
 	["La tour d'Iselde", "Iselde vous confie sa tour de cristal. Les spectres en ont fait leur cible : tenez-la à tout prix."],
-	["Le gué des Noyés", "On dit que le gué des Noyés rend ses morts. Ce soir, ils sortent de l'eau par dizaines."],
+	["Le gué des Noyés", "On dit que le gué des Noyés rend ses morts. Ce soir, le Passeur les conduit par dizaines sur votre rive."],
 	["La chaussée de pierre", "Une ancienne chaussée traverse le marais. C'est la seule route sûre, et l'ennemi la veut aussi."],
 	["L'île aux Saules", "Sur l'île aux Saules, les chevaliers noirs ont dressé un camp. Les spectres les guident dans la brume."],
 	["Le moulin englouti", "Un moulin à moitié noyé garde la dernière digue du marais. Si elle cède, toute la vallée sera inondée."],
@@ -126,7 +127,7 @@ const STORIES := [
 	["Le refuge des bergers", "Les bergers des cols vous offrent un abri. En échange, défendez leurs troupeaux contre les pillards gelés."],
 	["Les forteresses roulantes", "Vorgrim fait avancer d'immenses tours de siège sur la glace. Les nains de Pierrefroide vous livrent leur première bombarde."],
 	["La forge de Pierrefroide", "Les forges naines tournent jour et nuit pour fondre vos canons. Protégez-les des tours de siège."],
-	["Le pont de glace", "Un pont de glace enjambe le gouffre. S'il tient sous le poids des tours de siège, elles passeront."],
+	["Le pont de glace", "Un pont de glace enjambe le gouffre. S'il tient sous le poids des tours de siège, Skarn, le seigneur du gel, passera avec elles."],
 	["Le col du Loup", "Le col est si étroit que deux hommes n'y passent pas de front. Un piège parfait… pour l'un des deux camps."],
 	["L'avalanche", "Une avalanche a coupé la route principale. L'ennemi contourne par les sentiers de chèvres."],
 	["Le monastère des Neiges", "Les moines du monastère des Neiges sonnent le cor : une armée entière gravit la montagne."],
@@ -137,7 +138,7 @@ const STORIES := [
 	["Le port de Sel", "Le port de Sel est la dernière ville libre de la côte. Ses marins se joignent à vous."],
 	["Les morts de la marée", "Sur les plages, des nécromanciens relèvent les noyés. Les charpentiers du port montent un trébuchet pour les frapper de loin."],
 	["Le phare de Brisemer", "Si le phare s'éteint, les navires du roi s'écraseront sur les récifs. Gardez sa flamme allumée."],
-	["La crique des contrebandiers", "Les contrebandiers connaissent un passage secret dans les falaises. L'ennemi aussi, désormais."],
+	["La crique des contrebandiers", "Morgane la contrebandière connaît un passage secret dans les falaises. Elle l'a vendu à l'ennemi, et vient chercher votre or."],
 	["Les chantiers navals", "L'ennemi veut brûler les chantiers où l'on construit la flotte royale. Ne le laissez pas approcher."],
 	["Le cimetière marin", "Les tombes des marins disparus bordent la falaise. Les nécromanciens y trouvent une armée toute prête."],
 	["Les récifs", "La marée basse découvre plusieurs chemins entre les récifs. L'ennemi les prend tous à la fois."],
@@ -148,7 +149,7 @@ const STORIES := [
 	["Les colonnes brisées", "Des colonnes de marbre jonchent le sol. Derrière elles, l'ennemi vous guette."],
 	["Les champions d'os", "Des champions en armure dorée marchent en tête. Vos coups glissent sur leur armure : les vétérans lèvent l'étendard de guerre."],
 	["Le grand amphithéâtre", "Dans l'amphithéâtre de l'Ancien Royaume, les champions s'entraînent au combat. Faites-en leur tombeau."],
-	["L'aqueduc", "L'aqueduc apporte encore l'eau aux ruines. L'ennemi le suit comme une route."],
+	["L'aqueduc", "L'aqueduc apporte encore l'eau aux ruines. Le légat Octave le suit comme une route, au pas de charge."],
 	["La bibliothèque engloutie", "Les livres de l'Ancien Royaume parlent d'un moyen de vaincre le Seigneur pour toujours. Protégez les érudits."],
 	["Le jardin de pierre", "Des statues de héros oubliés bordent les allées. Certaines semblent bouger quand on ne les regarde pas."],
 	["Les catacombes", "Sous les ruines s'étendent des catacombes. Les morts en sortent par plusieurs portes à la fois."],
@@ -159,7 +160,7 @@ const STORIES := [
 	["L'allée des gisants", "Les statues des rois couchés bordent l'allée. Les morts marchent entre elles."],
 	["La chapelle ardente", "Les prêtres veillent la chapelle ardente. Ses cierges doivent brûler jusqu'à l'aube."],
 	["Les cryptes", "Les cryptes s'ouvrent l'une après l'autre. Chaque tombe libère un nouveau mort."],
-	["Le mausolée d'Aldric", "Aldric, le premier roi, repose ici. Son mausolée ne doit pas être profané."],
+	["Le mausolée d'Aldric", "Aldric, le premier roi, repose ici. La Pleureuse hante son mausolée, et son cri fait taire jusqu'aux tours."],
 	["La brume des tombes", "Une brume froide monte des tombes. Spectres et nécromanciens avancent ensemble."],
 	["Le carré des chevaliers", "Les chevaliers de l'Ancien Royaume reposent sous des dalles de bronze. Les champions veulent leurs armes."],
 	["Les fossoyeurs", "Les fossoyeurs connaissent chaque allée du cimetière. Écoutez-les : les morts arrivent de partout."],
@@ -170,7 +171,7 @@ const STORIES := [
 	["Les tranchées", "Des tranchées zèbrent la plaine. L'ennemi s'y glisse pour surprendre vos tours."],
 	["Le village en cendres", "Il ne reste du village que des cheminées noircies. Les survivants comptent sur vous."],
 	["Les moulins de guerre", "Les moulins de la plaine moulent le grain de l'armée royale. Sans eux, plus de pain pour les soldats."],
-	["La charge des champions", "Les champions chargent en ligne, épaule contre épaule. Vos étendards doivent tenir."],
+	["La charge des champions", "Harduin le Rouge lance ses champions en ligne, épaule contre épaule. Vos étendards doivent tenir."],
 	["Le camp du roi", "Le roi lui-même campe derrière vos lignes. Pas un ennemi ne doit l'atteindre."],
 	["Les tours en flammes", "L'ennemi lance ses tours de siège en flammes contre vos remparts."],
 	["La plaine des Corbeaux", "Les corbeaux tournent au-dessus du champ de bataille. Toutes les armées convergent ici."],
@@ -181,7 +182,7 @@ const STORIES := [
 	["Les remparts noirs", "Vos tours prennent pied au pied des remparts noirs. L'ennemi tente de vous rejeter."],
 	["La cour des captifs", "Dans la cour de la Citadelle, les prisonniers du Seigneur attendent qu'on les libère."],
 	["Les forges d'obsidienne", "Les forges de la Citadelle fabriquent les armures des champions. Éteignez-les."],
-	["Le pont-levis", "Le pont-levis s'abaisse : toute la garnison sort à votre rencontre."],
+	["Le pont-levis", "Le pont-levis s'abaisse : le connétable d'Obsidienne et toute sa garnison sortent à votre rencontre."],
 	["Les jardins de cendre", "Rien ne pousse dans les jardins de cendre, sinon les cristaux noirs du Seigneur."],
 	["La salle des généraux", "Les ombres des quatre généraux vaincus se relèvent une dernière fois."],
 	["L'escalier sans fin", "L'escalier monte vers le sommet de la Citadelle. Chaque marche se paie cher."],
@@ -597,10 +598,6 @@ const LAYOUTS := [
 ]
 # gdlint: enable=max-line-length
 
-## Coût relatif de chaque ennemi pour composer les vagues.
-const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0, "ram": 30.0, "warlord": 60.0,
-	"spectre": 6.0, "siege_tower": 55.0, "necromancer": 15.0, "champion": 18.0}
-
 ## Points de vie des ennemis, niveau par niveau. Réglés par mesure avec les joueurs simulés
 ## (tests/human_campaign.gd) pour qu'on rate souvent au premier essai, puis qu'on gagne en
 ## changeant de stratégie, sans rester bloqué. Les niveaux 1 à 3 restent accueillants, un
@@ -608,23 +605,23 @@ const ENEMY_COST := {"peasant": 1.0, "soldier": 2.2, "rider": 4.0, "knight": 8.0
 ## du niveau 11, les valeurs tiennent compte des armées (voir crowd_waves) : elles sont souvent
 ## plus basses, mais les ennemis sont deux à cinq fois plus nombreux. Le joueur de référence
 ## (tests/campaign.gd) vérifie que chaque niveau reste gagnable.
-const HP_SCALE := [1.36, 2.5, 1.42, 2.84, 2.69, 3.35, 3.48, 3.1, 3.87, 3.14,
-	1.82, 2.17, 4.92, 3.37, 2.73, 2.83, 2.25, 2.23, 0.95, 3.41,
-	2.9, 3.78, 3.26, 1.38, 2.58, 3.31, 1.76, 2.48, 1.83, 4.13,
-	4.35, 5.55, 2.43, 2.84, 2.79, 2.08, 2.79, 3.17, 3.09, 3.5,
-	4.88, 4.15, 3.73, 3.8, 4.59, 2.51, 4.73, 5.18, 5.08, 5.68,
-	5.96, 5.34, 4.19, 4.77, 4.65, 4.68, 4.16, 6.18, 4.15, 7.11,
-	4.18, 4.73, 2.72, 2.72, 2.82, 2.87, 4.53, 6.28, 5.17, 4.81,
-	5.21, 4.13, 4.43, 4.89, 4.05, 4, 6.12, 5.78, 4.51, 6.32,
-	3.89, 3.84, 3.29, 4.41, 4.49, 3.72, 6.07, 4.35, 5.44, 8.09,
-	2.86, 5.34, 4.58, 5.25, 4.19, 2.78, 2.8, 4.68, 4.7, 7.27]
+const HP_SCALE := [1.36, 2.6, 1.45, 2.53, 3.1, 3.62, 2.81, 2.9, 3.45, 2.85,
+	1.82, 2.09, 5.02, 2.97, 2.7, 2.59, 2.29, 1.84, 0.81, 3.25,
+	2.76, 3.46, 2.64, 1.13, 1.91, 2.84, 1.76, 2.46, 1.45, 3.09,
+	4.39, 5.34, 2.23, 2.13, 2.13, 1.92, 2.07, 2.3, 2.73, 2.88,
+	4.88, 4.11, 3.88, 3.45, 4.59, 2.34, 4.68, 4.84, 5.38, 4.05,
+	5.9, 4.71, 4.53, 4.91, 4.3, 5.38, 4.9, 6.18, 3.55, 6.21,
+	3.98, 4.47, 2.62, 1.52, 2.2, 2.71, 4.15, 5.93, 4.69, 3.96,
+	4.21, 3.78, 4.26, 4.27, 3.54, 3.36, 6.12, 6.49, 4.09, 5.31,
+	3.85, 3.3, 2.76, 4.36, 3.23, 3.77, 4.81, 4.48, 5.38, 7.35,
+	2.92, 5.31, 4.31, 4.2, 3.42, 2.57, 3.08, 3.71, 3.69, 4.66]
 
 ## Vies à garder pour les 3 étoiles, sur les niveaux (0-99) où finir sans perdre une vie est
 ## presque hors de portée, même pour un bon joueur (mesuré avec tests/stars.gd). Partout
 ## ailleurs, il ne faut perdre aucune vie. Ne change rien à la difficulté des combats.
 const THREE_STARS_LIVES := {3: 16, 12: 12, 13: 12, 22: 16, 31: 16, 41: 12, 42: 16, 44: 16, 46: 14, 49: 16, 50: 14,
 	52: 12, 55: 14, 57: 18, 58: 12, 61: 14, 63: 16, 66: 16, 67: 14, 68: 16, 71: 18, 74: 14, 75: 14, 76: 14, 77: 12,
-	78: 14, 79: 12, 80: 18, 81: 16, 82: 16, 88: 16, 91: 12, 92: 12, 93: 14, 94: 16, 96: 12, 97: 12, 98: 18}
+	78: 14, 79: 12, 80: 18, 81: 16, 82: 16, 88: 16, 91: 12, 92: 12, 93: 14, 94: 16, 96: 12, 97: 12, 98: 18, 99: 16}
 
 ## Niveau global (0-99) à partir duquel chaque ennemi apparaît. Chacun des quatre
 ## ennemis des chapitres 4 à 7 arrive au 3e niveau du chapitre, avec la tour qui le
@@ -633,8 +630,14 @@ const UNLOCK := {"peasant": 0, "soldier": 0, "rider": 2, "knight": 5, "ram": 7,
 	"spectre": 32, "siege_tower": 42, "necromancer": 52, "champion": 62}
 
 ## Intervalle entre deux apparitions, par type.
-const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0, "warlord": 1.0,
-	"spectre": 0.7, "siege_tower": 6.0, "necromancer": 2.5, "champion": 1.3}
+const INTERVAL := {"peasant": 0.6, "soldier": 0.8, "rider": 0.55, "knight": 1.4, "ram": 5.0,
+	"spectre": 0.7, "siege_tower": 6.0, "necromancer": 2.5, "champion": 1.3,
+	"wolf": 0.45, "boar": 1.3, "scarecrow": 0.9, "drummer": 2.0, "burned": 0.7, "royal_guard": 1.4, "wisp": 0.6,
+	"mudman": 1.6, "frozen": 0.8, "bear": 2.2, "drowned": 0.8, "crab": 1.7, "gargoyle": 0.9, "statue": 2.4,
+	"ghoul": 0.7, "coffin_bearer": 2.6, "horseman": 1.4, "pavisier": 1.8, "obsidian_guard": 1.6, "acolyte": 1.8}
+
+## Celui des généraux et des boss, dans les niveaux des joueurs qui en veulent plusieurs.
+const CHIEF_INTERVAL := 6.0
 
 ## Ennemis des chapitres 4 à 7 : ils apparaissent dès la 2e vague (la tour de siège
 ## dès la 3e), et plus souvent dans le chapitre qui les présente.
@@ -644,7 +647,7 @@ const NEW_ENEMIES := ["spectre", "siege_tower", "necromancer", "champion"]
 const CROWD_FROM := 10
 
 ## Par combien les armées multiplient chaque type d'ennemi.
-const CROWD := {"peasant": 2.2, "soldier": 2.0, "rider": 1.8, "knight": 1.6, "ram": 1.3, "warlord": 1.0,
+const CROWD := {"peasant": 2.2, "soldier": 2.0, "rider": 1.8, "knight": 1.6, "ram": 1.3,
 	"spectre": 1.8, "siege_tower": 1.0, "necromancer": 1.4, "champion": 1.5}
 
 ## Les ennemis d'une armée se suivent de plus près.
@@ -696,7 +699,7 @@ static func get_level(i: int) -> Dictionary:
 	var layout: Dictionary = LAYOUTS[i]
 	var lanes: Array = layout["lanes"]
 	var few := make_waves(i, rng, lanes.size(), reach(lanes))
-	var waves := crowd_waves(i, few, lanes.size())
+	var waves := cast_waves(i, crowd_waves(i, few, lanes.size()))
 	var lvl := {
 		"index": i,
 		"chapter": chapter_of(i),
@@ -840,32 +843,21 @@ static func make_waves(i: int, rng: RandomNumberGenerator, n_lanes: int, length_
 				special = extra[rng.randi() % extra.size()]
 			# Un ennemi très lourd (tour de siège) vient seul s'il dépasse la part de la vague.
 			if special != "" and not used.has(special) \
-					and share >= ENEMY_COST[special] * (0.25 if special == featured else 0.45):
+					and share >= Casting.COST[special] * (0.25 if special == featured else 0.45):
 				kind = special
-				share = maxf(share, ENEMY_COST[special])
+				share = maxf(share, Casting.COST[special])
 			# Un ennemi trop cher pour la part de la vague est remplacé par un plus faible.
-			while share < ENEMY_COST[kind] * 0.8 and kinds.find(kind) > 0:
+			while share < Casting.COST[kind] * 0.8 and kinds.find(kind) > 0:
 				kind = kinds[kinds.find(kind) - 1]
 			used[kind] = true
-			var cnt := maxi(1, int(round(share / ENEMY_COST[kind])))
+			var cnt := maxi(1, int(round(share / Casting.COST[kind])))
 			# Avec plusieurs entrées, les groupes se répartissent entre elles.
 			groups.append({"type": kind, "count": cnt, "interval": INTERVAL[kind], "delay": delay,
 					"lane": (g + w) % n_lanes})
 			delay += 3.0 + cnt * INTERVAL[kind] * 0.5
 		waves.append(groups)
-	# Boss de fin de chapitre.
-	if is_chapter_end(i):
-		var last: Array = waves[waves.size() - 1]
-		# L'escorte du boss est plus réduite que les autres groupes de la vague.
-		for g in last:
-			g["count"] = maxi(1, int(g["count"] * 0.6))
-		last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 10.0, "lane": 0})
-		# À la fin de la campagne, deux seigneurs arrivent par deux routes : chacun est un
-		# peu moins résistant, pour que le total reste à la portée d'une bonne défense.
-		if i == count() - 1:
-			last[last.size() - 1]["hp"] = 0.6
-			last.append({"type": "warlord", "count": 1, "interval": 1.0, "delay": 40.0, "lane": mini(1, n_lanes - 1),
-					"hp": 0.6})
+	# Général ou boss.
+	Casting.add_chiefs(i, waves[waves.size() - 1], n_lanes)
 	return waves
 
 
@@ -881,13 +873,15 @@ static func crowd_waves(i: int, waves: Array, n_lanes: int) -> Array:
 		var total := 0
 		var delay := 0.0
 		for g in waves[w]:
+			# Un chef garde son moment d'arrivée ; les autres groupes se suivent.
+			if Casting.Bestiary.is_chief(g["type"]):
+				groups.append(g)
+				continue
 			var big: Dictionary = g.duplicate()
 			big["count"] = maxi(1, int(round(g["count"] * CROWD[g["type"]])))
 			big["interval"] = g["interval"] * CROWD_PACE
-			# Le boss garde son moment d'arrivée ; les autres groupes se suivent.
-			if g["type"] != "warlord":
-				big["delay"] = delay
-				delay += 3.0 + big["count"] * big["interval"] * 0.5
+			big["delay"] = delay
+			delay += 3.0 + big["count"] * big["interval"] * 0.5
 			groups.append(big)
 			used[g["type"]] = true
 			total += big["count"]
@@ -898,6 +892,11 @@ static func crowd_waves(i: int, waves: Array, n_lanes: int) -> Array:
 					"lane": (w + 1) % n_lanes})
 		out.append(groups)
 	return out
+
+
+## Donne une partie des rôles aux monstres du chapitre (voir casting.gd).
+static func cast_waves(i: int, waves: Array) -> Array:
+	return Casting.cast(i, waves, INTERVAL, 1.0 if i < CROWD_FROM else CROWD_PACE)
 
 
 ## Nombre minimal d'ennemis d'une vague : il monte jusqu'à la dernière, et d'un chapitre à

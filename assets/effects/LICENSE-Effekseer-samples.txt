@@ -1,5 +1,0 @@
-Effets d'exemple livrés avec Effekseer 1.80.8 (https://effekseer.github.io), licence CC0 :
-- eclair (MagicThunder) et amelioration (PowerUp) : NextSoft
-- impact (hit_eff) : AndrewFM
-« All the licenses of these effects are CC-0. We'd appreciate it if you could credit
-Effekseer and the contributor somewhere in your works. »

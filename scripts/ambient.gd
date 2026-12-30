@@ -1,53 +1,88 @@
-## Petites animations de décor qui rendent la carte vivante (feu de camp et fumée).
+## Petites animations de décor qui rendent la carte vivante : feu de camp, fumée, lueur d'un foyer.
 extends Node3D
 
-const Kit := preload("res://scripts/mesh_kit.gd")
 const Models := preload("res://scripts/models.gd")
+
+## Bouffées d'une colonne de fumée.
+const BOUFFEES := 9
+
+static var _colonne: ArrayMesh
+static var _fumees := {}
 
 var kind := "fire"
 
 var _t := 0.0
-var _flames: Array = []
 var _light: OmniLight3D
-var _smoke: Array = []
+var _force := 0.0
 
 
 func setup(ambient_kind: String) -> void:
 	kind = ambient_kind
 	_t = Models.visual_rng.randf() * 10.0
-	if kind == "fire":
-		for k in 3:
-			var a := k * TAU / 3.0
-			Kit.cyl(self, 0.0, 0.03, 0.12, Vector3(cos(a) * 0.04, 0, sin(a) * 0.04), Color(0.45, 0.28, 0.15), 6,
-					Vector3(0, a, deg_to_rad(70)))
-		for k in 3:
-			var f := Kit.cyl(self, 0.0, 0.06 - k * 0.012, 0.18 - k * 0.03, Vector3((k - 1) * 0.025, 0.01, 0),
-					[Color(1.0, 0.45, 0.1), Color(1.0, 0.7, 0.15), Color(1.0, 0.9, 0.5)][k], 6)
-			f.material_override = Kit.mat(f.material_override.albedo_color, 2.0)
-			f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_flames.append(f)
-		_light = OmniLight3D.new()
-		_light.light_color = Color(1.0, 0.6, 0.25)
-		_light.omni_range = 0.9
-		_light.light_energy = 0.4
-		_light.position = Vector3(0, 0.25, 0)
-		add_child(_light)
-		for k in 4:
-			var puff := Kit.sphere(self, 0.05, Vector3.ZERO, Color(0.75, 0.75, 0.75, 0.45))
-			_smoke.append([puff, k / 4.0])
+	match kind:
+		"fire":
+			Models.spawn(self, "decor/feu_de_camp")
+			var f := Models.spawn(self, "decor/flammes")
+			for mi: MeshInstance3D in f.find_children("*", "MeshInstance3D", true, false):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_eclairer(1.7, 1.1, 0.3)
+			fumee(self, Vector3(0, 0.2, 0), 0.75, Color(0.66, 0.64, 0.62, 0.30))
+		"glow":
+			_eclairer(2.0, 1.3, 0.1)
+		"smoke":
+			fumee(self, Vector3.ZERO, 1.25, Color(0.30, 0.28, 0.29, 0.50))
+
+
+func _eclairer(portee: float, force: float, y: float) -> void:
+	_force = force
+	_light = OmniLight3D.new()
+	_light.light_color = Color(1.0, 0.56, 0.22)
+	_light.omni_range = portee
+	_light.light_energy = force
+	_light.light_specular = 0.2
+	_light.position.y = y
+	add_child(_light)
+
+
+## Fumée animée par la carte graphique seule. "reglages" : autres valeurs de assets/matieres/fumee.gdshader.
+static func fumee(parent: Node3D, pos: Vector3, taille: float, couleur: Color, reglages := {}) -> MeshInstance3D:
+	var cle := [couleur, reglages]
+	if not _fumees.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://assets/matieres/fumee.gdshader")
+		m.set_shader_parameter("bruits", preload("res://assets/matieres/bruit.png"))
+		m.set_shader_parameter("couleur", couleur)
+		for r in reglages:
+			m.set_shader_parameter(r, reglages[r])
+		_fumees[cle] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = _bouffees()
+	mi.material_override = _fumees[cle]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	mi.scale = Vector3.ONE * taille
+	parent.add_child(mi)
+	return mi
+
+
+static func _bouffees() -> ArrayMesh:
+	if _colonne == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in BOUFFEES:
+			for coin in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(coin)
+				st.set_uv2(Vector2(float(k) / BOUFFEES, k))
+				st.add_vertex(Vector3(coin.x - 0.5, 0, coin.y - 0.5) * 0.1)
+		_colonne = st.commit()
+		# Le shader déplace les bouffées : sans ce volume, elles disparaîtraient au bord de l'écran.
+		_colonne.custom_aabb = AABB(Vector3(-1, -0.2, -1), Vector3(2.4, 2.4, 2))
+	return _colonne
 
 
 func _process(delta: float) -> void:
+	if _light == null:
+		return
 	_t += delta
-	for i in _flames.size():
-		var f: Node3D = _flames[i]
-		var s := 1.0 + 0.18 * sin(_t * (11.0 + i * 3.0) + i)
-		f.scale = Vector3(1.0, s, 1.0)
-	if _light:
-		_light.light_energy = 0.38 + 0.08 * sin(_t * 13.0) + 0.04 * sin(_t * 31.0)
-	for p in _smoke:
-		var phase: float = fmod(_t * 0.35 + p[1], 1.0)
-		var puff: Node3D = p[0]
-		puff.position = Vector3(sin(phase * 5.0 + p[1] * 9.0) * 0.06 + phase * 0.12, 0.25 + phase * 0.9, 0)
-		puff.scale = Vector3.ONE * (0.6 + phase * 1.8)
-		puff.visible = phase < 0.92
+	_light.light_energy = _force * (0.92 + 0.13 * sin(_t * 13.0) + 0.08 * sin(_t * 31.0))

@@ -4,6 +4,7 @@
 ## [modèle, x, y, rotation en degrés, taille en %, hauteur], x, y et hauteur en centièmes de case.
 extends RefCounted
 
+const Figurine := preload("res://scripts/figurine.gd")
 const Models := preload("res://scripts/models.gd")
 const AmbientScript := preload("res://scripts/ambient.gd")
 
@@ -131,6 +132,9 @@ const SMALL := ["forest/plant", "forest/patch-grass", "forest/patch-dirt", "td/d
 	"td/spawn-round", "td/spawn-square", "td/weapon-ammo-arrow", "td/weapon-ammo-boulder", "td/weapon-ammo-bullet",
 	"td/weapon-ammo-cannonball", FIRE]
 
+## Personnages du catalogue, joués par ceux du jeu : [modèle, geste, taille].
+const PEOPLE := {"forest/character-archer": ["archer", "arc_repos", 2.0]}
+
 static var _names := {}
 static var _boxes := {}
 
@@ -153,7 +157,18 @@ static func usual_size(model: String) -> int:
 	return 100 if model.begins_with("td/") or model == FIRE else 55
 
 
+## Objet animé (feu, personnage) : il reste à part du décor immobile.
+static func is_alive(model: String) -> bool:
+	return model == FIRE or PEOPLE.has(model)
+
+
 static func make(parent: Node3D, model: String) -> Node3D:
+	if PEOPLE.has(model):
+		var holder := Node3D.new()
+		parent.add_child(holder)
+		var who: Array = PEOPLE[model]
+		Figurine.creer(holder, who[0], Vector3.ZERO, 0.0, who[2]).jouer(who[1])
+		return holder
 	if model != FIRE:
 		return Models.spawn(parent, model)
 	var fire: Node3D = AmbientScript.new()
@@ -163,7 +178,8 @@ static func make(parent: Node3D, model: String) -> Node3D:
 
 
 static func place(node: Node3D, prop: Array) -> void:
-	var base: float = 0.0 if is_ground(prop[0]) else GROUND + prop[5] / 100.0
+	# Un sol se pose dans le trou laissé par l'herbe, un cheveu plus bas : ses bords la rejoignent.
+	var base: float = -0.004 if is_ground(prop[0]) else GROUND + prop[5] / 100.0
 	node.position = Vector3(prop[1] / 100.0, base, prop[2] / 100.0)
 	node.rotation.y = deg_to_rad(prop[3])
 	node.scale = Vector3.ONE * prop[4] / 100.0
@@ -175,7 +191,7 @@ static func box(model: String) -> AABB:
 		return AABB(Vector3(-0.12, 0, -0.12), Vector3(0.24, 0.3, 0.24))
 	if not _boxes.has(model):
 		var holder := Node3D.new()
-		var found := _mesh_boxes(Models.spawn(holder, model), Transform3D.IDENTITY)
+		var found := mesh_boxes(Models.spawn(holder, model), Transform3D.IDENTITY)
 		var all: AABB = found[0]
 		for b in found:
 			all = all.merge(b)
@@ -184,11 +200,11 @@ static func box(model: String) -> AABB:
 	return _boxes[model]
 
 
-static func _mesh_boxes(node: Node, above: Transform3D) -> Array:
+static func mesh_boxes(node: Node, above: Transform3D) -> Array:
 	var here: Transform3D = above * node.transform if node is Node3D else above
 	var out := [here * node.get_aabb()] if node is MeshInstance3D else []
 	for c in node.get_children():
-		out += _mesh_boxes(c, here)
+		out += mesh_boxes(c, here)
 	return out
 
 

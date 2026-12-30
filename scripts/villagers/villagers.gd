@@ -5,7 +5,7 @@
 extends Node3D
 
 const VillagerScript := preload("res://scripts/villagers/villager.gd")
-const COUNT := 3
+const COUNT := 5
 
 ## Distance maximale de promenade autour de la porte du château, en cases.
 const STROLL := 4

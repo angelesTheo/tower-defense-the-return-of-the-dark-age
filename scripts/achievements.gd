@@ -4,11 +4,13 @@
 ## chaque succès obtenu, pour ne pas écrire le fichier à chaque ennemi tué.
 extends RefCounted
 
+const Bestiary := preload("res://scripts/bestiary.gd")
 const SAVE_PATH := "user://progression.cfg"
 const MAX_STARS := 3
 
 ## id : [titre, description, statistique suivie, objectif].
-## Les statistiques « best_* » et « chapters » gardent le meilleur résultat, les autres s'additionnent.
+## Les statistiques « best_* », « chapters », « generals » et « bosses » gardent le meilleur résultat, les
+## autres s'additionnent.
 const LIST := [
 	["etoiles_10", "Écuyer", "Gagner 10 étoiles.", "stars", 10],
 	["etoiles_30", "Chevalier", "Gagner 30 étoiles.", "stars", 30],
@@ -29,8 +31,8 @@ const LIST := [
 	["chapitre_8", "Le repos des rois", "Terminer le chapitre 8.", "chapters", 8],
 	["chapitre_9", "Les plaines tenues", "Terminer le chapitre 9.", "chapters", 9],
 	["campagne", "L'Âge Sombre vaincu", "Terminer les 100 niveaux de la campagne.", "chapters", 10],
-	["tues_100", "Chasseur de squelettes", "Abattre 100 ennemis.", "kills", 100],
-	["tues_1000", "Fléau des morts", "Abattre 1 000 ennemis.", "kills", 1000],
+	["tues_100", "Chasseur de pillards", "Abattre 100 ennemis.", "kills", 100],
+	["tues_1000", "Fléau des Ténèbres", "Abattre 1 000 ennemis.", "kills", 1000],
 	["tues_5000", "Faucheur", "Abattre 5 000 ennemis.", "kills", 5000],
 	["beliers", "Briseur de béliers", "Détruire 25 béliers.", "kills_ram", 25],
 	["seigneur", "Régicide", "Abattre un Seigneur des Ténèbres.", "kills_warlord", 1],
@@ -38,6 +40,14 @@ const LIST := [
 	["sieges", "Démolisseur", "Abattre 10 tours de siège.", "kills_siege_tower", 10],
 	["necromanciens", "Fin des sortilèges", "Abattre 25 nécromanciens.", "kills_necromancer", 25],
 	["champions", "Tombeur de champions", "Abattre 25 champions.", "kills_champion", 25],
+	["loups", "Berger de Brumeval", "Abattre 50 loups des brumes.", "kills_wolf", 50],
+	["gargouilles", "Le ciel est à nous", "Abattre 50 gargouilles.", "kills_gargoyle", 50],
+	["goules", "Paix aux cimetières", "Abattre 100 goules.", "kills_ghoul", 100],
+	["morgane", "Rendez l'or !", "Abattre Morgane la contrebandière avant qu'elle ne s'enfuie.", "kills_morgane", 1],
+	["general", "Première tête", "Abattre un général ennemi.", "generals", 1],
+	["generaux", "Plus personne pour commander", "Abattre les 10 généraux ennemis.", "generals", 10],
+	["boss", "Tombeur de légendes", "Abattre 5 boss différents.", "bosses", 5],
+	["tous_boss", "La fin des légendes", "Abattre les 9 boss de la campagne.", "bosses", 9],
 	["tours_10", "Bâtisseur", "Construire 10 tours.", "built", 10],
 	["tours_100", "Architecte royal", "Construire 100 tours.", "built", 100],
 	["archers", "Maître archer", "Construire 30 tours d'archers.", "built_archer", 30],
@@ -155,6 +165,23 @@ static func best(key: String, value: int) -> Array:
 		return []
 	_data().set_value("stats", key, value)
 	return _check(key)
+
+
+## Un ennemi abattu, et le nombre de chefs différents déjà vaincus. La tour de Vorgrim ne compte pas :
+## il faut abattre celui qu'elle abrite.
+static func enemy_killed(kind: String) -> Array:
+	var got := add("kills") + add("kills_" + kind)
+	if not Bestiary.is_chief(kind):
+		return got
+	var beaten := func(k: String) -> bool: return stat("kills_" + k) > 0
+	return got + best("generals", chiefs("general").filter(beaten).size()) \
+			+ best("bosses", chiefs("boss").filter(beaten).size())
+
+
+## Tous les généraux ("general") ou tous les boss ("boss") du jeu.
+static func chiefs(rank: String) -> Array:
+	return Bestiary.ENEMIES.keys().filter(func(k: String) -> bool:
+		return Bestiary.ENEMIES[k].get("chief", "") == rank and not Bestiary.ENEMIES[k].has("spawn_on_death"))
 
 
 static func is_unlocked(id: String) -> bool:
