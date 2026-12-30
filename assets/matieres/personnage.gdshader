@@ -14,7 +14,7 @@ void vertex() {
 }
 
 void fragment() {
-	Matiere m = lire_matiere(UV, COLOR.rgb, 0.35);
+	Matiere m = lire_matiere(UV, COLOR.rgb, 0.0);
 	// Métal (case 16) : poli, sans les taches de rouille du décor.
 	float metal = step(abs(couche - 16.0), 0.5);
 	m.couleur = mix(m.couleur, vec3(0.212, 0.219, 0.254) * pow(COLOR.rgb * 2.0, vec3(2.2)), 0.8 * metal);

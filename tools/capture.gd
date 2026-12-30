@@ -62,6 +62,8 @@ func _photographier(niveau: int, nom: String) -> void:
 	root.add_child(m)
 	await process_frame
 	m.auto_waves = false
+	# Sans carte graphique, dessiner l'interface coûte cher : on ne la montre que pour la photo.
+	m.hud.visible = false
 	if int(opts["towers"]) > 0:
 		_place_towers(m)
 	if int(opts["wave"]) > 0 or float(opts["secs"]) > 0.0:
@@ -71,9 +73,8 @@ func _photographier(niveau: int, nom: String) -> void:
 		await process_frame
 	print("simulé à ", Time.get_ticks_msec() / 1000, " s")
 	m.cancel_actions()
-	if opts["hud"] == "0":
-		m.hud.visible = false
-		m.reperes.visible = false
+	m.hud.visible = opts["hud"] != "0"
+	m.reperes.visible = opts["hud"] != "0"
 	_dessiner(true)
 	var vues: PackedStringArray = opts["cam"].split("+")
 	for v in vues.size():

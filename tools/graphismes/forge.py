@@ -165,7 +165,7 @@ class Modele:
                     tri = tri[::-1]
                 self.poly(mondial(tri), mat, clair, v=axe, dec=dec, lueur=lueur)
 
-    def bout(self, pts, mat="bout", teinte=(1, 1, 1)):
+    def bout(self, pts, mat="bout", teinte=(1, 1, 1), lueur=0.0):
         """Section de bois : la case « bout » entière, centrée sur la face."""
         p = np.array(pts, float)
         c = p.mean(0)
@@ -173,7 +173,7 @@ class Modele:
         b = base_vers(n)
         q = (p - c) @ b
         m = np.abs(q[:, [0, 2]]).max() + 1e-9
-        self.poly(p, mat, teinte, uv=np.stack([0.5 + q[:, 0] / m * 0.46, 0.5 + q[:, 2] / m * 0.46], 1))
+        self.poly(p, mat, teinte, uv=np.stack([0.5 + q[:, 0] / m * 0.46, 0.5 + q[:, 2] / m * 0.46], 1), lueur=lueur)
 
     def tube(self, points, rayons, cotes=6, mat="rondin", teinte=(1, 1, 1), bouts=True, lisse=True, tour=None, phase=None,
              fond=True, lueur=0.0, etire=1.0, mat_bout="bout"):
@@ -293,6 +293,10 @@ class Modele:
         for p, uv, mat, t, l, n, c in autre.polys:
             self.polys.append((p * echelle @ rot.T + pos, uv, mat, t if teinte is None else t * np.array(teinte), l,
                                None if n is None else n @ rot.T, c))
+
+    def abriter(self):
+        """Pièce maniée sans arrêt : une lueur infime empêche la neige d'y tenir (voir matiere.gdshaderinc)."""
+        self.polys = [(p, uv, m, t, l if np.any(l) else 0.02, n, c) for p, uv, m, t, l, n, c in self.polys]
 
     def deformer(self, f):
         """Déplace tous les points par la fonction f(points) -> points."""
@@ -424,8 +428,10 @@ class Modele:
 
 
 def _fabriquer_un(tache):
-    fonction, chemin, sol = tache
+    fonction, chemin, sol, abri = tache
     m = fonction()
+    if abri:
+        m.abriter()
     m.subdiviser(0.24)
     lo, _ = m.boite_englobante()
     m.ombrer(30, 0.42, sol=0.0 if sol and lo[1] > -0.2 else None)
@@ -433,13 +439,14 @@ def _fabriquer_un(tache):
     return f"{Path(chemin).stem} {m.triangles()} triangles"
 
 
-def fabriquer(modeles, dossier, flottants=()):
+def fabriquer(modeles, dossier, flottants=(), abrites=()):
     """Construit et enregistre les modèles nommés sur la ligne de commande (tous par défaut).
-    modeles : {nom: fonction} ; flottants : modèles qui ne posent pas au sol (armes, bras…)."""
+    modeles : {nom: fonction} ; flottants : modèles qui ne posent pas au sol (armes, bras…) ;
+    abrites : modèles sur lesquels la neige ne tient pas."""
     sortie = Path(__file__).parents[2] / "assets" / "models" / dossier
     sortie.mkdir(parents=True, exist_ok=True)
     noms = [n for n in sys.argv[1:] if n in modeles] or ([] if sys.argv[1:] else list(modeles))
-    taches = [(modeles[n], str(sortie / f"{n}.glb"), n not in flottants) for n in noms]
+    taches = [(modeles[n], str(sortie / f"{n}.glb"), n not in flottants, n in abrites) for n in noms]
     with ProcessPoolExecutor(4) as ex:
         for ligne in ex.map(_fabriquer_un, taches):
             print(ligne, flush=True)

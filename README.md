@@ -300,6 +300,7 @@ Les outils sont dans `tools/graphismes/` et demandent Python 3.13, avec
 | `personnages.py` | soldats, villageois, ennemis |
 | `habiller.py` | les modèles Kenney avec les matières du jeu |
 | `interface.py` | le grain des panneaux et les icônes |
+| `effets.py` puis `tools/bake_effects.gd` | braises, étincelles et éclats d'or (demande l'outil [Effekseer](https://github.com/effekseer/Effekseer/releases)) |
 
 Chacun accepte des noms pour ne refaire qu'une partie : `python tools/graphismes/tours.py archer_1`.
 Pour juger le résultat, `tools/capture.gd` photographie n'importe quel niveau (options en tête du fichier).
@@ -309,11 +310,11 @@ Pour juger le résultat, `tools/capture.gd` photographie n'importe quel niveau (
 Le jeu utilise le rendu **Forward+** de Godot (Vulkan). Sur un ordinateur qui n'en est pas capable, Godot
 passe tout seul à Direct3D 12 puis à OpenGL, avec le même décor et des effets un peu plus simples.
 
-| Qualité | Bords | Ombres | Creux et halos | Herbe | Mémoire vidéo |
-| --- | --- | --- | --- | --- | --- |
-| Haute | MSAA 4x | 4096, très douces | oui | 100 % | environ 390 Mo |
-| Moyenne | MSAA 2x | 3072, douces | oui | 70 % | environ 310 Mo |
-| Basse | FXAA | 2048 | non | 40 % | environ 230 Mo |
+| Qualité | Bords | Ombres | Creux et halos | Herbe |
+| --- | --- | --- | --- | --- |
+| Haute | MSAA 4x | 4096, très douces | oui | 100 % |
+| Moyenne | MSAA 2x | 3072, douces | oui | 70 % |
+| Basse | FXAA, 3D calculée à 85 % puis affinée (FSR) | 2048, bord franc | non | 40 % |
 
 Tant que le joueur n'a rien choisi, le jeu commence en qualité haute et baisse d'un cran s'il affiche
 moins de 38 images par seconde. Le réglage est gardé d'une partie à l'autre.
@@ -383,7 +384,7 @@ sauvegardé avec la progression (`scripts/achievements.gd`, `user://progression.
 | Recast (dans Godot) | trajets des villageois autour des tours, de l'eau et du décor (`scripts/villagers/`) |
 | meshoptimizer (dans Godot) | allège les modèles 3D à l'import (option `generate_lods`, active sur tous les modèles) |
 | [LimboAI 1.8.1](https://github.com/limbonaut/limboai) (MIT) | comportement des villageois : se promener, fuir, se cacher |
-| [Effekseer 1.80.5.1](https://github.com/effekseer/EffekseerForGodot4) (MIT) | foudre du mage, impacts, amélioration d'une tour (`scripts/efx.gd`, effets CC0) |
+| [Effekseer 1.80.5.1](https://github.com/effekseer/EffekseerForGodot4) (MIT) | foudre du mage, impacts, amélioration d'une tour (`scripts/efx.gd`, effets créés pour le jeu) |
 | [Material Maker 1.8](https://github.com/RodZill4/material-maker) (MIT) | motif de l'eau des lacs (`tools/material_maker/eau.ptex`) |
 | [Blender](https://www.blender.org) (module Python `bpy`, GPL, hors du jeu) | creux sombres des modèles (`tools/graphismes/forge.py`) |
 | [godot-mcp 0.1.1](https://github.com/Coding-Solo/godot-mcp) (MIT) | laisse Claude Code lancer le jeu et lire ses erreurs (`.mcp.json`, hors du jeu) |

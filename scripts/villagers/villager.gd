@@ -9,6 +9,7 @@ const Walk := preload("res://scripts/villagers/bt_walk.gd")
 const Hide := preload("res://scripts/villagers/bt_hide.gd")
 
 const MODELES := ["paysan", "paysanne", "marchand", "moine", "servant"]
+const TAILLE := 1.15
 const WALK_SPEED := 0.45
 const RUN_SPEED := 1.6
 
@@ -24,7 +25,7 @@ var _immobile := 0.0
 func setup(village_node, index: int) -> void:
 	village = village_node
 	position = village.gate
-	_figure = Figurine.creer(self, MODELES[index % MODELES.size()], Vector3.ZERO, 0.0, 1.15)
+	_figure = Figurine.creer(self, MODELES[index % MODELES.size()], Vector3.ZERO, 0.0, TAILLE)
 	_figure.jouer("repos")
 	var player := BTPlayer.new()
 	player.set_scene_root_hint(self)
@@ -74,7 +75,7 @@ func advance(delta: float, running: bool) -> bool:
 			rotation.y = lerp_angle(rotation.y, atan2(gap.x, gap.z), minf(1.0, delta * 10.0))
 			move = 0.0
 	var geste := "fuite" if running else "marche"
-	_figure.cadence = (RUN_SPEED if running else WALK_SPEED) / Figurine.allure(geste)
+	_figure.cadence = (RUN_SPEED if running else WALK_SPEED) / (Figurine.allure(geste) * TAILLE)
 	_figure.jouer(geste)
 	_immobile = 0.0
 	return _next >= _path.size()

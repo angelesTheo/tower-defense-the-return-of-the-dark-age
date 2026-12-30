@@ -8,8 +8,8 @@ const DIR := "res://assets/effects/"
 const MAX_PLAYING := 12
 const GROUP := "efx"
 
-## Durée de jeu de chaque effet (certains tournent en boucle), puis temps laissé aux dernières étincelles.
-const DURATION := {"eclair": 0.7, "impact": 0.6, "amelioration": 1.1}
+## Durée de jeu de chaque effet, puis temps laissé aux dernières étincelles.
+const DURATION := {"eclair": 0.2, "impact": 0.4, "amelioration": 1.0}
 const FADE_OUT := 0.5
 
 static var _effects := {}
@@ -20,7 +20,7 @@ static func available() -> bool:
 
 
 ## Joue l'effet "name" sous "parent". Renvoie son nœud, ou null s'il n'a pas pu être joué.
-static func play(parent: Node3D, name: String, pos: Vector3, size := 1.0) -> Node3D:
+static func play(parent: Node3D, name: String, pos: Vector3) -> Node3D:
 	if not available() or parent.get_tree().get_node_count_in_group(GROUP) >= MAX_PLAYING:
 		return null
 	if not _effects.has(name):
@@ -31,7 +31,6 @@ static func play(parent: Node3D, name: String, pos: Vector3, size := 1.0) -> Nod
 	emitter.set("effect", _effects[name])
 	emitter.set("autoplay", false)
 	emitter.position = pos
-	emitter.scale = Vector3.ONE * size
 	emitter.add_to_group(GROUP)
 	parent.add_child(emitter)
 	emitter.call("play")

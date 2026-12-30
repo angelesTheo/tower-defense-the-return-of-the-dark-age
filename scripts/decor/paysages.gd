@@ -69,7 +69,7 @@ const PAYSAGES := {
 		"contraste": 1.06, "saturation": 1.04,
 		"couche_herbe": 22, "herbe": [Color(0.86, 0.90, 0.96), Color(0.97, 0.98, 1.0)],
 		"brins": [Color(0.45, 0.42, 0.30), Color(0.72, 0.68, 0.52)], "densite": 0.3,
-		"terre": Color(0.72, 0.68, 0.68), "plaques": 0.0, "route": Color(0.88, 0.90, 0.95),
+		"terre": Color(0.72, 0.68, 0.68), "plaques": 0.0, "route": Color(1.08, 1.09, 1.13),
 		"roche": Color(0.80, 0.82, 0.88), "roche_bas": Color(0.56, 0.58, 0.66),
 		"feuilles": [Color(0.20, 0.26, 0.14), Color(0.34, 0.36, 0.18), Color(0, 0, 0, 0.0)],
 		"sapin": Color(0.09, 0.20, 0.13),
@@ -215,7 +215,7 @@ static func materiaux_terrain(theme: String, terrain) -> Array:
 		m.set_shader_parameter("controle", terrain.texture)
 		m.set_shader_parameter("zone", zone)
 	sol.set_shader_parameter("dalles", DALLES)
-	for nom in ["couche_terre", "couche_route", "terre", "route", "pavage", "plaques"]:
+	for nom in ["couche_terre", "couche_route", "terre", "route", "pavage", "plaques", "neige"]:
 		sol.set_shader_parameter(nom, float(p[nom]) if p[nom] is int else p[nom])
 	falaise.set_shader_parameter("couche_roche", float(p["couche_roche"]))
 	falaise.set_shader_parameter("roche", p["roche"])

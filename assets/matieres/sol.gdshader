@@ -20,7 +20,7 @@ uniform vec3 route : source_color = vec3(1.0);
 uniform float pavage = 1.0; // 1 = dalles entières, 0 = chemin de terre
 uniform float largeur = 0.42;
 uniform float plaques = 0.0; // plaques de terre dans l'herbe
-uniform float neige_route = 0.0;
+uniform float neige = 0.0; // neige tassée entre les dalles
 
 const float PORTEE = 1.5;
 const float PAS = 1.36; // taille de la planche de dalles, en mètres
@@ -58,8 +58,10 @@ void fragment() {
 	vec3 ct_c = texture(couleurs, uv_t).rgb * terre * (0.86 + 0.28 * b2.r);
 	// Un liseré sombre sépare l'herbe de la terre, comme une petite marche.
 	float lisere = smoothstep(0.0, 0.5, k_terre) * (1.0 - smoothstep(0.5, 1.0, k_terre));
+	vec3 fond = c;
 	c = mix(c, ct_c, k_terre) * (1.0 - 0.28 * lisere);
 	r = mix(r, texture(reliefs, uv_t).rgb, k_terre);
+	c = mix(c, fond * 0.94, neige * (1.0 - smoothstep(largeur - 0.14, largeur + 0.02, d_route + bord * 0.5)));
 
 	// Route : chaque dalle est posée en entier, ou pas du tout.
 	vec2 uv_d = p / PAS;

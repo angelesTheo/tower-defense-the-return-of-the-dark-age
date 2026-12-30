@@ -11,9 +11,9 @@ const Paysages := preload("res://scripts/decor/paysages.gd")
 ## Cadrage de chaque tour : point visé, largeur de la vue (en cases), cap de la caméra, cap de
 ## l'arme ou des soldats, geste des soldats.
 const CADRES := {
-	"pikemen": [Vector3(0.0, 0.34, 0.05), 0.86, 28.0, 0.0, ""],
-	"archer": [Vector3(0.0, 0.62, 0.02), 0.70, 24.0, -50.0, "arc_vise"],
-	"catapult": [Vector3(0.0, 0.56, 0.0), 0.92, 38.0, 20.0, ""],
+	"pikemen": [Vector3(0.0, 0.40, 0.05), 0.98, 28.0, 0.0, ""],
+	"archer": [Vector3(0.0, 0.70, 0.02), 0.88, 24.0, -50.0, "arc_vise"],
+	"catapult": [Vector3(0.02, 0.61, 0.0), 1.02, 38.0, 20.0, ""],
 	"poison": [Vector3(0.0, 0.62, -0.02), 0.80, 28.0, 0.0, ""],
 	"mage": [Vector3(0.0, 0.58, 0.0), 0.86, 30.0, 0.0, ""],
 	"bombard": [Vector3(0.0, 0.53, 0.0), 0.88, 40.0, 10.0, ""],

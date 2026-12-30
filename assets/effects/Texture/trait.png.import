@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ciylijquloyps"
-path="res://.godot/imported/burst02_red.png-de7f2aba1b055188e4014ec7e3692d63.ctex"
+uid="uid://ujfjamghtx04"
+path="res://.godot/imported/trait.png-62ea0a36cc8cc5d59f9888287aef3ad9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/effects/Texture/burst02_red.png"
-dest_files=["res://.godot/imported/burst02_red.png-de7f2aba1b055188e4014ec7e3692d63.ctex"]
+source_file="res://assets/effects/Texture/trait.png"
+dest_files=["res://.godot/imported/trait.png-62ea0a36cc8cc5d59f9888287aef3ad9.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

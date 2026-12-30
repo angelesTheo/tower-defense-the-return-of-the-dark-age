@@ -876,7 +876,7 @@ func _build_intro() -> Control:
 		vb.add_child(b)
 	_add_settings(vb, 300, 17, Control.SIZE_SHRINK_BEGIN)
 	var credits := _label("Modèles 3D : Kenney (CC0) et créations originales · Icônes : game-icons.net (CC BY 3.0) · "
-			+ "Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Effets : Effekseer (NextSoft, AndrewFM) · "
+			+ "Polices : Pirata One, Alegreya (OFL) · Sons : Sonniss GDC · Effets : Effekseer · "
 			+ "Musique originale", 12, SOFT)
 	credits.add_theme_color_override("font_outline_color", UiSkin.OUTLINE)
 	credits.add_theme_constant_override("outline_size", 4)

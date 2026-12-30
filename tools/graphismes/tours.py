@@ -446,7 +446,9 @@ def chaudron():
     m.tube([(0, y, 0) for y in h], r, 11, "fer", FER_NOIR, bouts=False)
     m.tube([(0, 0.075, 0), (0, 0.07, 0)], [0.09, 0.09], 11, "fer", FER_NOIR)
     m.tube([(0, 0.27, 0), (0, 0.225, 0)], [0.18, 0.15], 11, "fer", (0.28, 0.29, 0.33), bouts=False)
-    m.tube([(0, 0.225, 0), (0, 0.238, 0)], [0.16, 0.158], 11, "uni", VERT_POISON, lueur=1.0, mat_bout="uni", fond=False)
+    m.tube([(0, 0.225, 0), (0, 0.238, 0)], [0.16, 0.158], 11, "uni", VERT_POISON, lueur=1.0, bouts=False)
+    a = -np.arange(11) * 2 * np.pi / 11
+    m.bout(np.stack([np.cos(a) * 0.158, np.full(11, 0.238), np.sin(a) * 0.158], 1), "uni", VERT_POISON, lueur=0.12)
     for s in (-1, 1):
         m.tube([(s * 0.185, 0.21, -0.03), (s * 0.225, 0.20, 0), (s * 0.185, 0.21, 0.03)], [0.012] * 3, 5, "fer", FER)
     m.rondin((0.05, 0.23, 0.03), (0.17, 0.40, -0.06), 0.011, 5, BOIS)
@@ -888,10 +890,11 @@ def fiole():
 
 
 FLOTTANTS = ("catapulte_bras", "trebuchet_verge", "eclat", "fleche", "rocher", "boulet", "fiole")
-MODELES = {f"{k}_{n}": globals()[f"{k}_{n}"] for k in PLATEAUX for n in (1, 2, 3)}
-MODELES.update({f.__name__: f for f in (catapulte_chassis, catapulte_bras, chaudron, cristal, eclat, bombarde, trebuchet_chassis,
-                                        trebuchet_verge, fleche, rocher, boulet, fiole)})
+# Armes et projectiles : la neige ne tient pas sur ce qui sert sans arrêt.
+ARMES = {f.__name__: f for f in (catapulte_chassis, catapulte_bras, chaudron, cristal, eclat, bombarde, trebuchet_chassis, trebuchet_verge,
+                                 fleche, rocher, boulet, fiole)}
+MODELES = {f"{k}_{n}": globals()[f"{k}_{n}"] for k in PLATEAUX for n in (1, 2, 3)} | ARMES
 
 
 if __name__ == "__main__":
-    fabriquer(MODELES, "tours", FLOTTANTS)
+    fabriquer(MODELES, "tours", FLOTTANTS, ARMES)

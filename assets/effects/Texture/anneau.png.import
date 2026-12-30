@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c73qpoeaaq22u"
-path="res://.godot/imported/Shock_wave_ring004.png-b9793750689728e7244f7e27383236be.ctex"
+uid="uid://bb4quwasrb557"
+path="res://.godot/imported/anneau.png-a442888841ce6f49b7564b4e9a3e6e3e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/effects/Texture/Shock_wave_ring004.png"
-dest_files=["res://.godot/imported/Shock_wave_ring004.png-b9793750689728e7244f7e27383236be.ctex"]
+source_file="res://assets/effects/Texture/anneau.png"
+dest_files=["res://.godot/imported/anneau.png-a442888841ce6f49b7564b4e9a3e6e3e.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

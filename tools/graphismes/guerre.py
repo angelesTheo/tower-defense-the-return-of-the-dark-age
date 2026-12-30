@@ -398,4 +398,5 @@ MODELES = {f.__name__: f for f in (belier, tour_siege, catapulte, trebuchet, bal
                                    pieux, ratelier, munitions, camp_armes)}
 
 if __name__ == "__main__":
-    fabriquer(MODELES, "decor")
+    # La neige ne tient pas sur les engins qui avancent avec l'armée.
+    fabriquer(MODELES, "decor", abrites=("belier", "tour_siege"))

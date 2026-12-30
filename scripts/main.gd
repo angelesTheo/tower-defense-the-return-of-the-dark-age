@@ -519,7 +519,7 @@ func upgrade_selected() -> void:
 	gold -= cost
 	tw.upgrade(cost)
 	spawn_effect("build", tile_center(tw.tile))
-	Efx.play(_fx, "amelioration", tile_3d(tw.tile), 0.9)
+	Efx.play(_fx, "amelioration", tile_3d(tw.tile))
 	_notify(Achievements.add("upgrades") + (Achievements.add("max_level") if not tw.can_upgrade() else []))
 	_update_indicators()
 	state_changed.emit()
@@ -772,7 +772,7 @@ func spawn_bolt(points: Array) -> void:
 	fx.main = self
 	_fx.add_child(fx)
 	# La foudre tombe sur la cible visée ; les rebonds gardent le seul éclair.
-	Efx.play(_fx, "eclair", points[1] - Vector3(0, 0.3, 0), 0.17)
+	Efx.play(_fx, "eclair", points[1] - Vector3(0, 0.3, 0))
 
 
 func spawn_projectile(kind: String, from: Vector3, target, damage: float, pierce: float, splash: float,
@@ -816,7 +816,7 @@ func spawn_effect(kind: String, world_pos: Vector2, value := 0) -> void:
 	if kind == "blast" or kind == "boulet":
 		debris.stones(fx.position)
 	if kind == "boulet":
-		Efx.play(_fx, "impact", fx.position + Vector3(0, 0.4, 0), 0.22)
+		Efx.play(_fx, "impact", fx.position)
 
 
 # --- Entrées -----------------------------------------------------------------
