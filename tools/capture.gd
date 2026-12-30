@@ -152,3 +152,4 @@ func _place_towers(m) -> void:
 			tw.upgrade(0)
 		done.append(t)
 		k += 1
+	m.gold = 385  # une bourse plausible sur la photo

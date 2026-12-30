@@ -177,9 +177,9 @@ def sanglier():
 
 
 def ours():
-    """Ours des neiges : masse blanche, bosse d'épaules, gueule sombre, griffes noires."""
+    """Ours des neiges : masse fauve (blanche, elle se perdait dans la neige), bosse d'épaules, gueule sombre, griffes noires."""
     m = Bete(OURS, 304)
-    poil, ombre, clair = "#cdd9e4", "#93a6b8", "#e4eef6"
+    poil, ombre, clair = "#5f3f1c", "#3a2614", "#8a6530"
     m.echine()
     m.troncon([(-0.86, 0.11, 0.14, 0.86), (-0.76, 0.250, 0.290, 0.855), (-0.52, 0.315, 0.350, 0.850), (-0.18, 0.315, 0.335, 0.840), (0.16, 0.325, 0.370, 0.880),
                (0.42, 0.315, 0.385, 0.925), (0.62, 0.250, 0.290, 0.960), (0.80, 0.200, 0.225, 0.985)], poil, n=12)

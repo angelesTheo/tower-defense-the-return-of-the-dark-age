@@ -376,11 +376,12 @@ def bourbeux():
 def gele(seed, arme, casque):
     """Pillard gelé : haillons raidis de givre, chair bleue, stalactites aux bras et cristaux au dos."""
     m = Perso(seed)
-    chair, givre, drap = "#8fb7c9", "#cfeaf4", "#66829a"
+    # Le corps est sombre : sur la neige et les dalles claires, seul le givre l'est.
+    chair, givre, drap = "#2f6fae", "#bfe6f7", "#1c3a5c"
     membres(m, chair, maigre=0.84)
     tronc(m, drap)
-    jupe(m, drap, bas=0.54, large=0.228, dechire=0.10, envers="#2b3a48")
-    ceinture(m, "#2f3b47", boucle=None)
+    jupe(m, drap, bas=0.54, large=0.228, dechire=0.10, envers="#12202f")
+    ceinture(m, "#141d27", boucle=None)
     crane(m, yeux="#7fe6ff", couleur="#c6e0e8")
     m.poids = DOS
     m.gaine([anneau(1.452, 0.090, 0.094, z=0.0), anneau(1.40, 0.160, 0.130, z=-0.02), anneau(1.325, 0.205, 0.146, z=-0.028)], givre, "foin", lisse=False)
@@ -395,12 +396,12 @@ def gele(seed, arme, casque):
     for x, y, h, dx in ((-0.07, 1.30, 0.34, -0.35), (0.06, 1.32, 0.42, 0.18), (0.13, 1.22, 0.24, 0.7), (-0.13, 1.20, 0.22, -0.8), (0.0, 1.16, 0.24, 0.0)):
         glacon(m, (x, y, -0.12), h, 0.054, "#a9ddf0", (dx, 0.75, -0.80), 0.45)
     if casque:
-        P.salade(m, "#7c93a3", crete=givre)
+        P.salade(m, "#2c4a68", crete=givre)
         m.poids = TETE
         for x in (-0.09, -0.03, 0.04, 0.10):
             glacon(m, (x, 1.600, 0.145 - 3 * x * x), 0.075, 0.015)
     else:
-        capuche(m, drap, pelerine=0.0, pointe=0.10, envers="#26333f")
+        capuche(m, drap, pelerine=0.0, pointe=0.10, envers="#0f1b28")
         m.poids = TETE
         for x in (-0.11, -0.06, 0.06, 0.11):
             glacon(m, (x, 1.690 - 3 * x * x, 0.135 - 3 * x * x), 0.09, 0.017)
@@ -589,11 +590,11 @@ def goule(seed, peau, cheveux_):
 
 
 def goule_1():
-    return goule(414, "#8b9678", "#3d3a34")
+    return goule(414, "#d2dc86", "#3d3a34")
 
 
 def goule_2():
-    return goule(415, "#a08e86", None)
+    return goule(415, "#eec46a", None)
 
 
 def porteur_cercueil():
