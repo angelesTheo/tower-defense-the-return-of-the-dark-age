@@ -13,11 +13,17 @@ chacun avec son histoire, sa carte, ses vagues et sa musique.
 10 généraux, 9 boss, 300 étoiles et 49 succès à obtenir, une musique différente par niveau.
 
 **Sommaire** : [Lancer le jeu](#lancer-le-jeu) · [Comment jouer](#comment-jouer) · [Créer ses niveaux](#créer-ses-niveaux) ·
-[Organisation du code](#organisation-du-code) · [Graphismes](#graphismes) · [Musique](#musique) ·
-[Bruitages](#bruitages) · [Mettre en ligne](#mettre-en-ligne-itchio) · [Tests](#tests) ·
+[Étoiles et succès](#étoiles-et-succès) · [Organisation du code](#organisation-du-code) · [Graphismes](#graphismes) ·
+[Musique](#musique) · [Bruitages](#bruitages) · [Outils et extensions](#outils-et-extensions) ·
+[Version Windows](#version-windows-exe) · [Mettre en ligne](#mettre-en-ligne-itchio) · [Tests](#tests) ·
 [Équilibrage](#équilibrage)
 
 ## Lancer le jeu
+
+**Pour jouer sous Windows**, sans rien installer : ouvrir `TheReturnOfTheDarkAge.exe`, en gardant à côté les
+deux fichiers `.dll` livrés avec lui (voir [Version Windows](#version-windows-exe) pour le fabriquer).
+
+**Pour ouvrir le projet dans Godot** :
 
 1. Installer [Godot 4.8](https://godotengine.org/download) ou plus récent (version standard, pas .NET).
 2. Ouvrir Godot, cliquer sur **Importer** et choisir le fichier `project.godot` de ce dossier.
@@ -57,7 +63,7 @@ La vitesse x2 ou x3 n'accélère pas cette attente, seulement les combats.
 - Chaque ennemi tué rapporte de l'or (moins par tête à partir du chapitre 2, où ils arrivent en armées), et chaque vague repoussée donne un bonus qui augmente
   de vague en vague. Un niveau compte de 6 à 13 vagues.
 - On commence chaque niveau avec 20 vies. Un ennemi qui atteint le château en coûte de 1 à 10
-  selon son type (5 pour un bélier, 6 pour un général, 10 pour un boss) ; à zéro, la partie est perdue.
+  selon son type (5 pour un bélier, 6 pour un général, 8 ou 10 pour un boss) ; à zéro, la partie est perdue.
 - En bas à droite, la **prochaine vague** : le nombre d'ennemis de chaque type et un indice sur le plus
   redoutable (ou le pouvoir du chef qui la mène), sans dire quelle tour construire.
 - Quand une tour est sélectionnée, sa fiche montre ce que l'amélioration change (« Dégâts : 11 → 17 »).
@@ -124,7 +130,7 @@ Les outils de conception sont dans `tools/level_design/` : `maps.py` (tracés), 
 ### Tours (3 niveaux chacune)
 
 On commence avec les seuls piquiers ; chaque nouvelle tour arrive avec l'ennemi qui la rend
-nécessaire. Le récit du niveau l'annonce, une fiche l'explique avant la première vague, et son
+nécessaire. Le récit du niveau l'annonce, une fiche l'explique avant la première vague, et sa
 case est encadrée d'or dans la barre. Seul le niveau joué compte : rejouer le niveau 2 se
 fait toujours avec les seuls piquiers (sauf en mode admin).
 
@@ -184,6 +190,8 @@ place d'une partie des soldats, à force égale (`scripts/casting.gd`) : ils cha
 | 9 | Cavalier noir, Pavoisier | charge au galop ; abrite ses voisins derrière son grand bouclier |
 | 10 | Garde d'obsidienne, Acolyte noir | la magie glisse sur lui ; soigne ses voisins |
 
+![Les 20 monstres et leur chapitre](docs/monstres.jpg)
+
 ### Généraux et boss
 
 Chaque chef a son modèle, son nom, sa barre de vie en haut de l'écran et un pouvoir, annoncé à son arrivée.
@@ -201,8 +209,13 @@ Chaque chef a son modèle, son nom, sa barre de vie en haut de l'écran et un po
 | 85 | Harduin le Rouge | charge, rien ne le ralentit | 90 | Le Héraut de la Fin | son cor fige les tours et presse ses troupes |
 | 95 | Le connétable | la magie glisse sur lui, appelle sa garde | 100 | Le Seigneur renaissant | revient avec ses deux ombres |
 
-Une tour gelée, éteinte ou ensevelie ne tire plus pendant quelques secondes, puis elle est à l'abri un moment :
-jamais bloquée deux fois de suite. Au niveau 97, les ombres des quatre généraux vaincus reviennent ensemble.
+Une tour gelée, éteinte ou ensevelie porte un cadenas et ne tire plus pendant quelques secondes, puis elle est
+à l'abri un moment : jamais bloquée deux fois de suite. Au niveau 97, les ombres de quatre boss vaincus (la
+Reine des Brumes, Vorgrim, l'Amiral Noyé et le Champion-Roi) reviennent ensemble.
+
+![Les 10 généraux et leur niveau](docs/generaux.jpg)
+
+![Les boss et leur niveau](docs/boss.jpg)
 
 ## Créer ses niveaux
 
@@ -259,9 +272,10 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 - `scripts/sortie.gd` : ferme le jeu proprement (Godot 4.8 se fige en quittant pendant un premier chargement).
 - `scripts/sfx.gd` : bruitages des tours, facultatifs (limite de cadence, variation de hauteur, fondu).
 - `scripts/main.gd` : carte, or, vies, vagues, construction et ciblage.
-- `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu.
-- `scripts/hud.gd` : page d'accueil, carte des niveaux,
-  récits, volume, musique, écrans de victoire et de défaite.
+- `scripts/tower.gd`, `scripts/enemy.gd`, `scripts/projectile.gd`, `scripts/effect.gd` : objets du jeu ;
+  `scripts/mesh_kit.gd` : formes simples construites par le code.
+- `scripts/hud.gd` : les menus : page d'accueil, carte des niveaux, compétences, succès, récits, pause,
+  volume, musique, écrans de victoire et de défaite.
 - `scripts/tutorial.gd` : tutoriel guidé ; `scripts/settings.gd` : réglages sauvegardés.
 - `scripts/map_builder.gd` : construction 3D de la carte (rivières, forêts, château, camp ennemi).
 - `scripts/decor/` : `paysages.gd` (couleurs et lumière des 10 paysages), `terrain.gd` (sol, route
@@ -278,9 +292,10 @@ les étoiles de la campagne, ni pour les succès ; les compétences achetées y 
 - `tests/monsters_test.gd` : vérifie les monstres, les généraux, les boss et leurs pouvoirs.
 - `tests/editor_test.gd` : vérifie l'éditeur, l'enregistrement et le partage des niveaux de joueurs.
 - `tests/graphismes_test.gd` : vérifie que modèles, gestes et icônes existent, et que le sol est plat où l'on bâtit.
+- `tests/extensions_test.gd` : vérifie les débris, les villageois et les effets.
 - `tests/sortie_test.gd` : vérifie que le jeu se ferme sans se figer.
-- `tests/campaign.gd` : le joueur automatique joue les 100 niveaux (vérifie l'équilibrage).
-- `tests/human_campaign.gd` : des joueurs simulés au comportement humain jouent la campagne.
+- `tests/campaign.gd` : le joueur de référence (`tests/smart_bot.gd`) joue les 100 niveaux (vérifie l'équilibrage).
+- `tests/human_campaign.gd` : des joueurs simulés au comportement humain (`tests/human_bot.gd`) jouent la campagne.
 - `tests/stars.gd` : vérifie que les 3 étoiles sont accessibles, niveau par niveau
   (mode d'emploi en tête du fichier).
 - `tools/` : outils de fabrication (graphismes, cartes, musique, bruitages, captures, bilan des tests).
@@ -301,13 +316,14 @@ utilisé** : les textures, les modèles et les personnages ont été créés pou
   [Castle Kit](https://kenney.nl/assets/castle-kit), [Mini Forest](https://kenney.nl/assets/mini-forest), CC0,
   voir `assets/models/LICENSE-*.txt`), toujours proposés dans l'éditeur de niveaux, ont été habillés des
   mêmes matières.
-- **Personnages** : 65 modèles, bêtes et chefs compris, et une soixantaine de gestes. Les mouvements partent de la
+- **Personnages** : 65 modèles, bêtes et chefs compris, et 55 gestes. Les mouvements partent de la
   [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) de Quaternius (CC0),
   adaptés aux armes du jeu. Leurs poses sont rangées dans une texture que lit le shader : une armée
   entière s'anime sans charger le processeur.
 - **Lisibilité** : la caméra plonge et les tours restent basses, pour ne jamais cacher le chemin. Les
   têtes, les armes et les boucliers sont un peu plus gros que nature, les soldats du royaume sont en
-  bleu, l'armée des Ténèbres en rouge, en os et en fer noir.
+  bleu, l'armée des Ténèbres en rouge, en os et en fer noir. Les monstres tranchent sur leur décor : corps
+  sombres sur la neige, peau vive dans la nuit du cimetière.
 - **Interface** : ardoise et boutons bleu pétrole dessinés en code (nets à toutes les tailles), portraits des
   tours photographiés dans le jeu (`tools/portraits_tours.gd`), et icônes de
   [game-icons.net](https://game-icons.net) par Lorc, Delapouite et contributeurs
@@ -355,8 +371,8 @@ Tant que le joueur n'a rien choisi, le jeu commence en qualité haute et baisse 
 moins de 38 images par seconde. Le réglage est gardé d'une partie à l'autre.
 
 Le décor ne bouge pas : une fois la carte construite, `MapBuilder._batch_static` regroupe toutes
-les copies d'un même modèle dans un seul `MultiMesh`. Dans la dernière vague du jeu, avec 54 ennemis à
-l'écran et 16 tours, une image demande environ 210 appels de dessin et 740 000 triangles, ombres comprises,
+les copies d'un même modèle dans un seul `MultiMesh`. Dans la dernière vague du jeu, avec 51 ennemis à
+l'écran et 16 tours, une image demande environ 210 appels de dessin et 700 000 triangles, ombres comprises,
 et la logique de la partie coûte moins de 1 ms. Chaque niveau charge d'avance ses types d'ennemis
 (`main._preload_enemies`) : leur première apparition ne fige pas le jeu. Au tout premier lancement, la
 préparation des shaders peut prendre quelques secondes de plus.
@@ -389,7 +405,8 @@ usage commercial sans attribution obligatoire) : tir à l'arc et impact de la fl
 la catapulte et fracas du rocher, élan puis impact sourd des piquiers (avec un frottement d'étoffe du pack
 [Kenney RPG Audio](https://kenney.nl/assets/rpg-audio), CC0), fiole lancée puis liquide qui
 éclate pour l'alchimiste. Les tours suivantes n'ont pas encore de sons à elles : le mage reprend
-l'impact de la flèche, la bombarde et le trébuchet ceux de la catapulte. `tools/prepare_sfx.py` extrait le bon passage de chaque fichier source,
+l'impact de la flèche, la bombarde et le trébuchet ceux de la catapulte. Les ennemis, les généraux et les boss
+n'ont pas encore de bruitages à eux. `tools/prepare_sfx.py` extrait le bon passage de chaque fichier source,
 ajoute des fondus, égalise le volume et écrit des `.ogg` mono légers dans `assets/audio/sfx/`.
 En jeu, chaque son est coupé en fondu après 0,7 s, limité en cadence, et réglable avec le curseur
 « Effets ».
@@ -449,6 +466,9 @@ Le fichier n'est pas signé : au premier lancement, Windows peut afficher un ave
 
 ## Mettre en ligne (itch.io)
 
+La version Windows est la version principale du jeu. La version navigateur n'a pas été essayée depuis la refonte
+des graphismes : elle utilise le rendu OpenGL, plus simple, et reste à vérifier avant une mise en ligne.
+
 Le projet contient un préréglage d'export **Web** (`export_presets.cfg`, sans threads, donc
 compatible avec itch.io sans réglage serveur). Dans Godot : *Éditeur > Gérer les modèles
 d'exportation* (une fois), puis *Projet > Exporter… > Web > Exporter le projet* vers
@@ -487,7 +507,7 @@ cible prioritaire du trébuchet, morts relevés par le nécromancien, soldats de
 godot --headless --fixed-fps 60 --path . -s tests/monsters_test.gd
 ```
 
-Vérifie les monstres et les chefs (environ 4 400 contrôles) : fiches complètes, place de chacun dans les
+Vérifie les monstres et les chefs (environ 4 500 contrôles) : fiches complètes, place de chacun dans les
 100 niveaux, particularités (vol, charge, garde, soin, retour à la vie…), pouvoirs, tours bloquées puis
 libérées, barre de vie des chefs et succès.
 
@@ -559,7 +579,7 @@ vérifié par [gdlint](https://github.com/Scony/godot-gdscript-toolkit) avec les
 
 ```
 pip install "gdtoolkit==4.*"
-gdlint scripts tests
+gdlint scripts tests tools
 ```
 
 ## Équilibrage
@@ -580,6 +600,7 @@ tour a son rôle, et il faut les associer.
 Les monstres, les généraux et les boss gardent cette difficulté. Pour chaque niveau, on a mesuré avant et après
 leur arrivée par combien multiplier la vie des ennemis avant que le joueur de référence ne perde, puis
 corrigé `HP_SCALE` du même rapport ; les niveaux où il perdait des vies de plus ont été repris un par un.
+Sur 19 niveaux à général ou boss, les joueurs `habitue` en gagnent un sur trois du premier coup, comme avant.
 
 Le joueur de référence ne joue qu'avec les tours débloquées au niveau mesuré, et achète des
 compétences avec les étoiles qu'un bon joueur aurait à ce moment (2,5 par niveau terminé). Un joueur
